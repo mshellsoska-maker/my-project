@@ -1,0 +1,22 @@
+name = "pulsar-ai"
+main = "src/index.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[ai]
+binding = "AI"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "pulsar-db"
+database_id = "00000000-0000-0000-0000-000000000000"
+
+[triggers]
+crons = ["17 * * * *"]
+
+[observability]
+enabled = true
