@@ -6,6 +6,7 @@ import { handleApi } from './api.js';
 import { handleSetup } from './setup.js';
 import { hourly } from './cron.js';
 import { handleClientWebhook } from './clientbot.js';
+import { STATIC } from './static.js';
 
 export default {
   async fetch(req, env, ctx) {
@@ -71,6 +72,10 @@ export default {
         return Response.redirect(s.bot_username ? `https://t.me/${s.bot_username}` : 'https://t.me/', 302);
       }
 
+      // Файлы Mini App встроены в код Worker
+      const key = path === '/app' || path === '/app/' ? '/app/index.html' : path;
+      const f = STATIC[key];
+      if (f) return new Response(f.body, { headers: { 'content-type': f.type, 'cache-control': key.endsWith('.html') ? 'no-cache' : 'public, max-age=3600' } });
       if (env.ASSETS) return env.ASSETS.fetch(req);
       return new Response('not found', { status: 404 });
     } catch (e) {

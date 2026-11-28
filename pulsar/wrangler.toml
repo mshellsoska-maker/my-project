@@ -2,10 +2,7 @@ name = "pulsar-ai"
 main = "src/index.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
-
-[assets]
-directory = "./public"
-binding = "ASSETS"
+preview_urls = false
 
 [ai]
 binding = "AI"
