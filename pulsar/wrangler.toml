@@ -13,7 +13,7 @@ binding = "AI"
 [[d1_databases]]
 binding = "DB"
 database_name = "pulsar-db"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "24fcae28-e396-4c22-8e5d-f50ff38fcd04"
 
 [triggers]
 crons = ["*/10 * * * *"]
