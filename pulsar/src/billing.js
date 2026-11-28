@@ -209,7 +209,7 @@ export async function redeemPromo(env, s, userId, rawCode) {
 
 // ---------- products & invoices ----------
 export function product(s, key) {
-  if (key.startsWith('site_')) return { key, type: 'site', id: Number(key.slice(5)), title: 'Сайт под ключ', stars: s.site.stars, credits: 0 };
+  if (key.startsWith('order_')) return { key, type: 'order', id: Number(key.slice(6)), title: 'Бот под ключ', stars: s.order.stars, credits: 0 };
   if (key.startsWith('plan_')) {
     const id = key.slice(5);
     const p = s.plans[id];
@@ -256,10 +256,10 @@ export async function validatePreCheckout(env, s, q) {
   const pl = parsePayload(q.invoice_payload);
   if (!pl) return 'Неизвестный заказ';
   if (pl.userId !== q.from.id) return 'Заказ оформлен на другой аккаунт';
-  if (pl.key.startsWith('site_')) {
-    const o = await one(env, "SELECT * FROM site_orders WHERE id = ? AND user_id = ? AND status IN ('awaiting_payment','payment_claimed')", Number(pl.key.slice(5)), q.from.id);
+  if (pl.key.startsWith('order_')) {
+    const o = await one(env, "SELECT * FROM bot_orders WHERE id = ? AND user_id = ? AND status IN ('awaiting_payment','payment_claimed')", Number(pl.key.slice(6)), q.from.id);
     if (!o) return 'Заказ не найден или уже оплачен';
-    if (q.currency !== 'XTR' || q.total_amount !== (o.stars || s.site.stars)) return 'Сумма заказа изменилась — оформите заново';
+    if (q.currency !== 'XTR' || q.total_amount !== (o.stars || s.order.stars)) return 'Сумма заказа изменилась — оформите заново';
     return null;
   }
   const p = product(s, pl.key);
@@ -337,8 +337,8 @@ export async function refundPayment(env, s, chargeId, { callTelegram = true } = 
   );
   if (changes(upd) !== 1) return { ok: false, error: 'Уже возвращён' };
   const p = productFallback(s, pay.product);
-  if (pay.product.startsWith('site_')) {
-    await run(env, "UPDATE site_orders SET status = 'canceled', updated_at = ? WHERE id = ?", now(), Number(pay.product.slice(5)));
+  if (pay.product.startsWith('order_')) {
+    await run(env, "UPDATE bot_orders SET status = 'canceled', updated_at = ? WHERE id = ?", now(), Number(pay.product.slice(6)));
   } else if (pay.product.startsWith('plan_')) {
     await run(
       env,

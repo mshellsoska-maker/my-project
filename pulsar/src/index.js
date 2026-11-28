@@ -5,7 +5,7 @@ import { handleUpdate } from './bot.js';
 import { handleApi } from './api.js';
 import { handleSetup } from './setup.js';
 import { hourly } from './cron.js';
-import { serveSite } from './sites.js';
+import { handleClientWebhook } from './clientbot.js';
 
 export default {
   async fetch(req, env, ctx) {
@@ -31,7 +31,19 @@ export default {
         return await handleApi(env, s, req, path.slice(5));
       }
 
-      if (path.startsWith('/s/')) return await serveSite(env, path.slice(3).replace(/[^a-z0-9-]/g, '').slice(0, 60));
+      const cbm = path.match(/^\/cb\/(\d+)$/);
+      if (cbm && req.method === 'POST') {
+        // Вебхук бота клиента
+        const update = await req.json();
+        const s = await getSettings(env);
+        const secret = req.headers.get('x-telegram-bot-api-secret-token') || '';
+        const bot = await one(env, "SELECT webhook_secret, status FROM client_bots WHERE id = ?", Number(cbm[1]));
+        if (!bot || bot.status !== 'live' || secret !== bot.webhook_secret) return new Response('forbidden', { status: 403 });
+        const job = handleClientWebhook(env, s, Number(cbm[1]), secret, update).catch((e) => logError(env, 'client update', e));
+        if (ctx && ctx.waitUntil) ctx.waitUntil(job);
+        else await job;
+        return new Response('ok');
+      }
 
       if (path === '/setup') return await handleSetup(env, req);
 

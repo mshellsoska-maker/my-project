@@ -5,7 +5,8 @@ import { tg, send, sendRich, safeSend, sendPhotoBytes, downloadFile } from './te
 import * as B from './billing.js';
 import { doChat, doImage, doVoice, doSupportAi, createTicket, getOrCreateDialog, UserError, userView } from './services.js';
 import { adminSummaryText } from './admin.js';
-import * as SITE from './sites.js';
+import * as ORD from './orders.js';
+import * as CB from './clientbot.js';
 
 export async function notifyAdmins(env, s, text, extra = {}) {
   for (const id of s.admins || []) await safeSend(env, id, text, extra);
@@ -22,7 +23,7 @@ function botLink(s) {
 export function mainKeyboard() {
   return {
     keyboard: [
-      [{ text: '🌐 Сайт под ключ' }],
+      [{ text: '🤖 Бот под ключ' }],
       [{ text: '💬 Новый чат' }, { text: '🎨 Картинка' }],
       [{ text: '💎 Тарифы' }, { text: '👤 Профиль' }],
       [{ text: '🎁 Пригласить друга' }, { text: '🆘 Поддержка' }],
@@ -40,7 +41,7 @@ function welcomeText(s, user, isNew) {
   const b = B.balance(s, user);
   return (
     `<b>⚡ ${BRAND.name}</b> — ${BRAND.slogan.toLowerCase()}.\n\n` +
-    (s.site.enabled ? `🌐 <b>Сайт под ключ за ${s.site.price_rub} ₽</b> — ответьте на 7 вопросов, и мы сделаем сайт для вашего бизнеса ${s.site.eta_text}.\n\n` : '') +
+    (s.order.enabled ? `🤖 <b>Telegram-бот для вашего бизнеса за ${s.order.price_rub} ₽</b> — приём заявок, каталог с ценами, AI-ответы клиентам 24/7. Ответьте на 6 вопросов — бот будет готов ${s.order.eta_text}.\n\n` : '') +
     `Что я умею прямо здесь, в Telegram:\n` +
     `💬 AI-чат — вопросы, тексты, идеи, учёба\n` +
     `🎨 Генерация изображений по описанию\n` +
@@ -173,7 +174,8 @@ export const TERMS = `<b>Условия использования ${BRAND.name}
 4. Запрещено использовать сервис для незаконных целей, создания запрещённого контента, спама и обхода ограничений сервиса. При нарушении доступ может быть ограничен.
 5. Ограничения: действуют лимиты частоты и длины запросов; при перегрузке бесплатный доступ может быть временно ограничен.
 6. Сервис не является официальным продуктом OpenAI, Anthropic, Google, Meta или Telegram.
-7. Поддержка: кнопка «Поддержка» или /paysupport по вопросам оплаты.`;
+7. Поддержка: кнопка «Поддержка» или /paysupport по вопросам оплаты.
+8. «Бот под ключ»: оплата переводом владельцу сервиса (подтверждается вручную после поступления средств) или звёздами Telegram. Бот собирается после подтверждения оплаты и работает на сервере Pulsar AI, пока заказ активен. Клиент подключает его под своим именем, передав токен из @BotFather; токен используется только для работы бота. Если бот не был передан по нашей вине — деньги возвращаются.`;
 
 export const PRIVACY = `<b>Политика конфиденциальности ${BRAND.name}</b>
 
@@ -183,6 +185,7 @@ export const PRIVACY = `<b>Политика конфиденциальности
 • Тексты запросов передаются для обработки нейросетям Cloudflare Workers AI. Не отправляйте пароли, данные карт и другую чувствительную информацию.
 • Платёжные данные обрабатывает Telegram — мы их не получаем.
 • Мы не продаём и не передаём данные третьим лицам для рекламы.
+• «Бот под ключ»: храним ответы из заявки на бота, токен вашего бота (только для его работы, не показывается в интерфейсах) и заявки ваших клиентов (имя, контакт, комментарий) — их видите только вы в своём боте.
 • Удаление данных: напишите в поддержку «удалить мои данные».`;
 
 async function sendMenu(env, s, chatId, u, isNew, origin) {
@@ -199,14 +202,14 @@ async function handleCommand(env, s, msg, u, cmd, arg, origin) {
     case '/start':
     case '/menu':
       return sendMenu(env, s, chatId, u, false, origin);
-    case '/site':
-      return SITE.startBrief(env, s, chatId, u.id);
+    case '/order':
+      return ORD.startBrief(env, s, chatId, u.id);
     case '/orders': {
-      const r = await SITE.listOrdersText(env, s, u.id);
+      const r = await ORD.listOrdersText(env, s, u.id);
       return send(env, chatId, r.text, r.kb ? { reply_markup: r.kb } : {});
     }
     case '/cancel':
-      await run(env, 'UPDATE users SET state = NULL, site_draft = NULL WHERE id = ?', u.id);
+      await run(env, 'UPDATE users SET state = NULL, order_draft = NULL WHERE id = ?', u.id);
       return send(env, chatId, 'Действие отменено.', { reply_markup: mainKeyboard() });
     case '/app':
       return send(env, chatId, 'Открыть приложение:', { reply_markup: { inline_keyboard: [[appButton(s, origin)]] } });
@@ -249,7 +252,7 @@ async function handleCommand(env, s, msg, u, cmd, arg, origin) {
       return send(
         env,
         chatId,
-        `<b>Как пользоваться</b>\n• Пишите сообщение — ответит нейросеть\n• /site — заказать сайт под ключ · /orders — мои заказы\n• /new — новый диалог и выбор режима\n• /image описание — картинка\n• Перешлите голосовое — получите текст\n• /plans — тарифы · /profile — баланс\n• /ref — пригласить друга · /promo — промокод\n• /support — помощь · /paysupport — оплата\n• /terms · /privacy`
+        `<b>Как пользоваться</b>\n• Пишите сообщение — ответит нейросеть\n• /order — заказать бота под ключ · /orders — мои заказы\n• /new — новый диалог и выбор режима\n• /image описание — картинка\n• Перешлите голосовое — получите текст\n• /plans — тарифы · /profile — баланс\n• /ref — пригласить друга · /promo — промокод\n• /support — помощь · /paysupport — оплата\n• /terms · /privacy`
       );
     // ----- администратор -----
     case '/admin':
@@ -348,7 +351,7 @@ async function handleText(env, s, msg, u, origin) {
 
   // Ответ администратора на обращение
   if (isAdmin(s, u.id) && msg.reply_to_message) {
-    if (await SITE.relayOwnerReply(env, s, msg)) return;
+    if (await ORD.relayOwnerReply(env, s, msg)) return;
     const t = await one(env, 'SELECT * FROM tickets WHERE admin_msg_id = ?', msg.reply_to_message.message_id);
     if (t) {
       await send(env, t.user_id, `💬 <b>Ответ поддержки</b> на обращение #${t.id}:\n\n${escapeHtml(text)}`);
@@ -358,7 +361,7 @@ async function handleText(env, s, msg, u, origin) {
   }
 
   const menu = {
-    '🌐 Сайт под ключ': '/site',
+    '🤖 Бот под ключ': '/order',
     '💬 Новый чат': '/new',
     '🎨 Картинка': '/image',
     '💎 Тарифы': '/plans',
@@ -380,11 +383,12 @@ async function handleText(env, s, msg, u, origin) {
   }
 
   const state = u.state;
-  if (state && state.startsWith('site:')) {
-    const key = state.slice(5);
-    if (key === 'style') return send(env, chatId, 'Выберите гамму кнопкой выше 👆 (или /cancel для отмены).');
-    if (key === 'confirm') return send(env, chatId, 'Подтвердите бриф кнопкой выше 👆 или нажмите /cancel.');
-    return SITE.handleBriefAnswer(env, s, chatId, u, key, text);
+  if (state && state.startsWith('ord:')) {
+    const key = state.slice(4);
+    if (key.startsWith('token:')) return ORD.handleTokenMessage(env, s, msg, u, Number(key.slice(6)));
+    if (key === 'features') return send(env, chatId, 'Отметьте функции кнопками выше 👆 и нажмите «Готово» (или /cancel).');
+    if (key === 'confirm') return send(env, chatId, 'Подтвердите заявку кнопкой выше 👆 или нажмите /cancel.');
+    return ORD.handleBriefAnswer(env, s, chatId, u, key, text);
   }
   if (state) await setState(env, u.id, null);
   switch (state) {
@@ -430,7 +434,11 @@ async function handleStartParam(env, s, msg, u, param, origin) {
     }
     return send(env, msg.chat.id, 'Ссылка недействительна или уже использована.');
   }
-  if (param === 'site') return SITE.startBrief(env, s, msg.chat.id, u.id);
+  if (param === 'order') return ORD.startBrief(env, s, msg.chat.id, u.id);
+  if (param.startsWith('demo_')) {
+    if (await CB.startDemo(env, s, msg.chat.id, msg.from, param.slice(5))) return;
+    return send(env, msg.chat.id, 'Демо-бот не найден.');
+  }
   return sendMenu(env, s, msg.chat.id, u, false, origin);
 }
 
@@ -460,7 +468,11 @@ async function handleCallback(env, s, q, origin) {
   const ack = (text, alert = false) => tg(env, 'answerCallbackQuery', { callback_query_id: q.id, text, show_alert: alert }).catch(() => {});
   if (u.banned) return ack('Доступ ограничен', true);
 
-  if (data.startsWith('site:')) return SITE.handleSiteCallback(env, s, q, u, ack);
+  if (data.startsWith('ord:')) return ORD.handleOrderCallback(env, s, q, u, ack);
+  if (data.startsWith('cb:')) {
+    if (u.state && u.state.startsWith('demo:') && (await CB.demoCallback(env, s, Number(u.state.slice(5)), q))) return;
+    return ack('Демо завершено');
+  }
   if (data.startsWith('buy:')) {
     await ack();
     try {
@@ -536,9 +548,9 @@ async function handlePayment(env, s, msg) {
   const r = await B.applyPayment(env, s, userId, sp);
   if (r.duplicate) return;
   const p = r.product;
-  if (p.type === 'site') {
-    await notifyAdmins(env, s, `💰 <b>Оплата звёздами</b>: сайт, заказ №${p.id} — ${sp.total_amount} ⭐\ncharge_id: <code>${escapeHtml(sp.telegram_payment_charge_id)}</code>`);
-    await SITE.confirmPayment(env, s, p.id, 'stars');
+  if (p.type === 'order') {
+    await notifyAdmins(env, s, `💰 <b>Оплата звёздами</b>: бот, заказ №${p.id} — ${sp.total_amount} ⭐\ncharge_id: <code>${escapeHtml(sp.telegram_payment_charge_id)}</code>`);
+    await ORD.confirmPayment(env, s, p.id, 'stars');
     return;
   }
   const u = await B.getUser(env, userId);
@@ -596,8 +608,17 @@ export async function handleUpdate(env, s, update, origin) {
   if (isNew) {
     await sendMenu(env, s, msg.chat.id, user, true, origin);
     if (startParam.startsWith('claim_')) return handleStartParam(env, s, msg, user, startParam, origin);
-    if (startParam === 'site') return SITE.startBrief(env, s, msg.chat.id, user.id);
+    if (startParam === 'order') return ORD.startBrief(env, s, msg.chat.id, user.id);
+    if (startParam.startsWith('demo_')) return handleStartParam(env, s, msg, user, startParam, origin);
     if (msg.text && msg.text.startsWith('/start')) return;
+  }
+  if (user.state && user.state.startsWith('demo:')) {
+    const txt = (msg.text || '').trim();
+    if (txt === CB.EXIT_DEMO || txt === '/exit' || txt === '/menu' || (txt.startsWith('/start') && !txt.startsWith('/start demo_'))) {
+      await run(env, 'UPDATE users SET state = NULL WHERE id = ?', user.id);
+      return sendMenu(env, s, msg.chat.id, user, false, origin);
+    }
+    if (!txt.startsWith('/start demo_') && (msg.text || msg.contact) && (await CB.demoMessage(env, s, Number(user.state.slice(5)), msg))) return;
   }
   if (msg.voice || msg.audio || msg.video_note) return handleVoice(env, s, msg, user);
   if (msg.text) return handleText(env, s, msg, user, origin);

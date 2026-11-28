@@ -71,7 +71,7 @@
     share: '<path d="M12 3v13M7 8l5-5 5 5M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
     lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
     doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
-    web: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/><path d="M8 14l2 2-2 2M13 18h3"/>',
+    bot: '<rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4M9 4h6M9 13h.01M15 13h.01M9.5 17h5M2 13v3M22 13v3"/>',
   };
   const icon = (n) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ''}</svg>`;
 
@@ -178,7 +178,7 @@
     const u = S.me.user;
     const popular = enabledServices().slice(0, 4);
     let h = balanceCard();
-    if (C().site && C().site.enabled) h += siteCard();
+    if (C().order && C().order.enabled) h += orderCard();
     if (S.me.is_admin) h += `<button class="btn ghost block mt" data-act="go" data-r="admin">${icon('shield')} Админ-панель</button>`;
     h += `<h2>Популярное</h2><div class="grid">${popular.map(toolCard).join('')}</div>`;
     if (u.plan === 'free') {
@@ -192,15 +192,15 @@
     return h;
   }
 
-  function siteCard() {
-    return `<div class="card mt plan best"><div class="row between"><div class="row"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--grad);color:#fff">${icon('web')}</span><div><h3 style="margin:0">Сайт под ключ</h3><div class="sub">Готов ${esc(C().site.eta_text)}</div></div></div><span class="pill grad">${C().site.price_rub} ₽</span></div>
-      <p class="sub">Адаптивный сайт для вашего бизнеса: услуги и цены, преимущества, вопросы-ответы, кнопки звонка и мессенджеров. Ответьте на 7 вопросов в чате — остальное сделаем мы.</p>
-      <button class="btn block" data-act="site">${icon('web')} Заказать сайт</button></div>`;
+  function orderCard() {
+    return `<div class="card mt plan best"><div class="row between"><div class="row"><span class="ic" style="width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:var(--grad);color:#fff">${icon('bot')}</span><div><h3 style="margin:0">Telegram-бот для бизнеса</h3><div class="sub">Готов ${esc(C().order.eta_text)}</div></div></div><span class="pill grad">${C().order.price_rub} ₽</span></div>
+      <ul class="sub" style="margin:10px 0 12px;padding-left:18px"><li>Приём заявок и записи — сразу вам в Telegram</li><li>Каталог услуг с ценами</li><li>AI-ответы на вопросы клиентов 24/7</li><li>Работает на нашем сервере — хостинг не нужен</li></ul>
+      <button class="btn block" data-act="order">${icon('bot')} Заказать бота</button></div>`;
   }
 
   function vServices() {
     return `<div class="top"><h1>Сервисы</h1><span class="pill">${enabledServices().length} работают</span></div>
-      ${C().site && C().site.enabled ? siteCard() : ''}
+      ${C().order && C().order.enabled ? orderCard() : ''}
       <h2>AI-инструменты</h2><div class="grid g3">${enabledServices().map(toolCard).join('')}</div>
       <div class="card mt2 flat"><h3>Как считаются кредиты</h3><div class="kv"><span>Сообщение (быстрая модель)</span><b>${C().credit_costs.fast}</b></div><div class="kv"><span>Сообщение (умная модель)</span><b>${C().credit_costs.smart}</b></div><div class="kv"><span>Изображение</span><b>${C().credit_costs.image}</b></div><div class="kv"><span>Минута голоса</span><b>${C().credit_costs.voice_min}</b></div></div>`;
   }
@@ -433,7 +433,7 @@
   }
 
   // ---------- админ ----------
-  const ATABS = [['overview', 'Обзор'], ['sites', 'Сайты'], ['settings', 'Настройки'], ['plans', 'Тарифы'], ['marketing', 'Реклама'], ['promos', 'Промокоды'], ['users', 'Пользователи'], ['payments', 'Платежи'], ['tickets', 'Обращения'], ['errors', 'Ошибки']];
+  const ATABS = [['overview', 'Обзор'], ['orders', 'Заказы'], ['settings', 'Настройки'], ['plans', 'Тарифы'], ['marketing', 'Реклама'], ['promos', 'Промокоды'], ['users', 'Пользователи'], ['payments', 'Платежи'], ['tickets', 'Обращения'], ['errors', 'Ошибки']];
   function vAdmin() {
     if (!S.me.is_admin) return '<p class="sub">Нет доступа</p>';
     return `<div class="top"><h1>Админ-панель</h1><button class="iconbtn" data-act="arefresh" aria-label="Обновить">${icon('hist')}</button></div>
@@ -447,7 +447,7 @@
       if (t === 'overview') html = aOverview(await api('admin/stats'));
       if (t === 'settings' || t === 'plans') { const r = await api('admin/settings'); S.admin.settings = r.settings; html = t === 'settings' ? aSettings(r.settings) : aPlans(r.settings); }
       if (t === 'marketing') { const [st, posts, set] = await Promise.all([api('admin/stats'), api('admin/posts'), api('admin/settings')]); S.admin.settings = set.settings; html = aMarketing(st, posts.posts, set.settings); }
-      if (t === 'sites') { const [set, ord] = await Promise.all([api('admin/settings'), api('admin/sites')]); S.admin.settings = set.settings; html = aSites(set.settings, ord.orders); }
+      if (t === 'orders') { const [set, ord] = await Promise.all([api('admin/settings'), api('admin/orders')]); S.admin.settings = set.settings; html = aOrders(set.settings, ord.orders); }
       if (t === 'promos') html = aPromos((await api('admin/promos')).promos);
       if (t === 'users') html = aUsers((await api('admin/users' + (S.admin.q ? '?q=' + encodeURIComponent(S.admin.q) : ''))).users);
       if (t === 'payments') html = aPayments((await api('admin/payments')).payments);
@@ -528,30 +528,33 @@
       ${p.status !== 'posted' ? `<div class="row wrap mt">${p.status !== 'approved' ? `<button class="btn sm" data-act="pstatus" data-id="${p.id}" data-k="approved">Одобрить</button>` : `<button class="btn ghost sm" data-act="pstatus" data-id="${p.id}" data-k="draft">В черновики</button>`}<button class="btn ghost sm" data-act="ppublish" data-id="${p.id}">Опубликовать сейчас</button>${p.status !== 'rejected' ? `<button class="btn danger sm" data-act="pstatus" data-id="${p.id}" data-k="rejected">Отклонить</button>` : ''}</div>` : ''}</div>`).join('');
     return h;
   }
-  function aSites(s, orders) {
-    const st = { awaiting_payment: ['ждёт оплату', ''], payment_claimed: ['проверить оплату', 'warn'], paid: ['оплачен, собирается', 'warn'], generating: ['собирается', 'warn'], ready: ['готов, не отправлен', 'ok'], sent: ['отправлен клиенту', 'grad'], canceled: ['отменён', ''] };
-    const x = s.site;
-    let h = `<div class="card"><h3>Сайт под ключ</h3>${x.pay_instructions ? '' : '<div class="banner mt">Укажите реквизиты — без них клиенты не увидят способ оплаты переводом.</div>'}
-      ${sw('site', 'enabled', x.enabled, 'Приём заказов включён')}
-      ${nf('site', 'price_rub', x.price_rub, 'Цена, ₽')}
-      <label class="field"><span>Реквизиты для перевода (видит клиент). Например: СБП +7 900 000-00-00, Т-Банк, Иван И.</span><textarea class="input" data-key="site" data-path="pay_instructions" maxlength="500" style="min-height:70px">${esc(x.pay_instructions)}</textarea></label>
-      ${sw('site', 'card_enabled', x.card_enabled, 'Оплата переводом на карту/СБП', 'Подтверждаете вручную кнопкой «Оплата получена»')}
-      ${sw('site', 'stars_enabled', x.stars_enabled, 'Оплата звёздами Telegram', 'Работает в боевом режиме оплаты')}
-      ${nf('site', 'stars', x.stars, 'Цена в звёздах, ⭐')}
-      <label class="field"><span>Срок (в тексте клиенту)</span><input class="input" data-key="site" data-path="eta_text" value="${esc(x.eta_text)}"></label>
-      <button class="btn block mt" data-act="saveobj" data-key="site">Сохранить</button></div><h2>Заказы</h2>`;
+  function aOrders(s, orders) {
+    const st = { awaiting_payment: ['ждёт оплату', ''], payment_claimed: ['проверить оплату', 'warn'], paid: ['оплачен, собирается', 'warn'], generating: ['собирается', 'warn'], ready: ['готов, не отправлен', 'ok'], sent: ['отправлен, ждём токен', 'ok'], live: ['бот запущен', 'grad'], canceled: ['отменён', ''] };
+    const x = s.order;
+    let h = `<div class="card"><h3>Бот под ключ</h3>${x.pay_instructions ? '' : '<div class="banner mt">Укажите реквизиты — без них клиенты не увидят способ оплаты переводом.</div>'}
+      ${sw('order', 'enabled', x.enabled, 'Приём заказов включён')}
+      ${nf('order', 'price_rub', x.price_rub, 'Цена, ₽')}
+      <label class="field"><span>Реквизиты для перевода (видит клиент). Например: СБП +7 900 000-00-00, Т-Банк, Иван И.</span><textarea class="input" data-key="order" data-path="pay_instructions" maxlength="500" style="min-height:70px">${esc(x.pay_instructions)}</textarea></label>
+      ${sw('order', 'card_enabled', x.card_enabled, 'Оплата переводом на карту/СБП', 'Подтверждаете вручную кнопкой «Оплата получена»')}
+      ${sw('order', 'stars_enabled', x.stars_enabled, 'Оплата звёздами Telegram', 'Работает в боевом режиме оплаты')}
+      ${nf('order', 'stars', x.stars, 'Цена в звёздах, ⭐')}
+      <label class="field"><span>Срок (в тексте клиенту)</span><input class="input" data-key="order" data-path="eta_text" value="${esc(x.eta_text)}"></label>
+      ${nf('order', 'ai_daily_per_bot', x.ai_daily_per_bot, 'AI-ответов в сутки на одного бота клиента')}
+      <button class="btn block mt" data-act="saveobj" data-key="order">Сохранить</button></div><h2>Заказы</h2>`;
     h += orders.length ? orders.map((o) => {
       let b = {}; try { b = JSON.parse(o.brief); } catch (e) {}
       const [label, cls] = st[o.status] || [o.status, ''];
       const who = o.username ? '@' + esc(o.username) : esc(o.first_name || '') + ' (id ' + o.user_id + ')';
       const btns = [];
-      if (o.status === 'payment_claimed' || o.status === 'awaiting_payment') btns.push(`<button class="btn sm" data-act="siteact" data-id="${o.id}" data-k="confirm">✅ Оплата получена</button>`);
-      if (o.status === 'payment_claimed') btns.push(`<button class="btn ghost sm" data-act="siteact" data-id="${o.id}" data-k="reject">Оплаты нет</button>`);
-      if (o.status === 'ready' || o.status === 'sent') btns.push(`<button class="btn ghost sm" data-act="siteopen" data-k="${esc(o.slug)}">Открыть сайт</button>`, `<button class="btn sm" data-act="siteact" data-id="${o.id}" data-k="send">📤 Клиенту</button>`);
-      if (['paid', 'ready', 'sent'].includes(o.status)) btns.push(`<button class="btn ghost sm" data-act="siteact" data-id="${o.id}" data-k="regen">🔄 Заново</button>`);
-      if (o.status === 'awaiting_payment' || o.status === 'payment_claimed') btns.push(`<button class="btn danger sm" data-act="siteact" data-id="${o.id}" data-k="cancel">Отменить</button>`);
+      if (o.status === 'payment_claimed' || o.status === 'awaiting_payment') btns.push(`<button class="btn sm" data-act="ordact" data-id="${o.id}" data-k="confirm">✅ Оплата получена</button>`);
+      if (o.status === 'payment_claimed') btns.push(`<button class="btn ghost sm" data-act="ordact" data-id="${o.id}" data-k="reject">Оплаты нет</button>`);
+      if (o.slug) btns.push(`<button class="btn ghost sm" data-act="orddemo" data-k="${esc(o.slug)}">Открыть демо</button>`);
+      if (['ready', 'sent'].includes(o.status)) btns.push(`<button class="btn sm" data-act="ordact" data-id="${o.id}" data-k="send">📤 Клиенту</button>`);
+      if (['paid', 'ready', 'sent', 'live'].includes(o.status)) btns.push(`<button class="btn ghost sm" data-act="ordact" data-id="${o.id}" data-k="regen">🔄 Собрать заново</button>`);
+      if (o.bot_status === 'live') btns.push(`<button class="btn danger sm" data-act="ordact" data-id="${o.id}" data-k="disable_bot">Отключить бота</button>`);
+      if (o.status === 'awaiting_payment' || o.status === 'payment_claimed') btns.push(`<button class="btn danger sm" data-act="ordact" data-id="${o.id}" data-k="cancel">Отменить</button>`);
       return `<div class="card"><div class="row between"><b>№${o.id} · ${esc(b.name || '')}</b><span class="pill ${cls}">${label}</span></div>
-        <div class="sub">${who} · ${o.price_rub} ₽${o.pay_method ? ' · ' + (o.pay_method === 'stars' ? '⭐' : 'перевод') : ''} · ${fmtDT(o.created_at)}</div>
+        <div class="sub">${who} · ${o.price_rub} ₽${o.pay_method ? ' · ' + (o.pay_method === 'stars' ? '⭐' : 'перевод') : ''} · ${fmtDT(o.created_at)}${o.bot_username ? ' · @' + esc(o.bot_username) : ''}${o.bot_id ? ' · заявок: ' + o.requests : ''}</div>
         <div class="sub mt">${esc(b.about || '')}</div>${o.username ? `<a class="btn ghost sm mt" href="https://t.me/${esc(o.username)}" data-act="tglink">Написать клиенту</a>` : ''}
         <div class="row wrap mt">${btns.join('')}</div></div>`;
     }).join('') : '<p class="sub center">Заказов пока нет</p>';
@@ -644,9 +647,9 @@
       go('chat');
     },
     openbot: () => { closeSheet(); openBot(); },
-    site: () => {
+    order: () => {
       haptic('medium');
-      const u = 'https://t.me/' + C().bot_username + '?start=site';
+      const u = 'https://t.me/' + C().bot_username + '?start=order';
       if (tg && tg.openTelegramLink) { tg.openTelegramLink(u); try { tg.close(); } catch (e) {} } else location.href = u;
     },
     mode: (el) => { haptic(); const k = el.dataset.k; if (k !== S.chat.mode) { S.chat.mode = k; S.chat.dialogId = null; S.chat.messages = []; } render(); },
@@ -747,16 +750,17 @@
       } catch (e) { toast(e.message); }
     },
     togglepromo: async (el) => { try { await api(`admin/promos/${encodeURIComponent(el.dataset.k)}/toggle`, {}); loadAdmin(); } catch (e) { toast(e.message); } },
-    siteact: async (el) => {
+    ordact: async (el) => {
       const k = el.dataset.k;
       if (k === 'confirm' && !confirm('Деньги поступили на счёт? Проверьте в банковском приложении — скриншот не подтверждение.')) return;
       if (k === 'cancel' && !confirm('Отменить заказ?')) return;
       el.disabled = true;
-      if (k === 'confirm' || k === 'regen') toast('Собираю сайт — 20–40 секунд…');
-      try { await api('admin/sites/' + el.dataset.id, { action: k }); toast('Готово'); } catch (e) { toast(e.message); }
+      if (k === 'disable_bot' && !confirm('Отключить бота клиента? Он перестанет отвечать.')) return;
+      if (k === 'confirm' || k === 'regen') toast('Собираю бота — 20–40 секунд…');
+      try { await api('admin/orders/' + el.dataset.id, { action: k }); toast('Готово'); } catch (e) { toast(e.message); }
       loadAdmin();
     },
-    siteopen: (el) => { const u = location.origin + '/s/' + el.dataset.k; if (tg && tg.openLink) tg.openLink(u); else window.open(u); },
+    orddemo: (el) => { const u = 'https://t.me/' + C().bot_username + '?start=demo_' + el.dataset.k; if (tg && tg.openTelegramLink) { tg.openTelegramLink(u); try { tg.close(); } catch (e) {} } else window.open(u); },
     tglink: (el, ev) => { ev.preventDefault(); if (tg && tg.openTelegramLink) tg.openTelegramLink(el.href); else location.href = el.href; },
     usearch: () => { S.admin.q = document.getElementById('uq').value.trim(); loadAdmin(); },
     grant: async (el) => { const n = Number(document.getElementById('g' + el.dataset.id).value); if (!n) return; try { await api('admin/users/' + el.dataset.id, { grant: n }); toast('Готово'); loadAdmin(); } catch (e) { toast(e.message); } },

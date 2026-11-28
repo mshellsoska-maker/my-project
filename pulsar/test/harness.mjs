@@ -56,9 +56,9 @@ export function makeAI() {
       if (model.includes('flux')) return { image: Buffer.from('fakejpeg').toString('base64') };
       if (model.includes('whisper')) return { text: 'привет это голосовое' };
       const sys = input.messages?.[0]?.content || '';
-      if (sys.includes('веб-копирайтер')) {
-        if (ai.siteFail) throw new Error('site gen down');
-        return { response: 'Вот JSON: ' + JSON.stringify({ title: 'Маникюр, который держится 4 недели', subtitle: 'Аккуратно и уютно', cta: 'Записаться', about: 'Мы — студия.', service_desc: { 'Маникюр с покрытием': 'Снятие, обработка, покрытие' }, advantages: [{ emoji: '💅', title: 'Стерильно', text: 'Инструменты проходят обработку' }], steps: [{ title: 'Запись', text: 'Напишите нам' }], faq: [{ q: 'Сколько длится?', a: 'Около 2 часов' }], final_title: 'Ждём вас', final_text: 'Запишитесь', seo_description: 'Студия маникюра', image_prompt: 'nail studio' }), usage: { prompt_tokens: 900, completion_tokens: 700 } };
+      if (sys.includes('копирайтер Telegram-ботов')) {
+        if (ai.orderFail) throw new Error('order gen down');
+        return { response: 'JSON: ' + JSON.stringify({ welcome: 'Здравствуйте! Это бот студии «Ноготок» 💅', about: 'Студия маникюра в Казани.', service_desc: { 'Маникюр с покрытием': 'Снятие, обработка, покрытие' }, faq: [{ q: 'Сколько длится маникюр?', a: 'Около 2 часов' }, { q: 'Где вы?', a: 'ул. Баумана, 1' }], request_intro: 'Оставьте заявку — подберём время', bot_description: 'Запись в студию маникюра' }), usage: { prompt_tokens: 900, completion_tokens: 500 } };
       }
       if (sys.includes('image generator')) {
         const u = input.messages[1].content;
@@ -91,15 +91,16 @@ globalThis.fetch = async (input, init = {}) => {
   if (url.startsWith('https://api.telegram.org/file/')) return new Response(new Uint8Array([1, 2, 3, 4]));
   if (url.startsWith('https://api.telegram.org/bot')) {
     const method = url.split('/').pop();
+    const usedToken = url.split('/bot')[1].split('/')[0];
     let params = {};
     if (init.body instanceof FormData) params = Object.fromEntries([...init.body.entries()].map(([k, v]) => [k, typeof v === 'string' ? v : '[file]']));
     else if (init.body) params = JSON.parse(init.body);
-    tgCalls.push({ method, params });
+    tgCalls.push({ method, params, token: usedToken });
     if (method === 'sendMessage' && /<b>[^<]*$/.test(params.text || '') && params.parse_mode) {
       return Response.json({ ok: false, description: "Bad Request: can't parse entities" });
     }
     const results = {
-      getMe: { id: 1, is_bot: true, username: 'PulsarTestBot' },
+      getMe: usedToken === TOKEN ? { id: 1, is_bot: true, username: 'PulsarTestBot' } : { id: 2, is_bot: true, username: 'NogotokKznBot' },
       sendMessage: { message_id: ++msgId, chat: { id: Number(params.chat_id) || params.chat_id } },
       sendPhoto: { message_id: ++msgId, chat: { id: Number(params.chat_id) } },
       sendDocument: { message_id: ++msgId, chat: { id: Number(params.chat_id) } },

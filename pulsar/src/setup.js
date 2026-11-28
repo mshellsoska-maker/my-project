@@ -18,7 +18,7 @@ export async function applySchema(env) {
 
 export const COMMANDS = [
   { command: 'start', description: 'Главное меню' },
-  { command: 'site', description: 'Заказать сайт под ключ' },
+  { command: 'order', description: 'Заказать бота под ключ' },
   { command: 'orders', description: 'Мои заказы' },
   { command: 'app', description: 'Открыть приложение' },
   { command: 'new', description: 'Новый диалог / выбор режима' },

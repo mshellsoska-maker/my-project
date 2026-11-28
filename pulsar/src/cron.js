@@ -5,7 +5,7 @@ import { autopostTick, adminSummaryText, sendBackup } from './admin.js';
 import { safeSend } from './telegram.js';
 import { notifyAdmins } from './bot.js';
 import { spentToday } from './ai.js';
-import { retryStuck } from './sites.js';
+import { retryStuck } from './orders.js';
 
 const DAY = 86400;
 
@@ -20,8 +20,8 @@ export async function hourly(env, s, opts = {}) {
     }
   };
 
-  // Каждые 10 минут: повтор сборки оплаченных сайтов, которые не удалось собрать
-  await step('sites_retry', () => retryStuck(env, s));
+  // Каждые 10 минут: повтор сборки оплаченных заказов, которые не удалось собрать
+  await step('orders_retry', () => retryStuck(env, s));
   if (new Date().getUTCMinutes() >= 10 && !opts.force) return report;
 
   await step('expired', () => expireSubscriptions(env));
@@ -47,6 +47,7 @@ export async function hourly(env, s, opts = {}) {
     await run(env, 'DELETE FROM messages WHERE created_at < ?', t - 30 * DAY);
     await run(env, 'DELETE FROM transcripts WHERE created_at < ?', t - 30 * DAY);
     await run(env, 'DELETE FROM updates_seen WHERE created_at < ?', t - 2 * DAY);
+    await run(env, 'DELETE FROM client_updates_seen WHERE created_at < ?', t - 2 * DAY);
     await run(env, 'DELETE FROM errors WHERE created_at < ?', t - 30 * DAY);
     await run(env, 'DELETE FROM dialogs WHERE updated_at < ? AND id NOT IN (SELECT DISTINCT dialog_id FROM messages)', t - 30 * DAY);
     return 'ok';

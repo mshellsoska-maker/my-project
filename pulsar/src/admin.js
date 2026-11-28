@@ -60,14 +60,14 @@ export async function computeStats(env, s) {
   const campaigns = await all(env, 'SELECT code, name, clicks FROM campaigns ORDER BY created_at DESC LIMIT 50');
   const errors24 = await q('SELECT COUNT(*) AS n FROM errors WHERE created_at >= ?', t - DAY);
   const tickets = await q("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'");
-  const sites = await q(
+  const orders = await q(
     `SELECT COUNT(*) AS orders,
        SUM(CASE WHEN status IN ('awaiting_payment','payment_claimed') THEN 1 ELSE 0 END) AS awaiting,
        SUM(CASE WHEN status = 'payment_claimed' THEN 1 ELSE 0 END) AS to_check,
        SUM(CASE WHEN paid_at IS NOT NULL AND status != 'canceled' THEN 1 ELSE 0 END) AS paid,
        COALESCE(SUM(CASE WHEN paid_at IS NOT NULL AND status != 'canceled' AND pay_method = 'card' THEN price_rub END),0) AS rub_total,
        COALESCE(SUM(CASE WHEN paid_at >= ? AND status != 'canceled' AND pay_method = 'card' THEN price_rub END),0) AS rub_30d
-     FROM site_orders`,
+     FROM bot_orders`,
     d30
   );
 
@@ -90,7 +90,8 @@ export async function computeStats(env, s) {
     products,
     sources,
     campaigns,
-    sites,
+    orders,
+    client_bots: await q("SELECT COUNT(*) AS total, SUM(CASE WHEN status = 'live' THEN 1 ELSE 0 END) AS live FROM client_bots"),
     errors_24h: errors24.n,
     open_tickets: tickets.n,
     payments_mode: s.payments_mode,
@@ -112,8 +113,8 @@ export async function adminSummaryText(env, s) {
     `📈 Прибыль 30 дн. (оценка): $${st.profit_30d_usd.toFixed(2)}\n` +
     `🔁 Запросов сегодня: ${st.requests.today} · Конверсия в оплату: ${(st.conversion * 100).toFixed(1)}%\n` +
     `⚠️ Ошибок за 24ч: ${st.errors_24h} · 📩 Открытых обращений: ${st.open_tickets}\n` +
-    `🌐 Сайты: заказов ${st.sites.orders || 0}, оплачено ${st.sites.paid || 0}, ждут проверки оплаты: ${st.sites.to_check || 0}, выручка картой ${st.sites.rub_total} ₽\n` +
-    `💳 Режим оплаты Stars: <b>${s.payments_mode === 'live' ? 'боевой' : 'тестовый'}</b>${s.site.pay_instructions ? '' : '\n⚠️ Не указаны реквизиты для оплаты сайтов — Админ-панель → Сайты'}`
+    `🤖 Боты под ключ: заказов ${st.orders.orders || 0}, оплачено ${st.orders.paid || 0}, ждут проверки оплаты: ${st.orders.to_check || 0}, выручка переводами ${st.orders.rub_total} ₽, запущено ботов: ${st.client_bots.live || 0}\n` +
+    `💳 Режим оплаты Stars: <b>${s.payments_mode === 'live' ? 'боевой' : 'тестовый'}</b>${s.order.pay_instructions ? '' : '\n⚠️ Не указаны реквизиты для оплаты заказов — Админ-панель → Заказы'}`
   );
 }
 
@@ -141,10 +142,10 @@ const EDITABLE = {
   autopost: (v) =>
     v && typeof v.enabled === 'boolean' && typeof v.channel === 'string' && num(v.max_per_day, 0, 10) &&
     Array.isArray(v.hours_utc) && v.hours_utc.every((h) => num(h, 0, 23)),
-  site: (v) =>
+  order: (v) =>
     v && typeof v.enabled === 'boolean' && num(v.price_rub, 1, 1e6) && num(v.stars, 1, 10000) && typeof v.stars_enabled === 'boolean' &&
     typeof v.card_enabled === 'boolean' && typeof v.pay_instructions === 'string' && v.pay_instructions.length <= 500 &&
-    typeof v.eta_text === 'string' && v.eta_text.length >= 3 && v.eta_text.length <= 60,
+    typeof v.eta_text === 'string' && v.eta_text.length >= 3 && v.eta_text.length <= 60 && num(v.ai_daily_per_bot, 0, 10000),
   models: (v) => v && ['fast', 'smart', 'image', 'stt'].every((k) => v[k] && typeof v[k].id === 'string' && v[k].id.startsWith('@cf/')),
 };
 
@@ -350,26 +351,31 @@ export async function adminApi(env, s, req, path) {
     return json({ ok: true });
   }
 
-  if (path === 'sites') {
+  if (path === 'orders') {
     return json({
       orders: await all(
         env,
-        'SELECT id, user_id, username, first_name, brief, price_rub, stars, pay_method, status, slug, gen_attempts, created_at, claimed_at, paid_at, ready_at, sent_at FROM site_orders ORDER BY id DESC LIMIT 100'
+        `SELECT o.id, o.user_id, o.username, o.first_name, o.brief, o.price_rub, o.stars, o.pay_method, o.status, o.gen_attempts, o.created_at, o.paid_at,
+           b.id AS bot_id, b.slug, b.status AS bot_status, b.bot_username,
+           (SELECT COUNT(*) FROM client_requests r WHERE r.bot_id = b.id AND r.is_demo = 0) AS requests
+         FROM bot_orders o LEFT JOIN client_bots b ON b.id = o.bot_id ORDER BY o.id DESC LIMIT 100`
       ),
     });
   }
-  if ((m = path.match(/^sites\/(\d+)$/)) && method === 'POST') {
-    const SITE = await import('./sites.js');
+  if ((m = path.match(/^orders\/(\d+)$/)) && method === 'POST') {
+    const ORD = await import('./orders.js');
     const id = Number(m[1]);
     let ok = false;
-    if (body.action === 'confirm') ok = await SITE.confirmPayment(env, s, id, 'card');
-    else if (body.action === 'reject') ok = await SITE.rejectClaim(env, s, id);
-    else if (body.action === 'send') ok = await SITE.sendToClient(env, s, id);
-    else if (body.action === 'regen') {
-      await run(env, "UPDATE site_orders SET status = 'paid', gen_attempts = 0 WHERE id = ? AND status IN ('paid','ready','sent','generating')", id);
-      ok = await SITE.generateAndDeliver(env, s, id);
-    } else if (body.action === 'cancel') {
-      ok = changes(await run(env, "UPDATE site_orders SET status = 'canceled', updated_at = ? WHERE id = ? AND status IN ('awaiting_payment','payment_claimed')", now(), id)) === 1;
+    if (body.action === 'confirm') ok = await ORD.confirmPayment(env, s, id, 'card');
+    else if (body.action === 'reject') ok = await ORD.rejectClaim(env, s, id);
+    else if (body.action === 'send') ok = await ORD.sendToClient(env, s, id);
+    else if (body.action === 'regen') ok = await ORD.regenerate(env, s, id);
+    else if (body.action === 'cancel') {
+      ok = changes(await run(env, "UPDATE bot_orders SET status = 'canceled', updated_at = ? WHERE id = ? AND status IN ('awaiting_payment','payment_claimed')", now(), id)) === 1;
+    } else if (body.action === 'disable_bot') {
+      const o = await one(env, 'SELECT bot_id FROM bot_orders WHERE id = ?', id);
+      const CBm = await import('./clientbot.js');
+      ok = !!(o && o.bot_id && (await CBm.disableClientBot(env, o.bot_id)));
     }
     return ok ? json({ ok: true }) : json({ error: 'Действие недоступно для текущего статуса заказа' }, 400);
   }

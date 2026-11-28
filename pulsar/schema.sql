@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS users (
   support_ai_date TEXT,
   support_ai_used INTEGER DEFAULT 0,
   expiry_notified INTEGER DEFAULT 0,
-  site_draft TEXT                    -- черновик брифа «Сайт под ключ» (JSON)
+  order_draft TEXT                   -- черновик брифа «Бот под ключ» (JSON)
 );
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
 CREATE INDEX IF NOT EXISTS idx_users_ref ON users(referrer_id);
@@ -172,8 +172,8 @@ CREATE TABLE IF NOT EXISTS updates_seen (
   created_at INTEGER NOT NULL
 );
 
--- Заказы «Сайт под ключ»
-CREATE TABLE IF NOT EXISTS site_orders (
+-- Заказы «Бот под ключ»
+CREATE TABLE IF NOT EXISTS bot_orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   user_id INTEGER NOT NULL,
   username TEXT,
@@ -182,9 +182,8 @@ CREATE TABLE IF NOT EXISTS site_orders (
   price_rub INTEGER NOT NULL,
   stars INTEGER,
   pay_method TEXT,                   -- card | stars
-  status TEXT DEFAULT 'awaiting_payment', -- awaiting_payment | payment_claimed | paid | generating | ready | sent | canceled
-  slug TEXT UNIQUE,
-  html TEXT,
+  status TEXT DEFAULT 'awaiting_payment', -- awaiting_payment | payment_claimed | paid | generating | ready | sent | live | canceled
+  bot_id INTEGER,                    -- client_bots.id
   gen_attempts INTEGER DEFAULT 0,
   created_at INTEGER NOT NULL,
   updated_at INTEGER NOT NULL,
@@ -193,8 +192,58 @@ CREATE TABLE IF NOT EXISTS site_orders (
   ready_at INTEGER,
   sent_at INTEGER
 );
-CREATE INDEX IF NOT EXISTS idx_site_orders_user ON site_orders(user_id, id);
-CREATE INDEX IF NOT EXISTS idx_site_orders_status ON site_orders(status);
+CREATE INDEX IF NOT EXISTS idx_bot_orders_user ON bot_orders(user_id, id);
+CREATE INDEX IF NOT EXISTS idx_bot_orders_status ON bot_orders(status);
+
+-- Боты клиентов (работают на нашем сервере: демо внутри главного бота, после подключения токена — под своим именем)
+CREATE TABLE IF NOT EXISTS client_bots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_id INTEGER,
+  admin_id INTEGER NOT NULL,         -- Telegram ID клиента-владельца бота (получает заявки)
+  slug TEXT UNIQUE NOT NULL,
+  config TEXT NOT NULL,              -- JSON: тексты, услуги, FAQ, функции
+  status TEXT DEFAULT 'demo',        -- demo | live | disabled
+  token TEXT,                        -- токен бота клиента (никогда не отдаётся через API)
+  bot_username TEXT,
+  webhook_secret TEXT,
+  ai_date TEXT,
+  ai_used INTEGER DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS client_users (
+  bot_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  first_name TEXT,
+  username TEXT,
+  state TEXT,
+  draft TEXT,
+  created_at INTEGER NOT NULL,
+  last_seen INTEGER NOT NULL,
+  PRIMARY KEY (bot_id, user_id)
+);
+
+CREATE TABLE IF NOT EXISTS client_requests (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  bot_id INTEGER NOT NULL,
+  user_id INTEGER NOT NULL,
+  username TEXT,
+  name TEXT,
+  contact TEXT,
+  service TEXT,
+  comment TEXT,
+  is_demo INTEGER DEFAULT 0,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_client_requests_bot ON client_requests(bot_id, id);
+
+CREATE TABLE IF NOT EXISTS client_updates_seen (
+  bot_id INTEGER NOT NULL,
+  update_id INTEGER NOT NULL,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (bot_id, update_id)
+);
 
 -- Связь сообщений владельцу с заказами (ответ Reply → пересылка клиенту)
 CREATE TABLE IF NOT EXISTS admin_links (

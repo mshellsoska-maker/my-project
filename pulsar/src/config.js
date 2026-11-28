@@ -71,15 +71,16 @@ export const DEFAULTS = {
     business: true,
     coder: true,
   },
-  // «Сайт под ключ»: клиент платит на карту/СБП владельцу (подтверждение вручную) или звёздами.
-  site: {
+  // «Бот под ключ»: клиент платит на карту/СБП владельцу (подтверждение вручную) или звёздами.
+  order: {
     enabled: true,
-    price_rub: 1490,
-    stars: 990,
+    price_rub: 2990,
+    stars: 1990,
     stars_enabled: true,
     card_enabled: true,
     pay_instructions: '', // заполняет владелец в админ-панели, например: «СБП: +7 900 000-00-00, Т-Банк, Иван И.»
     eta_text: 'в течение пары часов',
+    ai_daily_per_bot: 100, // AI-ответов в сутки на одного бота клиента (контроль расходов)
   },
   autopost: { enabled: false, channel: '', max_per_day: 2, hours_utc: [7, 15] },
   admins: [],
