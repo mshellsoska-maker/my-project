@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Pulsar AI">
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#7C5CFF"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.5" cy="0.5" r="0.5">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.45" stop-color="#E0F7FF"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="128" height="128" rx="30" fill="#0B0F1A"/>
+  <rect x="2" y="2" width="124" height="124" rx="28" fill="none" stroke="url(#g)" stroke-opacity=".55" stroke-width="2"/>
+  <g stroke="url(#g)" stroke-linecap="round" fill="none">
+    <ellipse cx="64" cy="64" rx="44" ry="16" stroke-width="5" transform="rotate(-30 64 64)"/>
+    <ellipse cx="64" cy="64" rx="44" ry="16" stroke-width="3" stroke-opacity=".5" transform="rotate(30 64 64)"/>
+  </g>
+  <path d="M64 18 L69 58 L64 64 L59 58 Z M64 110 L59 70 L64 64 L69 70 Z" fill="url(#g)"/>
+  <circle cx="64" cy="64" r="16" fill="url(#core)"/>
+  <circle cx="64" cy="64" r="6" fill="#fff"/>
+</svg>

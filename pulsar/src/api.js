@@ -5,6 +5,7 @@ import { validateInitData } from './auth.js';
 import * as B from './billing.js';
 import { doChat, doImage, doSupportAi, createTicket, userView, UserError } from './services.js';
 import { adminApi } from './admin.js';
+import { TERMS, PRIVACY } from './bot.js';
 import { sendPhotoBytes, safeSend } from './telegram.js';
 import { base64ToBytes, escapeHtml } from './util.js';
 
@@ -63,6 +64,8 @@ export async function handleApi(env, s, req, path) {
         },
       });
     }
+
+    if (path === 'legal') return json({ terms: TERMS, privacy: PRIVACY });
 
     if (path === 'dialogs' && method === 'GET') {
       return json({
