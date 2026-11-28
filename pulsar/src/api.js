@@ -26,6 +26,7 @@ function publicConfig(s) {
         .map(([k, m]) => [k, { title: m.title, icon: m.icon, hint: m.hint }])
     ),
     referral: s.referral,
+    site: { enabled: s.site.enabled, price_rub: s.site.price_rub, eta_text: s.site.eta_text },
   };
 }
 

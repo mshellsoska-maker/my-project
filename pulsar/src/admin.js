@@ -60,6 +60,16 @@ export async function computeStats(env, s) {
   const campaigns = await all(env, 'SELECT code, name, clicks FROM campaigns ORDER BY created_at DESC LIMIT 50');
   const errors24 = await q('SELECT COUNT(*) AS n FROM errors WHERE created_at >= ?', t - DAY);
   const tickets = await q("SELECT COUNT(*) AS n FROM tickets WHERE status = 'open'");
+  const sites = await q(
+    `SELECT COUNT(*) AS orders,
+       SUM(CASE WHEN status IN ('awaiting_payment','payment_claimed') THEN 1 ELSE 0 END) AS awaiting,
+       SUM(CASE WHEN status = 'payment_claimed' THEN 1 ELSE 0 END) AS to_check,
+       SUM(CASE WHEN paid_at IS NOT NULL AND status != 'canceled' THEN 1 ELSE 0 END) AS paid,
+       COALESCE(SUM(CASE WHEN paid_at IS NOT NULL AND status != 'canceled' AND pay_method = 'card' THEN price_rub END),0) AS rub_total,
+       COALESCE(SUM(CASE WHEN paid_at >= ? AND status != 'canceled' AND pay_method = 'card' THEN price_rub END),0) AS rub_30d
+     FROM site_orders`,
+    d30
+  );
 
   const usdStar = s.usd_per_star;
   const revenue30Usd = rev.stars_30d * usdStar;
@@ -80,6 +90,7 @@ export async function computeStats(env, s) {
     products,
     sources,
     campaigns,
+    sites,
     errors_24h: errors24.n,
     open_tickets: tickets.n,
     payments_mode: s.payments_mode,
@@ -101,7 +112,8 @@ export async function adminSummaryText(env, s) {
     `📈 Прибыль 30 дн. (оценка): $${st.profit_30d_usd.toFixed(2)}\n` +
     `🔁 Запросов сегодня: ${st.requests.today} · Конверсия в оплату: ${(st.conversion * 100).toFixed(1)}%\n` +
     `⚠️ Ошибок за 24ч: ${st.errors_24h} · 📩 Открытых обращений: ${st.open_tickets}\n` +
-    `💳 Режим оплаты: <b>${s.payments_mode === 'live' ? 'боевой' : 'тестовый'}</b>`
+    `🌐 Сайты: заказов ${st.sites.orders || 0}, оплачено ${st.sites.paid || 0}, ждут проверки оплаты: ${st.sites.to_check || 0}, выручка картой ${st.sites.rub_total} ₽\n` +
+    `💳 Режим оплаты Stars: <b>${s.payments_mode === 'live' ? 'боевой' : 'тестовый'}</b>${s.site.pay_instructions ? '' : '\n⚠️ Не указаны реквизиты для оплаты сайтов — Админ-панель → Сайты'}`
   );
 }
 
@@ -129,6 +141,10 @@ const EDITABLE = {
   autopost: (v) =>
     v && typeof v.enabled === 'boolean' && typeof v.channel === 'string' && num(v.max_per_day, 0, 10) &&
     Array.isArray(v.hours_utc) && v.hours_utc.every((h) => num(h, 0, 23)),
+  site: (v) =>
+    v && typeof v.enabled === 'boolean' && num(v.price_rub, 1, 1e6) && num(v.stars, 1, 10000) && typeof v.stars_enabled === 'boolean' &&
+    typeof v.card_enabled === 'boolean' && typeof v.pay_instructions === 'string' && v.pay_instructions.length <= 500 &&
+    typeof v.eta_text === 'string' && v.eta_text.length >= 3 && v.eta_text.length <= 60,
   models: (v) => v && ['fast', 'smart', 'image', 'stt'].every((k) => v[k] && typeof v[k].id === 'string' && v[k].id.startsWith('@cf/')),
 };
 
@@ -332,6 +348,30 @@ export async function adminApi(env, s, req, path) {
     await send(env, t.user_id, `💬 <b>Ответ поддержки</b> на обращение #${t.id}:\n\n${escapeHtml(text)}`);
     await run(env, "UPDATE tickets SET status = 'answered', answer = ?, answered_at = ? WHERE id = ?", text, now(), t.id);
     return json({ ok: true });
+  }
+
+  if (path === 'sites') {
+    return json({
+      orders: await all(
+        env,
+        'SELECT id, user_id, username, first_name, brief, price_rub, stars, pay_method, status, slug, gen_attempts, created_at, claimed_at, paid_at, ready_at, sent_at FROM site_orders ORDER BY id DESC LIMIT 100'
+      ),
+    });
+  }
+  if ((m = path.match(/^sites\/(\d+)$/)) && method === 'POST') {
+    const SITE = await import('./sites.js');
+    const id = Number(m[1]);
+    let ok = false;
+    if (body.action === 'confirm') ok = await SITE.confirmPayment(env, s, id, 'card');
+    else if (body.action === 'reject') ok = await SITE.rejectClaim(env, s, id);
+    else if (body.action === 'send') ok = await SITE.sendToClient(env, s, id);
+    else if (body.action === 'regen') {
+      await run(env, "UPDATE site_orders SET status = 'paid', gen_attempts = 0 WHERE id = ? AND status IN ('paid','ready','sent','generating')", id);
+      ok = await SITE.generateAndDeliver(env, s, id);
+    } else if (body.action === 'cancel') {
+      ok = changes(await run(env, "UPDATE site_orders SET status = 'canceled', updated_at = ? WHERE id = ? AND status IN ('awaiting_payment','payment_claimed')", now(), id)) === 1;
+    }
+    return ok ? json({ ok: true }) : json({ error: 'Действие недоступно для текущего статуса заказа' }, 400);
   }
 
   if (path === 'errors') return json({ errors: await all(env, 'SELECT * FROM errors ORDER BY id DESC LIMIT 50') });

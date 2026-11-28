@@ -5,6 +5,7 @@ import { tg, send, sendRich, safeSend, sendPhotoBytes, downloadFile } from './te
 import * as B from './billing.js';
 import { doChat, doImage, doVoice, doSupportAi, createTicket, getOrCreateDialog, UserError, userView } from './services.js';
 import { adminSummaryText } from './admin.js';
+import * as SITE from './sites.js';
 
 export async function notifyAdmins(env, s, text, extra = {}) {
   for (const id of s.admins || []) await safeSend(env, id, text, extra);
@@ -21,6 +22,7 @@ function botLink(s) {
 export function mainKeyboard() {
   return {
     keyboard: [
+      [{ text: '🌐 Сайт под ключ' }],
       [{ text: '💬 Новый чат' }, { text: '🎨 Картинка' }],
       [{ text: '💎 Тарифы' }, { text: '👤 Профиль' }],
       [{ text: '🎁 Пригласить друга' }, { text: '🆘 Поддержка' }],
@@ -38,6 +40,7 @@ function welcomeText(s, user, isNew) {
   const b = B.balance(s, user);
   return (
     `<b>⚡ ${BRAND.name}</b> — ${BRAND.slogan.toLowerCase()}.\n\n` +
+    (s.site.enabled ? `🌐 <b>Сайт под ключ за ${s.site.price_rub} ₽</b> — ответьте на 7 вопросов, и мы сделаем сайт для вашего бизнеса ${s.site.eta_text}.\n\n` : '') +
     `Что я умею прямо здесь, в Telegram:\n` +
     `💬 AI-чат — вопросы, тексты, идеи, учёба\n` +
     `🎨 Генерация изображений по описанию\n` +
@@ -196,6 +199,15 @@ async function handleCommand(env, s, msg, u, cmd, arg, origin) {
     case '/start':
     case '/menu':
       return sendMenu(env, s, chatId, u, false, origin);
+    case '/site':
+      return SITE.startBrief(env, s, chatId, u.id);
+    case '/orders': {
+      const r = await SITE.listOrdersText(env, s, u.id);
+      return send(env, chatId, r.text, r.kb ? { reply_markup: r.kb } : {});
+    }
+    case '/cancel':
+      await run(env, 'UPDATE users SET state = NULL, site_draft = NULL WHERE id = ?', u.id);
+      return send(env, chatId, 'Действие отменено.', { reply_markup: mainKeyboard() });
     case '/app':
       return send(env, chatId, 'Открыть приложение:', { reply_markup: { inline_keyboard: [[appButton(s, origin)]] } });
     case '/new':
@@ -237,7 +249,7 @@ async function handleCommand(env, s, msg, u, cmd, arg, origin) {
       return send(
         env,
         chatId,
-        `<b>Как пользоваться</b>\n• Пишите сообщение — ответит нейросеть\n• /new — новый диалог и выбор режима\n• /image описание — картинка\n• Перешлите голосовое — получите текст\n• /plans — тарифы · /profile — баланс\n• /ref — пригласить друга · /promo — промокод\n• /support — помощь · /paysupport — оплата\n• /terms · /privacy`
+        `<b>Как пользоваться</b>\n• Пишите сообщение — ответит нейросеть\n• /site — заказать сайт под ключ · /orders — мои заказы\n• /new — новый диалог и выбор режима\n• /image описание — картинка\n• Перешлите голосовое — получите текст\n• /plans — тарифы · /profile — баланс\n• /ref — пригласить друга · /promo — промокод\n• /support — помощь · /paysupport — оплата\n• /terms · /privacy`
       );
     // ----- администратор -----
     case '/admin':
@@ -336,6 +348,7 @@ async function handleText(env, s, msg, u, origin) {
 
   // Ответ администратора на обращение
   if (isAdmin(s, u.id) && msg.reply_to_message) {
+    if (await SITE.relayOwnerReply(env, s, msg)) return;
     const t = await one(env, 'SELECT * FROM tickets WHERE admin_msg_id = ?', msg.reply_to_message.message_id);
     if (t) {
       await send(env, t.user_id, `💬 <b>Ответ поддержки</b> на обращение #${t.id}:\n\n${escapeHtml(text)}`);
@@ -345,6 +358,7 @@ async function handleText(env, s, msg, u, origin) {
   }
 
   const menu = {
+    '🌐 Сайт под ключ': '/site',
     '💬 Новый чат': '/new',
     '🎨 Картинка': '/image',
     '💎 Тарифы': '/plans',
@@ -366,6 +380,12 @@ async function handleText(env, s, msg, u, origin) {
   }
 
   const state = u.state;
+  if (state && state.startsWith('site:')) {
+    const key = state.slice(5);
+    if (key === 'style') return send(env, chatId, 'Выберите гамму кнопкой выше 👆 (или /cancel для отмены).');
+    if (key === 'confirm') return send(env, chatId, 'Подтвердите бриф кнопкой выше 👆 или нажмите /cancel.');
+    return SITE.handleBriefAnswer(env, s, chatId, u, key, text);
+  }
   if (state) await setState(env, u.id, null);
   switch (state) {
     case 'await_image':
@@ -410,6 +430,7 @@ async function handleStartParam(env, s, msg, u, param, origin) {
     }
     return send(env, msg.chat.id, 'Ссылка недействительна или уже использована.');
   }
+  if (param === 'site') return SITE.startBrief(env, s, msg.chat.id, u.id);
   return sendMenu(env, s, msg.chat.id, u, false, origin);
 }
 
@@ -439,6 +460,7 @@ async function handleCallback(env, s, q, origin) {
   const ack = (text, alert = false) => tg(env, 'answerCallbackQuery', { callback_query_id: q.id, text, show_alert: alert }).catch(() => {});
   if (u.banned) return ack('Доступ ограничен', true);
 
+  if (data.startsWith('site:')) return SITE.handleSiteCallback(env, s, q, u, ack);
   if (data.startsWith('buy:')) {
     await ack();
     try {
@@ -514,6 +536,11 @@ async function handlePayment(env, s, msg) {
   const r = await B.applyPayment(env, s, userId, sp);
   if (r.duplicate) return;
   const p = r.product;
+  if (p.type === 'site') {
+    await notifyAdmins(env, s, `💰 <b>Оплата звёздами</b>: сайт, заказ №${p.id} — ${sp.total_amount} ⭐\ncharge_id: <code>${escapeHtml(sp.telegram_payment_charge_id)}</code>`);
+    await SITE.confirmPayment(env, s, p.id, 'stars');
+    return;
+  }
   const u = await B.getUser(env, userId);
   const renewal = sp.is_recurring && !sp.is_first_recurring;
   await send(
@@ -569,6 +596,7 @@ export async function handleUpdate(env, s, update, origin) {
   if (isNew) {
     await sendMenu(env, s, msg.chat.id, user, true, origin);
     if (startParam.startsWith('claim_')) return handleStartParam(env, s, msg, user, startParam, origin);
+    if (startParam === 'site') return SITE.startBrief(env, s, msg.chat.id, user.id);
     if (msg.text && msg.text.startsWith('/start')) return;
   }
   if (msg.voice || msg.audio || msg.video_note) return handleVoice(env, s, msg, user);

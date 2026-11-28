@@ -337,7 +337,7 @@ test('cron: expires subscriptions, campaign click tracking + source attribution'
   await text(env, 110, '/start');
   await env.DB.prepare("UPDATE users SET plan='pro', plan_until=?, sub_credits=50 WHERE id=110").bind(Math.floor(Date.now() / 1000) - 5 * 3600).run();
   const s = await getSettings(env, true);
-  const rep = await hourly(env, s);
+  const rep = await hourly(env, s, { force: true });
   assert.equal(rep.expired, 1);
   assert.equal((await one(env, 'SELECT plan FROM users WHERE id = 110')).plan, 'free');
 

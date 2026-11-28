@@ -56,6 +56,10 @@ export function makeAI() {
       if (model.includes('flux')) return { image: Buffer.from('fakejpeg').toString('base64') };
       if (model.includes('whisper')) return { text: 'привет это голосовое' };
       const sys = input.messages?.[0]?.content || '';
+      if (sys.includes('веб-копирайтер')) {
+        if (ai.siteFail) throw new Error('site gen down');
+        return { response: 'Вот JSON: ' + JSON.stringify({ title: 'Маникюр, который держится 4 недели', subtitle: 'Аккуратно и уютно', cta: 'Записаться', about: 'Мы — студия.', service_desc: { 'Маникюр с покрытием': 'Снятие, обработка, покрытие' }, advantages: [{ emoji: '💅', title: 'Стерильно', text: 'Инструменты проходят обработку' }], steps: [{ title: 'Запись', text: 'Напишите нам' }], faq: [{ q: 'Сколько длится?', a: 'Около 2 часов' }], final_title: 'Ждём вас', final_text: 'Запишитесь', seo_description: 'Студия маникюра', image_prompt: 'nail studio' }), usage: { prompt_tokens: 900, completion_tokens: 700 } };
+      }
       if (sys.includes('image generator')) {
         const u = input.messages[1].content;
         return { response: /обнаж|nude/i.test(u) ? 'BLOCKED' : 'a cozy cyberpunk cafe, neon, rain', usage: { prompt_tokens: 80, completion_tokens: 20 } };
@@ -96,9 +100,9 @@ globalThis.fetch = async (input, init = {}) => {
     }
     const results = {
       getMe: { id: 1, is_bot: true, username: 'PulsarTestBot' },
-      sendMessage: { message_id: ++msgId },
-      sendPhoto: { message_id: ++msgId },
-      sendDocument: { message_id: ++msgId },
+      sendMessage: { message_id: ++msgId, chat: { id: Number(params.chat_id) || params.chat_id } },
+      sendPhoto: { message_id: ++msgId, chat: { id: Number(params.chat_id) } },
+      sendDocument: { message_id: ++msgId, chat: { id: Number(params.chat_id) } },
       createInvoiceLink: 'https://t.me/$testinvoice',
       getFile: { file_path: 'voice/file_1.oga' },
     };

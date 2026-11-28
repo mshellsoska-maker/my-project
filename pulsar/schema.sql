@@ -29,7 +29,8 @@ CREATE TABLE IF NOT EXISTS users (
   last_req_ms INTEGER DEFAULT 0,
   support_ai_date TEXT,
   support_ai_used INTEGER DEFAULT 0,
-  expiry_notified INTEGER DEFAULT 0
+  expiry_notified INTEGER DEFAULT 0,
+  site_draft TEXT                    -- черновик брифа «Сайт под ключ» (JSON)
 );
 CREATE INDEX IF NOT EXISTS idx_users_created ON users(created_at);
 CREATE INDEX IF NOT EXISTS idx_users_ref ON users(referrer_id);
@@ -169,6 +170,39 @@ CREATE INDEX IF NOT EXISTS idx_errors_created ON errors(created_at);
 CREATE TABLE IF NOT EXISTS updates_seen (
   update_id INTEGER PRIMARY KEY,
   created_at INTEGER NOT NULL
+);
+
+-- Заказы «Сайт под ключ»
+CREATE TABLE IF NOT EXISTS site_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  username TEXT,
+  first_name TEXT,
+  brief TEXT NOT NULL,               -- JSON брифа клиента
+  price_rub INTEGER NOT NULL,
+  stars INTEGER,
+  pay_method TEXT,                   -- card | stars
+  status TEXT DEFAULT 'awaiting_payment', -- awaiting_payment | payment_claimed | paid | generating | ready | sent | canceled
+  slug TEXT UNIQUE,
+  html TEXT,
+  gen_attempts INTEGER DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  claimed_at INTEGER,
+  paid_at INTEGER,
+  ready_at INTEGER,
+  sent_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS idx_site_orders_user ON site_orders(user_id, id);
+CREATE INDEX IF NOT EXISTS idx_site_orders_status ON site_orders(status);
+
+-- Связь сообщений владельцу с заказами (ответ Reply → пересылка клиенту)
+CREATE TABLE IF NOT EXISTS admin_links (
+  msg_id INTEGER NOT NULL,
+  chat_id INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  ref_id INTEGER NOT NULL,
+  PRIMARY KEY (chat_id, msg_id)
 );
 
 CREATE TABLE IF NOT EXISTS settings (

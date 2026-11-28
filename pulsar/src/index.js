@@ -5,6 +5,7 @@ import { handleUpdate } from './bot.js';
 import { handleApi } from './api.js';
 import { handleSetup } from './setup.js';
 import { hourly } from './cron.js';
+import { serveSite } from './sites.js';
 
 export default {
   async fetch(req, env, ctx) {
@@ -29,6 +30,8 @@ export default {
         const s = await getSettings(env);
         return await handleApi(env, s, req, path.slice(5));
       }
+
+      if (path.startsWith('/s/')) return await serveSite(env, path.slice(3).replace(/[^a-z0-9-]/g, '').slice(0, 60));
 
       if (path === '/setup') return await handleSetup(env, req);
 

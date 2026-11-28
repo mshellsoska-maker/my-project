@@ -5,10 +5,11 @@ import { autopostTick, adminSummaryText, sendBackup } from './admin.js';
 import { safeSend } from './telegram.js';
 import { notifyAdmins } from './bot.js';
 import { spentToday } from './ai.js';
+import { retryStuck } from './sites.js';
 
 const DAY = 86400;
 
-export async function hourly(env, s) {
+export async function hourly(env, s, opts = {}) {
   const report = {};
   const step = async (name, fn) => {
     try {
@@ -18,6 +19,10 @@ export async function hourly(env, s) {
       await logError(env, 'cron ' + name, e);
     }
   };
+
+  // Каждые 10 минут: повтор сборки оплаченных сайтов, которые не удалось собрать
+  await step('sites_retry', () => retryStuck(env, s));
+  if (new Date().getUTCMinutes() >= 10 && !opts.force) return report;
 
   await step('expired', () => expireSubscriptions(env));
 

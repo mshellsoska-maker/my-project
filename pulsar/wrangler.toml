@@ -16,7 +16,7 @@ database_name = "pulsar-db"
 database_id = "00000000-0000-0000-0000-000000000000"
 
 [triggers]
-crons = ["17 * * * *"]
+crons = ["*/10 * * * *"]
 
 [observability]
 enabled = true
