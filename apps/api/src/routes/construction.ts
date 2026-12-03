@@ -127,7 +127,7 @@ construction.post('/construction', async (c) => {
     def.id, o.x, o.y, def.w, def.d, Math.floor(o.x / CHUNK_SIZE), Math.floor(o.y / CHUNK_SIZE), plot.id, actor.type, actor.id, plot.city_id, body.name?.trim() || null, body.variant, p.user.id, now, now,
   );
   tx.sql(`UPDATE construction_projects SET building_id = (SELECT id FROM buildings WHERE plot_id = ?) WHERE id = ${projectId}`, plot.id, p.user.id);
-  const reqs: [string, number][] = [['pc', def.cost.pc], ...Object.entries(def.cost.items)].filter(([, v]) => v > 0) as [string, number][];
+  const reqs: [string, number][] = ([['pc', def.cost.pc], ...Object.entries(def.cost.items)] as [string, number][]).filter(([, v]) => v > 0);
   tx.sql(
     `INSERT INTO project_requirements (project_id, resource, required) VALUES ${reqs.map(() => `(${projectId}, ?, ?)`).join(', ')}`,
     ...reqs.flatMap(([r, v]) => [p.user.id, r, v]),
@@ -494,7 +494,7 @@ construction.get('/properties', async (c) => {
   const now = c.var.now;
   return c.json({
     plots: plots!.results,
-    buildings: (buildings!.results as (BuildingRow & { batch_complete_at: number | null })[]).map((b) => {
+    buildings: (buildings!.results as unknown as (BuildingRow & { batch_complete_at: number | null })[]).map((b) => {
       const def = getBuilding(b.type);
       return { ...b, incomeReady: def?.income && b.status === 'active' ? accruedIncome(def.income.pcPerHour * b.level, def.income.capHours, b.income_collected_at ?? b.created_at, now) : 0 };
     }),

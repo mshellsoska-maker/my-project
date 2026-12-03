@@ -169,7 +169,7 @@ world.get('/chunks', async (c) => {
     return { cx, cy, status: m?.status ?? 'wild', cityId: m?.city_id ?? null, version: m?.version ?? 0, buildings: [], plots: [] };
   });
   const byKey = new Map(out.map((o) => [`${o.cx}:${o.cy}`, o]));
-  for (const r of bRows!.results as (BRow & { cx?: number })[]) {
+  for (const r of bRows!.results as unknown as (BRow & { cx?: number })[]) {
     const k = `${Math.floor(r.x / CHUNK_SIZE)}:${Math.floor(r.y / CHUNK_SIZE)}`;
     byKey.get(k)?.buildings.push(toBuildingDTO(r, now));
   }
