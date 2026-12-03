@@ -15,4 +15,6 @@ export * from './catalog/premium';
 export * from './catalog/business';
 export * from './text';
 export * from './interiors';
+export * from './homes';
+export * from './interiorPlan';
 export * from './realtime';

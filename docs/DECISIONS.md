@@ -34,3 +34,6 @@
     shifts of whoever works there. Revenue is new money (customers are the NPC economy), but wages come out of the
     owner's till and are held in escrow at shift start, so a worker is never unpaid and an owner can lose money by
     overpaying. Civic buildings stay with the city; one player can own at most three businesses.
+17. **One interior plan for server and client** (2026-12-03). Interiors are generated from a seed by shared code, so
+    the server can check access, slots and decor against exactly what the player sees, and no layout is stored per
+    building. Only what players change (level, finish, decor, visibility) is stored.

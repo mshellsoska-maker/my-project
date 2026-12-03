@@ -40,7 +40,12 @@ export type ObjKind =
   | 'whiteboard'
   | 'bookshelf'
   | 'lamp'
-  | 'bench';
+  | 'bench'
+  | 'bath'
+  | 'sink'
+  | 'toilet'
+  | 'treadmill'
+  | 'weights';
 
 /** Actions a player can take on an object. `sit` seats the player; others open a game panel. */
 export type ObjAction = 'sit' | 'work' | 'atm' | 'bank' | 'shop' | 'info' | 'storage' | 'meeting' | 'cook' | 'sleep' | 'drive';
@@ -57,9 +62,13 @@ export interface ObjDef {
   actions: ObjAction[];
   /** Decor (rugs) does not block walking. */
   walkable?: boolean;
+  /** Color variant (0..7) picked per building, so the same template looks different in every building. */
+  tint?: number;
+  /** Furniture item a player placed here (its color and look come from the item). */
+  item?: string;
 }
 
-export type DoorKind = 'door' | 'elevator' | 'exit';
+export type DoorKind = 'door' | 'elevator' | 'stairs' | 'exit';
 export interface DoorDef {
   id: string;
   x: number;
@@ -68,7 +77,7 @@ export interface DoorDef {
   /** Target room id (ignored for `exit`, which leads back to the street). */
   to: string;
   toDoor: string;
-  /** Elevator label: floor number shown on the button. */
+  /** Elevator / stairs: the floor it leads to. */
   floor?: number;
 }
 
@@ -508,7 +517,14 @@ function home(garage: boolean): InteriorDef {
         o('lamp', 'lamp', 8, 0),
         o('p', 'plant', 0, 7),
       ],
-      doors: [exit(4, 7), door('kitchen', 0, 4, 'kitchen', 'living'), door('bedroom', 7, 0, 'bedroom', 'living'), ...(garage ? [door('garage', 8, 5, 'garage', 'living')] : [])],
+      doors: [
+        exit(4, 7),
+        door('kitchen', 0, 4, 'kitchen', 'living'),
+        door('bathroom', 0, 2, 'bathroom', 'living'),
+        // a house has its bedrooms upstairs; a flat has everything on one floor
+        garage ? door('bedroom', 7, 0, 'bedroom', 'living', 'stairs', 2) : door('bedroom', 7, 0, 'bedroom', 'living'),
+        ...(garage ? [door('garage', 8, 5, 'garage', 'living')] : []),
+      ],
     },
     {
       id: 'kitchen',
@@ -530,9 +546,48 @@ function home(garage: boolean): InteriorDef {
       floor: 1,
       tone: 'carpet',
       objects: [o('bed', 'bed', 1, 1, 2, 2, 0, ['sleep']), o('ward', 'rack', 5, 0, 2, 1, 0, ['storage']), o('lamp', 'lamp', 0, 0), o('rug', 'rug', 1, 3, 3, 2, 0, [], true)],
-      doors: [door('living', 3, 5, 'living', 'bedroom')],
+      doors: garage
+        ? [door('living', 3, 0, 'living', 'bedroom', 'stairs', 1), door('kids', 0, 4, 'kids', 'bedroom'), door('bath_up', 6, 3, 'bath_up', 'bedroom')]
+        : [door('living', 3, 5, 'living', 'bedroom')],
+      ...(garage ? { floor: 2 } : {}),
+    },
+    {
+      id: 'bathroom',
+      name: 'bathroom',
+      access: 'private',
+      w: 5,
+      d: 5,
+      floor: 1,
+      tone: 'tile',
+      objects: [o('bath', 'bath', 0, 0, 2, 1), o('sink', 'sink', 3, 0), o('wc', 'toilet', 0, 3, 1, 1, 1), o('p', 'plant', 4, 4)],
+      doors: [door('living', 4, 2, 'living', 'bathroom')],
     },
   ];
+  if (garage)
+    rooms.push(
+      {
+        id: 'kids',
+        name: 'kids_room',
+        access: 'private',
+        w: 6,
+        d: 5,
+        floor: 2,
+        tone: 'carpet',
+        objects: [o('bed', 'bed', 0, 0, 2, 2, 1, ['sleep']), o('desk', 'desk', 3, 0, 2, 1, 0, ['work']), o('chair', 'chair', 3, 1, 1, 1, 2, SEAT), o('toys', 'crate', 0, 4), o('rug', 'rug', 2, 2, 2, 2, 0, [], true)],
+        doors: [door('bedroom', 5, 2, 'bedroom', 'kids')],
+      },
+      {
+        id: 'bath_up',
+        name: 'bathroom',
+        access: 'private',
+        w: 4,
+        d: 4,
+        floor: 2,
+        tone: 'tile',
+        objects: [o('shower', 'bath', 0, 0, 2, 1), o('sink', 'sink', 3, 0), o('wc', 'toilet', 0, 3, 1, 1, 1)],
+        doors: [door('bedroom', 0, 2, 'bedroom', 'bath_up')],
+      },
+    );
   if (garage)
     rooms.push({
       id: 'garage',

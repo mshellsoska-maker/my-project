@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { BUSINESS_PRICES, ErrorCode, WAGE_PM, isBusinessType, professionsAt } from '@parallel/shared';
+import { BUSINESS_PRICES, BUSINESS_RENOVATION_PM, ErrorCode, WAGE_PM, isBusinessType, professionsAt } from '@parallel/shared';
 import { businessShift } from '@parallel/economy';
 import type { AppEnv } from '../env';
 import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive } from '../lib/context';
@@ -45,12 +45,14 @@ business.get('/buildings/:id/business', async (c) => {
         ? await db.prepare('SELECT name, id FROM organizations WHERE id = ?').bind(b.owner_id).first<{ name: string; id: number }>()
         : null;
   const city = b.city_id ? await db.prepare('SELECT tax_bp FROM cities WHERE id = ?').bind(b.city_id).first<{ tax_bp: number }>() : null;
+  const reno = (await db.prepare('SELECT renovation FROM building_interiors WHERE building_id = ? AND unit = 0').bind(id).first<{ renovation: number }>())?.renovation ?? 0;
   // An example for a standard 140 PC shift at a perfect score, so players see how the money splits.
-  const example = businessShift({ pay: 140, level: b.level, wagePm: b.wage_pm, taxBp: city?.tax_bp ?? 0, revenuePm: cfg.businessRevenuePm, perLevelPm: cfg.businessRevenuePerLevelPm });
+  const example = businessShift({ pay: 140, level: b.level, wagePm: b.wage_pm, taxBp: city?.tax_bp ?? 0, revenuePm: cfg.businessRevenuePm + BUSINESS_RENOVATION_PM * reno, perLevelPm: cfg.businessRevenuePerLevelPm });
   const dto: Record<string, unknown> = {
     buildingId: b.id,
     type: b.type,
     level: b.level,
+    renovation: reno,
     ownerType: b.owner_type,
     owner: owner ? { name: owner.name, ...('publicId' in owner ? { publicId: owner.publicId } : { orgId: owner.id }) } : null,
     price: askPrice(b),

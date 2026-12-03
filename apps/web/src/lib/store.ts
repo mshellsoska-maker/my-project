@@ -7,6 +7,7 @@ export type Sheet =
   | { kind: 'plot'; id: number }
   | { kind: 'player'; publicId: string }
   | { kind: 'screen'; screen: string; param?: string | number }
+  | { kind: 'interior'; id: number; unit?: number }
   | null;
 
 interface Toast {

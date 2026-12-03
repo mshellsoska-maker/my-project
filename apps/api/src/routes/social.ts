@@ -22,7 +22,7 @@ import { Tx } from '../lib/tx';
 
 type Rel = PublicProfileDTO['friendship'];
 
-async function relation(db: Db, viewer: number | null, target: number): Promise<Rel> {
+export async function relation(db: Db, viewer: number | null, target: number): Promise<Rel> {
   if (!viewer) return 'none';
   if (viewer === target) return 'self';
   const r = await db.prepare('SELECT status FROM friendships WHERE user_id = ? AND friend_id = ?').bind(viewer, target).first<{ status: string }>();

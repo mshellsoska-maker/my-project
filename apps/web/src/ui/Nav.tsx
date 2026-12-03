@@ -16,6 +16,9 @@ export function Nav() {
   const { t } = useTranslation();
   const tab = useStore((s) => s.tab);
   const setTab = useStore((s) => s.setTab);
+  // an interior is a full-screen place of its own with its own controls at the bottom
+  const inside = useStore((s) => s.sheet?.kind === 'interior');
+  if (inside) return null;
   return (
     <nav className="safe-bottom pointer-events-none absolute inset-x-0 bottom-0 z-40 px-2.5">
       <div className="glass pointer-events-auto mx-auto flex max-w-xl justify-around rounded-[var(--radius-panel)] p-1">

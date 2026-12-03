@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { generateTask, scoreTask } from '@parallel/game-engine';
 import { businessShift, demandPermille, diminishingFactorPm, feeBp, npcContractsForDay, professionLevel, savingsInterest, shiftPay, shiftXp } from '@parallel/economy';
 import {
+  BUSINESS_RENOVATION_PM,
   BuySchema,
   ChooseProfessionSchema,
   CompleteShiftSchema,
@@ -214,8 +215,14 @@ jobs.post('/shift/complete', async (c) => {
   let biz: { till: ReturnType<typeof tillWallet>; revenue: number; tax: number; wage: number; cityId: number | null } | null = null;
   if (s.wage_pm !== null) {
     const b = assertFound(await getBuildingRow(db, s.building_id), 'building');
-    const city = b.city_id ? await db.prepare('SELECT id, tax_bp FROM cities WHERE id = ?').bind(b.city_id).first<{ id: number; tax_bp: number }>() : null;
-    const m = businessShift({ pay: base, level: b.level, wagePm: s.wage_pm, taxBp: city?.tax_bp ?? 0, revenuePm: cfg.businessRevenuePm, perLevelPm: cfg.businessRevenuePerLevelPm });
+    const [cityQ, renoQ] = await db.batch([
+      db.prepare('SELECT id, tax_bp FROM cities WHERE id = ?').bind(b.city_id ?? 0),
+      db.prepare('SELECT renovation FROM building_interiors WHERE building_id = ? AND unit = 0').bind(b.id),
+    ]);
+    const city = (cityQ!.results[0] as { id: number; tax_bp: number } | undefined) ?? null;
+    // a renovated business earns more per shift
+    const reno = (renoQ!.results[0] as { renovation: number } | undefined)?.renovation ?? 0;
+    const m = businessShift({ pay: base, level: b.level, wagePm: s.wage_pm, taxBp: city?.tax_bp ?? 0, revenuePm: cfg.businessRevenuePm + BUSINESS_RENOVATION_PM * reno, perLevelPm: cfg.businessRevenuePerLevelPm });
     const wage = Math.min(m.wage, s.reserved);
     biz = { till: tillWallet(b.id), revenue: m.revenue, tax: city ? m.tax : 0, wage, cityId: city?.id ?? null };
     pay = wage + (pay - base);

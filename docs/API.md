@@ -233,6 +233,16 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `PUT /api/v1/interiors/mine`
 - `GET /api/v1/interiors/:publicId`
 
+### homes
+
+- `GET /api/v1/buildings/:id/interior?unit=` — plan inputs (type, seed, level, finish, decor), people present,
+  offer (if for sale), costs and stats for the owner. Private homes answer 403 to strangers.
+- `POST /api/v1/buildings/:id/home/buy` · `POST /api/v1/homes/mine/sell`
+- `POST /api/v1/buildings/:id/interior/upgrade` · `POST /api/v1/buildings/:id/interior/renovate` (`{ unit }`)
+- `PUT /api/v1/buildings/:id/interior/decor` (`{ unit, slot, itemId | null }`)
+- `PUT /api/v1/buildings/:id/interior/visibility` (`{ unit, visibility: private | friends | public }`)
+- `GET /api/v1/homes/mine` · `GET /api/v1/homes/market`
+
 ### market
 
 - `GET /api/v1/market/listings`

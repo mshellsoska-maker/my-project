@@ -30,6 +30,23 @@ Players can buy workplaces (see ECONOMY "Businesses"). Workers choose where to w
 tab; owners keep the till funded, set wages, upgrade and resell. The owner earns from every shift worked there.
 Pay = base pay × score × profession-level bonus. Minimum and maximum shift duration are enforced.
 
+## Homes & interiors
+Every functional building has its own isometric interior (shared plan in `packages/shared/src/interiorPlan.ts`,
+used by both server and client). Each building gets a unique variation of its type's layout from a seed
+(`building id × 64 + unit`): mirrored rooms, swapped and tinted props, a finish palette. Only the current room is
+drawn; rooms on other floors are reached by stairs (houses) or lifts (towers, offices, banks).
+- **Homes.** A house (whole building) or an apartment (one unit of a block, each with its own layout) is bought from
+  the city for PC. One home per player. A flat starts with a living room, kitchen, bedroom and bathroom; a house
+  adds a garage downstairs and, up the stairs, the bedroom, a kids' room and a second bathroom.
+- **Enlarge** (levels 2–5) adds a study, a guest room, a gym and a home cinema. **Renovate** (basic → good →
+  designer → luxury) changes walls, floors and colours. **Furnish**: cyan spots on the floor take furniture from the
+  inventory. Level, finish and comfort (furniture) speed up energy regeneration.
+- **Visits.** The owner chooses who may come in: only me, friends, everyone. The server checks it.
+- **Business premises** can be renovated by their owner (+5% revenue per finish level). Staff rooms (kitchen,
+  office, vault…) open only to the people who work there; customers stay in the public hall.
+- **Real players only.** People shown inside are players present at the building right now (workers at their
+  stations, the owner, visitors) — never NPC fillers.
+
 ## World
 Nova City: a 64×64 starting city with a 16-tile street grid (sidewalk, two-lane road), civic buildings (city hall,
 bank, job center, market, construction center, bus station, shops, café, factory, warehouses, greenhouse, homes).

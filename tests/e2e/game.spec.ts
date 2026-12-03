@@ -96,6 +96,29 @@ test('businesses for sale are listed and open their card with the money split', 
   expect(errors).toEqual([]);
 });
 
+test('a player looks inside an apartment block, buys a flat and walks its rooms', async ({ page }) => {
+  const errors = await enter(page, `Home${Date.now() % 100000}`);
+  await nav(page, 'More');
+  await page.getByText('Homes', { exact: true }).click();
+  await expect(page.getByText('You have no home of your own yet', { exact: false })).toBeVisible();
+  await page.getByText(/\d+ apartments free/).first().click();
+  // the 3D interior opens full screen, with its own controls instead of the tab bar
+  await expect(page.getByLabel('Interior')).toBeVisible();
+  await expect(page.locator('nav')).toHaveCount(0);
+  await page.getByRole('button', { name: /Buy for/ }).click();
+  await expect(page.getByText('Apartments for sale')).toBeVisible();
+  await page.getByRole('button', { name: /Buy for/ }).last().click();
+  await expect(page.getByRole('button', { name: 'My home' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Furnish' })).toBeVisible();
+  // every room of the flat is open to its owner
+  const rooms = page.locator('button.rounded-full:not([disabled])');
+  expect(await rooms.count()).toBeGreaterThan(1);
+  await rooms.nth(1).click();
+  await page.getByRole('button', { name: 'My home' }).click();
+  await expect(page.getByText('Who can visit')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('language switches to Russian and persists on the server', async ({ page }) => {
   await enter(page, `Lang${Date.now() % 100000}`);
   await nav(page, 'More');

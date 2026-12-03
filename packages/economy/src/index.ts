@@ -39,9 +39,11 @@ export interface EnergyState {
   updatedAt: number;
 }
 
-export function regenSeconds(cfg: GameConfig, ownsHome: boolean): number {
+export function regenSeconds(cfg: GameConfig, ownsHome: boolean, homeBonusPct?: number): number {
   const base = cfg.energyRegenSeconds;
-  return ownsHome ? Math.max(10, Math.floor((base * 100) / (100 + cfg.homeRegenBonusPct))) : base;
+  // A home regenerates faster; a bigger, renovated, furnished home even more (homeBonusPct, see homeRegenPct).
+  const pct = homeBonusPct ?? cfg.homeRegenBonusPct;
+  return ownsHome ? Math.max(10, Math.floor((base * 100) / (100 + pct))) : base;
 }
 
 /** Current energy given the stored snapshot. Returns new snapshot preserving partial progress. */

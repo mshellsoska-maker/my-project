@@ -14,6 +14,11 @@
   sales. The Work tab shows each workplace's owner and wage. "Businesses" screen lists what is for sale.
 - Job-themed shift tasks: deliver (van capacity, roadworks, depot reloads), stock shelves, load a truck, assemble by
   blueprint, serve at the till (discounts, change, fewest notes), split team jobs. Each profession gets its own.
+- Homes and interiors: buy a house or an apartment, look inside any building first; each building has its own
+  variation of its type's interior. Houses have two floors (stairs), flats four rooms; enlarge (study, guest room,
+  gym, home cinema), renovate (4 finishes), furnish spots with furniture, choose who may visit, sell back to the city.
+  A home speeds up energy regeneration. Business owners renovate premises for +5% revenue per finish.
+  "Go inside" on every building with an interior; staff-only rooms are locked for visitors.
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),

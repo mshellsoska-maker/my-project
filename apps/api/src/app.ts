@@ -9,6 +9,7 @@ import { characters, me } from './routes/me';
 import { travel, world } from './routes/world';
 import { construction } from './routes/construction';
 import { business } from './routes/business';
+import { homes } from './routes/homes';
 import { bank, inventory, jobs, shops } from './routes/economy';
 import { exchange, market, trades } from './routes/trade';
 import { orgs } from './routes/orgs';
@@ -69,6 +70,7 @@ export function createApp(opts: AppOptions = {}) {
   api.route('/travel', travel);
   api.route('/', construction);
   api.route('/', business);
+  api.route('/', homes);
   api.route('/jobs', jobs);
   api.route('/shops', shops);
   api.route('/inventory', inventory);

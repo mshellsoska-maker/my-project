@@ -1,7 +1,7 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '@parallel/database';
 import { currentEnergy, levelForXp, regenSeconds } from '@parallel/economy';
-import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, perksFor, type BoostKind, type FeatureFlag, type GameConfig, type Perks } from '@parallel/shared';
+import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, homeRegenPct, perksFor, type BoostKind, type FeatureFlag, type GameConfig, type Perks } from '@parallel/shared';
 import type { AppEnv, UserRow } from '../env';
 import { ApiError, fail } from './errors';
 import { verifySession } from './auth';
@@ -137,6 +137,8 @@ export interface Player {
   profile: ProfileRow;
   trip: TripRow | null;
   ownsHome: boolean;
+  /** Energy regen bonus of the best home the player has (percent), when they have one. */
+  homeBonusPct: number | null;
 }
 
 const ACTIVE_TOUCH_MS = 5 * 60_000;
@@ -149,7 +151,15 @@ export async function loadPlayer(c: Context<AppEnv>): Promise<Player> {
   const [pr, tr, home] = await db.batch([
     db.prepare('SELECT * FROM player_profiles WHERE user_id = ?').bind(user.id),
     db.prepare("SELECT * FROM player_trips WHERE user_id = ? AND status = 'active'").bind(user.id),
-    db.prepare("SELECT 1 AS ok FROM buildings WHERE owner_type = 'user' AND owner_id = ? AND type IN ('house', 'cottage', 'apartment_block', 'tower_block') AND status = 'active' LIMIT 1").bind(user.id),
+    // bought home, or a home the player built (its interior row, if furnished)
+    db
+      .prepare(
+        `SELECT i.level, i.renovation, i.decor FROM building_interiors i WHERE i.owner_user_id = ?
+         UNION ALL
+         SELECT COALESCE(i.level, 1), COALESCE(i.renovation, 0), COALESCE(i.decor, '{}') FROM buildings b LEFT JOIN building_interiors i ON i.building_id = b.id AND i.unit = 0
+         WHERE b.owner_type = 'user' AND b.owner_id = ? AND b.type IN ('house', 'cottage', 'apartment_block', 'tower_block') AND b.status = 'active'`,
+      )
+      .bind(user.id, user.id),
   ]);
   const profile = pr!.results[0] as ProfileRow | undefined;
   if (!profile) throw new ApiError(ErrorCode.NO_CHARACTER, 'Create a character first');
@@ -171,7 +181,10 @@ export async function loadPlayer(c: Context<AppEnv>): Promise<Player> {
   }
   if (stmts.length) await db.batch(stmts);
   profile.level = levelForXp(profile.xp);
-  return { user, profile, trip, ownsHome: (home!.results.length ?? 0) > 0 };
+  const homes = home!.results as { level: number; renovation: number; decor: string }[];
+  const cfg = c.var.cfg;
+  const homeBonusPct = homes.length ? Math.max(...homes.map((h) => homeRegenPct(cfg.homeRegenBonusPct, h.level, h.renovation, json<Record<string, string>>(h.decor, {})))) : null;
+  return { user, profile, trip, ownsHome: homes.length > 0, homeBonusPct };
 }
 
 /** Paid perks active right now (VIP, boosts). */
@@ -184,7 +197,7 @@ export function energyNow(c: Context<AppEnv>, p: Player) {
   const cfg = c.var.cfg;
   const perks = perksOf(c, p);
   const max = cfg.energyMax + perks.energyMaxBonus;
-  const base = regenSeconds(cfg, p.ownsHome);
+  const base = regenSeconds(cfg, p.ownsHome, p.homeBonusPct ?? undefined);
   const regen = perks.regenPct > 0 ? Math.max(5, Math.floor((base * 100) / (100 + perks.regenPct))) : base;
   return { ...currentEnergy({ energy: p.profile.energy, updatedAt: p.profile.energy_updated_at }, c.var.now, max, regen), regen, max };
 }

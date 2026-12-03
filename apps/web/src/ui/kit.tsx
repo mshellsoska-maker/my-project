@@ -57,7 +57,7 @@ export function Btn({ children, onClick, tone = 'primary', disabled, small, clas
     <button
       disabled={disabled}
       onClick={onClick}
-      className={`${tones[tone]} ${small ? 'px-3 py-1.5 text-[13px]' : 'px-4 py-2.5 text-[15px]'} rounded-[14px] font-bold tracking-[-0.01em] transition duration-150 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none ${className}`}
+      className={`${tones[tone]} ${small ? 'px-3 py-1.5 text-[13px]' : 'px-4 py-2.5 text-[15px]'} inline-flex items-center justify-center gap-1.5 rounded-[14px] font-bold tracking-[-0.01em] transition duration-150 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none ${className}`}
     >
       {children}
     </button>

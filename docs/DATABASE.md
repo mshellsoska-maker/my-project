@@ -26,6 +26,9 @@ Locally the same migrations run on `node:sqlite` through `SqliteD1`, which mirro
   business) (0005). `job_shifts.wage_pm`, `reserved` (wage held in escrow), `revenue`, `wage`, `tax` (0005).
   The business till is the wallet `('system', <building id>, 'till')` (CHECK balance ≥ 0).
 
+- `building_interiors` (0006): one row per home / premises (`building_id`, `unit`; unit 0 = whole building):
+  owner, level 1–5, renovation 0–3, decor JSON (slot → furniture item), visibility, PC invested. A partial unique
+  index allows one home per player.
 ## Migrations
 - Local: applied automatically by the dev server (`openSqlite` runs pending files in order).
 - Cloudflare: `pnpm --filter @parallel/api db:migrate:remote` (owner only, after `wrangler d1 create`).

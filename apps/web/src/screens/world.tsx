@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bike, Building2, Bus, Car, FastForward, Footprints, Hammer, Sparkles, Car as Taxi } from 'lucide-react';
-import { BUILDINGS, RECIPES, getBuilding, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
-import { serverNow } from '../lib/api';
-import { useAction, useApi } from '../lib/hooks';
+import { Bike, Building2, Bus, Car, DoorOpen, FastForward, Footprints, Hammer, Sparkles, Car as Taxi } from 'lucide-react';
+import { BUILDINGS, RECIPES, getBuilding, interiorFor, isHomeType, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
+import { post, serverNow } from '../lib/api';
+import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
 import { bus, useStore } from '../lib/store';
 import { Avatar, Bar, Btn, Card, Empty, ItemIcon, Num, Row, Sheet, Spinner, duration, fmt } from '../ui/kit';
@@ -225,6 +225,31 @@ interface BuildingDetail {
   org?: { id: number; name: string; tagline: string; recruiting: boolean; hiring: string[] };
 }
 
+/** Walk in: teleport to the building first if needed, then open its interior. */
+function EnterButton({ id, here, home }: { id: number; here: boolean; home: boolean }) {
+  const { t } = useTranslation();
+  const open = useStore((s) => s.open);
+  const [busy, setBusy] = useState(false);
+  const enter = async () => {
+    setBusy(true);
+    try {
+      if (!here) {
+        await post('/travel', { buildingId: id, mode: 'walk' }).catch(() => undefined);
+        await refreshMe().catch(() => undefined);
+        bus.dispatchEvent(new CustomEvent('follow'));
+      }
+      open({ kind: 'interior', id });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Btn tone="mint" className="mb-2 w-full" disabled={busy} onClick={enter}>
+      <DoorOpen size={16} /> {home ? t('interior.lookInside') : t('interior.enter')}
+    </Btn>
+  );
+}
+
 export function BuildingSheet({ id }: { id: number }) {
   const { t } = useTranslation();
   const close = useStore((s) => s.close);
@@ -271,6 +296,7 @@ export function BuildingSheet({ id }: { id: number }) {
             </button>
           )}
           {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} label={b.name ?? nameOf(b.type)} />}
+          {b.status === 'active' && interiorFor(b.type) && <EnterButton id={id} here={here} home={isHomeType(b.type)} />}
           {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
           {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}
           {b.status === 'active' && b.type === 'job_center' && here && (

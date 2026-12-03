@@ -42,6 +42,7 @@ export interface ProfileDTO {
   xpForCurrent: number;
   energy: number;
   energyMax: number;
+  energyRegenSeconds: number;
   energyFullAt: number;
   profession: string | null;
   professionLevel: number;

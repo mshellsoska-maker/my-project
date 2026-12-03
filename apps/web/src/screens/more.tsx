@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Rocket, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase, Store } from 'lucide-react';
+import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Rocket, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase, Home, Store } from 'lucide-react';
 import { BOOST_PCT, FOUNDER_CAPITAL, LanguageSchema, VIP_PERKS, type BoostKind, type LedgerRowDTO, type NotificationDTO, type PlayerSettings, type ProductContents, type ProjectDTO } from '@parallel/shared';
 import { post } from '../lib/api';
 import { refreshMe, useAction, useApi } from '../lib/hooks';
@@ -25,6 +25,7 @@ export function MoreScreen() {
   const items: { id: string; icon: typeof Bell; label: string; badge?: number; hidden?: boolean }[] = [
     { id: 'bank', icon: Wallet, label: t('more.bank') },
     { id: 'properties', icon: Building2, label: t('more.properties') },
+    { id: 'homes', icon: Home, label: t('more.homes') },
     { id: 'business', icon: Store, label: t('more.business') },
     { id: 'projects', icon: Hammer, label: t('more.projects') },
     { id: 'org', icon: Briefcase, label: t('more.org') },

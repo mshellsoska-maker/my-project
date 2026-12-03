@@ -18,11 +18,16 @@ _Last updated: 2026-12-03_
 
 - Org public profile (0003), paid advantages for Stars (0004, flag OFF), teleport travel — tested
   (API tests incl. premium.test.ts, org-profile.test.ts; E2E store check).
+- Job-themed shift tasks; buying businesses (till, wages in escrow, upgrades, resale) (0005).
+- Homes & interiors (0006): buy a house / apartment, enlarge, renovate, furnish, visibility, sell; 3D interiors for
+  every functional building, unique per building, stairs and lifts between floors; business premises renovation.
+  Tests: homes.test.ts, interiorPlan.test.ts, E2E "buys a flat and walks its rooms".
 
 ## In progress
-- Expansion update: real-time rooms (Durable Objects), interiors, career/job board, B2B contracts. Shared
-  protocol and interior templates exist (`packages/shared/src/realtime.ts`, `interiors.ts`); server and client
-  not built yet.
+- World ×3 and minimap (owner request), then the interactive-world spec (§30–48): real-time presence inside
+  buildings, player context menu, quick messages, emotes, interactive objects, room access by role.
+- Expansion update: real-time rooms (Durable Objects), career/job board, B2B contracts. Interiors exist (polling
+  presence); the real-time server is not built yet.
 
 ## Next
 - Owner: add `BOT_TOKEN` as a Worker secret in the Cloudflare dashboard; within 10 min the cron wires the bot.

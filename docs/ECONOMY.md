@@ -60,6 +60,14 @@ buildings never) — from the city at a fixed price (paid to the city treasury) 
 - **Upgrades.** Level +1 costs a quarter of the price × level plus materials; each level adds +10% revenue.
 - Example (café, 5% tax, wage 100%): revenue 182, tax 9, wage 140 → owner's profit 33 per perfect shift.
 
+## Homes
+- Prices (paid to the city treasury): house 9,000 PC, apartment 4,000–6,500 PC. One home per player.
+- Enlarge to level L+1: 3,000 × L PC + 10 × L planks + 10 × L stone blocks. Renovate to finish r+1:
+  1,500 × (r+1) PC + 5 × (r+1) planks and fabric. Business premises: a tenth of the price × (r+1) + materials.
+- Energy regeneration bonus: base home bonus + 5% per level above 1 + 5% per finish + furniture comfort (≤ 30%).
+- Selling back to the city returns 60% of everything put in (minted, so it is a net sink of 40%); furniture
+  returns to the inventory.
+
 ## Monetization (Telegram Stars) — paid advantages
 Owner decision 2026-12-03 (DECISIONS #14): paid advantages are allowed. Source of truth:
 `packages/shared/src/catalog/premium.ts` (migration 0004 seeds the same products; a test checks they match).

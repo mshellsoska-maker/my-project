@@ -4,6 +4,8 @@ import { useStore } from '../lib/store';
 import { Sheet } from '../ui/kit';
 import { BusinessMarketScreen } from './business';
 import { CatalogScreen } from './catalog';
+import { HomesScreen } from './homes';
+import { InteriorScreen } from './interior';
 import { CharacterScreen } from './character';
 import { MarketScreen } from './market';
 import { BankScreen, HelpScreen, MoreScreen, NotificationsScreen, PremiumScreen, ProjectsScreen, PropertiesScreen, ReportScreen, SettingsScreen } from './more';
@@ -17,6 +19,7 @@ const SCREENS: Record<string, ScreenDef> = {
   bank: { title: 'more.bank', tall: true, render: () => <BankScreen /> },
   properties: { title: 'more.properties', tall: true, render: () => <PropertiesScreen /> },
   business: { title: 'more.business', tall: true, render: () => <BusinessMarketScreen /> },
+  homes: { title: 'more.homes', tall: true, render: () => <HomesScreen /> },
   projects: { title: 'more.projects', tall: true, render: () => <ProjectsScreen /> },
   project: { title: 'more.projects', tall: true, render: (p) => <ProjectScreen param={p} /> },
   org: { title: 'more.org', tall: true, render: (p) => <OrgScreen param={p} /> },
@@ -58,6 +61,12 @@ export function Sheets() {
   const sheet = useStore((s) => s.sheet);
   const close = useStore((s) => s.close);
   let content: ReactNode = null;
+  if (sheet?.kind === 'interior')
+    return (
+      <Boundary key={`i:${sheet.id}:${sheet.unit ?? ''}`} onClose={close}>
+        <InteriorScreen id={sheet.id} unit={sheet.unit} />
+      </Boundary>
+    );
   if (sheet?.kind === 'building') content = <BuildingSheet key={sheet.id} id={sheet.id} />;
   else if (sheet?.kind === 'plot') content = <PlotSheet key={sheet.id} id={sheet.id} />;
   else if (sheet?.kind === 'player') content = <PlayerSheet key={sheet.publicId} publicId={sheet.publicId} />;

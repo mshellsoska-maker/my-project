@@ -91,6 +91,7 @@ export async function profileDTO(c: Context<AppEnv>, p: Player): Promise<Profile
     xpForNext: xpForLevel(level + 1),
     energy: e.energy,
     energyMax: e.max,
+    energyRegenSeconds: e.regen,
     energyFullAt: energyFullAt({ energy: e.energy, updatedAt: e.updatedAt }, e.max, e.regen),
     profession: p.profile.profession,
     professionLevel: professionLevel(((prof!.results[0] as { xp?: number } | undefined)?.xp ?? 0)),
