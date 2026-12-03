@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #1d1b3a;
+  --color-ink2: #2a2752;
+  --color-glass: rgba(29, 27, 58, 0.82);
+  --color-accent: #8c6cff;
+  --color-gold: #ffcf5a;
+  --color-mint: #3ac0a0;
+  --color-coral: #ff6b6b;
+  --font-sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+
+html, body, #root { height: 100%; margin: 0; overflow: hidden; background: #1d1b3a; color: #f3f1ff; -webkit-tap-highlight-color: transparent; overscroll-behavior: none; }
+body { font-family: var(--font-sans); user-select: none; }
+input, textarea, select { user-select: text; }
+.safe-top { padding-top: max(env(safe-area-inset-top), var(--tg-safe-top, 0px)); }
+.safe-bottom { padding-bottom: max(env(safe-area-inset-bottom), 6px); }
+.glass { background: var(--color-glass); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid rgba(255,255,255,0.08); }
+.scroll { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.scroll::-webkit-scrollbar { display: none; }
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+.sheet-in { animation: sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
+.pixel { image-rendering: pixelated; }

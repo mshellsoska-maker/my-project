@@ -1,0 +1,396 @@
+import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Bike, Building2, Bus, Car, Footprints, Hammer, Car as Taxi } from 'lucide-react';
+import { BUILDINGS, RECIPES, getBuilding, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
+import { serverNow } from '../lib/api';
+import { useAction, useApi } from '../lib/hooks';
+import { nameOf } from '../lib/names';
+import { bus, useStore } from '../lib/store';
+import { Avatar, Bar, Btn, Card, Empty, ItemIcon, Num, Row, Sheet, Spinner, duration, fmt } from '../ui/kit';
+import { ShopPanel } from './market';
+import { ShiftPanel } from './work';
+
+const MODES = [
+  { id: 'walk', icon: Footprints, label: 'building.goWalk' },
+  { id: 'bicycle', icon: Bike, label: 'building.goBike', item: 'vehicle_bicycle' },
+  { id: 'bus', icon: Bus, label: 'building.goBus' },
+  { id: 'taxi', icon: Taxi, label: 'building.goTaxi' },
+  { id: 'car', icon: Car, label: 'building.goCar', item: 'vehicle_car' },
+] as const;
+
+function TravelButtons({ buildingId, plotId }: { buildingId?: number; plotId?: number }) {
+  const { t } = useTranslation();
+  const close = useStore((s) => s.close);
+  const go = useAction<{ trip: { arriveAt: number } }, { mode: string }>('POST', '/travel', {});
+  const inv = useApi<{ items: { itemId: string }[] }>('/inventory');
+  const owned = new Set(inv.data?.items.map((i) => i.itemId));
+  return (
+    <div className="grid grid-cols-3 gap-2">
+      {MODES.filter((m) => !('item' in m) || owned.has(m.item) || (m.id === 'car' && [...owned].some((i) => i.startsWith('vehicle_') && i.includes('car')))).map((m) => (
+        <Btn
+          key={m.id}
+          tone={m.id === 'walk' ? 'primary' : 'ghost'}
+          small
+          disabled={go.isPending}
+          onClick={() =>
+            go.mutate(
+              { mode: m.id, ...(buildingId ? { buildingId } : { plotId }) } as never,
+              {
+                onSuccess: () => {
+                  close();
+                  bus.dispatchEvent(new CustomEvent('follow'));
+                },
+              },
+            )
+          }
+        >
+          <span className="flex items-center justify-center gap-1">
+            <m.icon size={15} /> {t(m.label)}
+          </span>
+        </Btn>
+      ))}
+    </div>
+  );
+}
+
+function ProjectPanel({ projectId }: { projectId: number }) {
+  const { t } = useTranslation();
+  const q = useApi<{ project: ProjectDTO }>(`/projects/${projectId}`, { refetchInterval: 15_000 });
+  const inv = useApi<{ items: { itemId: string; qty: number }[] }>('/inventory');
+  const [pc, setPc] = useState(0);
+  const give = useAction('POST', `/projects/${projectId}/contribute`, { invalidate: [[`/projects/${projectId}`], ['/inventory']], ok: '✓', idempotent: true });
+  const p = q.data?.project;
+  if (!p) return <Spinner />;
+  const now = serverNow();
+  return (
+    <Card className="mt-3">
+      <div className="mb-2 flex items-center gap-2 font-semibold">
+        <Hammer size={16} /> {p.status === 'building' ? t('building.underConstruction') : t('building.progress')}
+      </div>
+      {p.status === 'building' && p.completeAt && (
+        <>
+          <Bar value={p.buildSeconds * 1000 - (p.completeAt - now)} max={p.buildSeconds * 1000} color="#ffcf5a" />
+          <div className="mt-1 text-xs text-white/60">{duration(p.completeAt - now)}</div>
+        </>
+      )}
+      {p.status === 'funding' &&
+        p.requirements.map((r) => {
+          const have = r.resource === 'pc' ? null : inv.data?.items.find((i) => i.itemId === r.resource)?.qty ?? 0;
+          const left = r.required - r.contributed;
+          return (
+            <div key={r.resource} className="mb-2">
+              <div className="mb-1 flex items-center justify-between text-sm">
+                <span className="flex items-center gap-2">
+                  {r.resource !== 'pc' && <ItemIcon id={r.resource} size={22} />}
+                  {nameOf(r.resource)}
+                </span>
+                <span>
+                  {fmt(r.contributed)} / {fmt(r.required)}
+                </span>
+              </div>
+              <Bar value={r.contributed} max={r.required} color={r.resource === 'pc' ? '#ffcf5a' : '#3ac0a0'} />
+              {left > 0 && r.resource !== 'pc' && (have ?? 0) > 0 && (
+                <Btn small tone="ghost" className="mt-1" onClick={() => give.mutate({ items: [{ itemId: r.resource, qty: Math.min(left, have ?? 0) }] } as never)}>
+                  {t('building.contribute')} ×{Math.min(left, have ?? 0)}
+                </Btn>
+              )}
+              {left > 0 && r.resource === 'pc' && (
+                <div className="mt-1 flex items-center gap-2">
+                  <Num value={pc || Math.min(left, 500)} max={left} onChange={setPc} />
+                  <Btn small tone="gold" onClick={() => give.mutate({ pc: pc || Math.min(left, 500) } as never)}>
+                    {t('building.contribute')}
+                  </Btn>
+                </div>
+              )}
+            </div>
+          );
+        })}
+      {p.contributors.length > 0 && (
+        <div className="mt-2 text-xs text-white/50">
+          {p.contributors
+            .slice(0, 6)
+            .map((c) => c.name)
+            .join(' · ')}
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function ProductionPanel({ b, batch }: { b: BuildingDTO; batch: { recipeId: string; cycles: number; completeAt: number; outputs: Record<string, number> } | null }) {
+  const { t } = useTranslation();
+  const def = getBuilding(b.type);
+  const [recipe, setRecipe] = useState(def?.recipes?.[0] ?? '');
+  const [cycles, setCycles] = useState(5);
+  const start = useAction('POST', `/buildings/${b.id}/production`, { invalidate: [[`/world/buildings/${b.id}`], ['/inventory']], ok: '✓' });
+  const collect = useAction('POST', `/buildings/${b.id}/production/collect`, { invalidate: [[`/world/buildings/${b.id}`], ['/inventory']], ok: '✓' });
+  if (!def?.recipes?.length) return null;
+  const now = serverNow();
+  const r = RECIPES.find((x) => x.id === recipe);
+  return (
+    <Card className="mt-3">
+      <div className="mb-2 font-semibold">{t('building.production')}</div>
+      {batch ? (
+        <>
+          <div className="mb-1 text-sm">
+            {nameOf(batch.recipeId)} × {batch.cycles}
+          </div>
+          <Bar value={now > batch.completeAt ? 1 : 0.5} max={1} color="#3ac0a0" />
+          {now >= batch.completeAt ? (
+            <Btn small tone="mint" className="mt-2" onClick={() => collect.mutate({} as never)}>
+              {t('common.collect')}
+            </Btn>
+          ) : (
+            <div className="mt-1 text-xs text-white/60">{duration(batch.completeAt - now)}</div>
+          )}
+        </>
+      ) : (
+        <>
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {def.recipes.map((id) => (
+              <button key={id} onClick={() => setRecipe(id)} className={`rounded-xl px-2 py-1 text-xs ${recipe === id ? 'bg-accent' : 'bg-white/10'}`}>
+                {nameOf(id)}
+              </button>
+            ))}
+          </div>
+          {r && (
+            <div className="mb-2 text-xs text-white/60">
+              {Object.entries(r.inputs)
+                .map(([k, v]) => `${v * cycles} ${nameOf(k)}`)
+                .join(' + ')}{' '}
+              → {Object.entries(r.outputs)
+                .map(([k, v]) => `${v * cycles} ${nameOf(k)}`)
+                .join(', ')}{' '}
+              · {duration(r.seconds * cycles * 1000)}
+            </div>
+          )}
+          <div className="flex items-center gap-2">
+            <Num value={cycles} onChange={setCycles} max={maxCycles(b.level)} />
+            <Btn small onClick={() => start.mutate({ recipeId: recipe, cycles } as never)}>
+              {t('common.go')}
+            </Btn>
+          </div>
+        </>
+      )}
+    </Card>
+  );
+}
+
+interface BuildingDetail {
+  building: BuildingDTO;
+  incomeReady?: number;
+  batch?: { recipeId: string; cycles: number; completeAt: number; outputs: Record<string, number> } | null;
+  entrance?: { x: number; y: number };
+}
+
+export function BuildingSheet({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const close = useStore((s) => s.close);
+  const open = useStore((s) => s.open);
+  const setTab = useStore((s) => s.setTab);
+  const me = useStore((s) => s.me);
+  const q = useApi<BuildingDetail>(`/world/buildings/${id}`, { refetchInterval: 20_000 });
+  const collect = useAction('POST', `/buildings/${id}/collect`, { invalidate: [[`/world/buildings/${id}`]], ok: (r: unknown) => `+${(r as { amount?: number }).amount ?? ''} PC` });
+  const b = q.data?.building;
+  const def = b ? getBuilding(b.type) : undefined;
+  const here = !!me?.profile && me.profile.location.buildingId === id && !(me.trip && me.trip.arriveAt > serverNow());
+  const mine = b && me?.profile && b.owner.type === 'user' && b.owner.name === me.profile.name;
+  const workHere = !!me?.profile?.profession && !!b && b.status === 'active';
+  return (
+    <Sheet title={b ? (b.name ?? nameOf(b.type)) : '…'} onClose={close}>
+      {!b ? (
+        <Spinner />
+      ) : (
+        <>
+          <div className="mb-3 flex items-center gap-3">
+            <div className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: def?.palette[b.variant % (def?.palette.length ?? 1)] ?? '#888' }}>
+              <Building2 className="text-ink" />
+            </div>
+            <div className="text-sm">
+              <div className="font-semibold">{nameOf(b.type)}</div>
+              <div className="text-white/60">
+                {t('common.lv', { n: b.level })} · {t('common.owner')}: {b.owner.name ?? 'PARALLEL'}
+              </div>
+            </div>
+          </div>
+          {here ? <div className="mb-2 rounded-xl bg-mint/20 px-3 py-1.5 text-sm font-semibold text-mint">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} />}
+          {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
+          {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}
+          {b.status === 'active' && b.type === 'job_center' && here && (
+            <Btn className="mt-3 w-full" onClick={() => setTab('work')}>
+              {t('building.jobCenter')}
+            </Btn>
+          )}
+          {b.status === 'active' && b.type === 'bank' && (
+            <Btn className="mt-3 w-full" tone="gold" onClick={() => open({ kind: 'screen', screen: 'bank' })}>
+              {t('building.bank')}
+            </Btn>
+          )}
+          {b.status === 'active' && (b.type === 'construction_center' || b.type === 'city_hall') && (
+            <Btn className="mt-3 w-full" tone="ghost" onClick={() => open({ kind: 'screen', screen: b.type === 'city_hall' ? 'city' : 'projects', param: b.type === 'city_hall' ? 1 : undefined })}>
+              {b.type === 'city_hall' ? t('building.cityHall') : t('building.projects')}
+            </Btn>
+          )}
+          {workHere && here && <ShiftPanel buildingId={id} buildingType={b.type} />}
+          {mine && (q.data?.incomeReady ?? 0) > 0 && (
+            <Card className="mt-3 flex items-center justify-between">
+              <span className="text-sm">
+                {t('building.income')}: <b className="text-gold">{fmt(q.data!.incomeReady!)} PC</b>
+              </span>
+              <Btn small tone="gold" onClick={() => collect.mutate({} as never)}>
+                {t('common.collect')}
+              </Btn>
+            </Card>
+          )}
+          {mine && b.status === 'active' && <ProductionPanel b={b} batch={q.data?.batch ?? null} />}
+          <div className="mt-4 flex justify-end">
+            <button className="text-xs text-white/40" onClick={() => open({ kind: 'screen', screen: 'report', param: `building:${id}` })}>
+              ⚑ {t('report.title')}
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+export function PlotSheet({ id }: { id: number }) {
+  const { t } = useTranslation();
+  const close = useStore((s) => s.close);
+  const me = useStore((s) => s.me);
+  const q = useApi<{ plot: PlotDTO }>(`/plots/${id}`);
+  const buy = useAction('POST', `/plots/${id}/buy`, { invalidate: [[`/plots/${id}`]], ok: '✓', idempotent: true });
+  const build = useAction<{ projectId: number }, { buildingType: string }>('POST', '/construction', { invalidate: [[`/plots/${id}`]], ok: '🏗' });
+  const p = q.data?.plot;
+  const level = me?.profile?.level ?? 1;
+  const owned = p?.status === 'owned' && p.owner?.type === 'user' && p.owner.name === me?.profile?.name;
+  const after = () => bus.dispatchEvent(new CustomEvent('refresh-chunks'));
+  return (
+    <Sheet title={t('plot.title')} onClose={close} tall={owned && !p?.buildingId}>
+      {!p ? (
+        <Spinner />
+      ) : (
+        <>
+          <Row label={t('common.price')} value={`${fmt(p.price)} PC`} />
+          <Row label={t('common.status')} value={p.status === 'available' ? t('plot.forSale') : t('plot.owned', { name: p.owner?.name ?? '?' })} />
+          <div className="my-3">
+            <TravelButtons plotId={id} />
+          </div>
+          {p.status === 'available' && (
+            <Btn tone="gold" className="w-full" disabled={buy.isPending} onClick={() => buy.mutate({} as never, { onSuccess: after })}>
+              {t('plot.buy')} · {fmt(p.price)} PC
+            </Btn>
+          )}
+          {owned && !p.buildingId && (
+            <>
+              <h3 className="mb-2 mt-4 font-bold">{t('plot.chooseBuilding')}</h3>
+              <div className="grid grid-cols-1 gap-2">
+                {BUILDINGS.filter((d) => d.buildable).map((d) => (
+                  <Card key={d.id} className={level < d.minLevel ? 'opacity-40' : ''}>
+                    <div className="flex items-center justify-between gap-2">
+                      <div>
+                        <div className="font-semibold">{nameOf(d.id)}</div>
+                        <div className="text-xs text-white/60">
+                          {fmt(d.cost.pc)} PC
+                          {Object.entries(d.cost.items).map(([k, v]) => ` · ${v} ${nameOf(k)}`)} · {duration(d.buildSeconds * 1000)}
+                          {level < d.minLevel && ` · ${t('common.lv', { n: d.minLevel })}`}
+                        </div>
+                      </div>
+                      <Btn small disabled={level < d.minLevel || build.isPending} onClick={() => build.mutate({ plotId: id, buildingType: d.id, variant: Math.floor(Math.random() * 4) } as never, { onSuccess: () => (after(), close()) })}>
+                        {t('plot.build')}
+                      </Btn>
+                    </div>
+                  </Card>
+                ))}
+              </div>
+            </>
+          )}
+        </>
+      )}
+    </Sheet>
+  );
+}
+
+export function TerritorySheet({ param }: { param: string }) {
+  const { t } = useTranslation();
+  const close = useStore((s) => s.close);
+  const [cx, cy] = param.split(':').map(Number) as [number, number];
+  const q = useApi<{ requirements: { pc: number; items: Record<string, number> }; biome: string }>(`/expansion/quote?cx=${cx}&cy=${cy}`);
+  const start = useAction('POST', '/expansion', { ok: '🗺' });
+  return (
+    <Sheet title={t('territory.title')} onClose={close}>
+      <p className="mb-3 text-sm text-white/70">{t('territory.desc')}</p>
+      {q.data && (
+        <Card>
+          <div className="mb-1 text-xs uppercase text-white/50">
+            {t('territory.quote')} · {q.data.biome}
+          </div>
+          <Row label="PC" value={fmt(q.data.requirements.pc)} />
+          {Object.entries(q.data.requirements.items).map(([k, v]) => (
+            <Row key={k} label={nameOf(k)} value={fmt(v)} />
+          ))}
+        </Card>
+      )}
+      <Btn className="mt-3 w-full" onClick={() => start.mutate({ cx, cy } as never, { onSuccess: () => (bus.dispatchEvent(new CustomEvent('refresh-chunks')), close()) })}>
+        {t('territory.start')}
+      </Btn>
+    </Sheet>
+  );
+}
+
+export function PlayerSheet({ publicId }: { publicId: string }) {
+  const { t } = useTranslation();
+  const close = useStore((s) => s.close);
+  const open = useStore((s) => s.open);
+  const q = useApi<{ profile: PublicProfileDTO }>(`/players/${publicId}`);
+  const add = useAction('POST', '/friends/request', { invalidate: [[`/players/${publicId}`]], ok: '✓' });
+  const block = useAction('POST', `/friends/${publicId}/block`, { invalidate: [[`/players/${publicId}`]], ok: '✓' });
+  const p = q.data?.profile;
+  return (
+    <Sheet title={p?.name ?? '…'} onClose={close}>
+      {!p ? (
+        <Spinner />
+      ) : (
+        <>
+          <div className="mb-3 flex items-center gap-4">
+            <Avatar look={p.appearance} size={110} />
+            <div className="text-sm">
+              <div className="text-lg font-bold">{p.name}</div>
+              <div className="text-white/60">{t('common.lv', { n: p.level })}</div>
+              {p.profession && <div>{nameOf(p.profession)}</div>}
+              {p.city && <div className="text-white/60">🏙 {p.city.name}</div>}
+              {p.org && <div className="text-white/60">🏢 {p.org.name}</div>}
+              {p.supporter && <div className="text-gold">★ Supporter</div>}
+              <div className="mt-1 font-mono text-xs text-white/40">ID {p.publicId}</div>
+            </div>
+          </div>
+          {p.achievements.length > 0 && <div className="mb-3 flex flex-wrap gap-1">{p.achievements.slice(0, 12).map((a) => <span key={a} className="rounded-full bg-white/10 px-2 py-0.5 text-xs">{a.replace(/^title:/, '🏅 ')}</span>)}</div>}
+          {p.friendship !== 'self' && (
+            <div className="grid grid-cols-2 gap-2">
+              {p.friendship === 'none' || p.friendship === 'pending_in' ? (
+                <Btn small onClick={() => add.mutate({ player: p.publicId } as never)}>
+                  {p.friendship === 'pending_in' ? t('friends.accept') : t('friends.add')}
+                </Btn>
+              ) : (
+                <Btn small tone="ghost" disabled>
+                  {p.friendship === 'friends' ? '✓' : '…'}
+                </Btn>
+              )}
+              <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'trades', param: p.publicId })}>
+                {t('trade.offer')}
+              </Btn>
+              <Btn small tone="ghost" onClick={() => block.mutate({} as never)}>
+                {t('friends.block')}
+              </Btn>
+              <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'report', param: `player:${p.publicId}` })}>
+                ⚑ {t('report.title')}
+              </Btn>
+            </div>
+          )}
+          {p.hidden && <Empty />}
+        </>
+      )}
+    </Sheet>
+  );
+}
+

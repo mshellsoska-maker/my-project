@@ -1,0 +1,59 @@
+import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
+import { useStore } from '../lib/store';
+import { Sheet } from '../ui/kit';
+import { CharacterScreen } from './character';
+import { MarketScreen } from './market';
+import { BankScreen, HelpScreen, MoreScreen, NotificationsScreen, PremiumScreen, ProjectsScreen, PropertiesScreen, ReportScreen, SettingsScreen } from './more';
+import { ChampionshipsScreen, CitiesScreen, FriendsScreen, OrgScreen, ProjectScreen, RankingsScreen, SeasonScreen, TradesScreen } from './social';
+import { WorkScreen } from './work';
+import { BuildingSheet, PlayerSheet, PlotSheet, TerritorySheet } from './world';
+
+type ScreenDef = { title: string; tall?: boolean; render: (param?: string | number) => ReactNode };
+
+const SCREENS: Record<string, ScreenDef> = {
+  bank: { title: 'more.bank', tall: true, render: () => <BankScreen /> },
+  properties: { title: 'more.properties', tall: true, render: () => <PropertiesScreen /> },
+  projects: { title: 'more.projects', tall: true, render: () => <ProjectsScreen /> },
+  project: { title: 'more.projects', tall: true, render: (p) => <ProjectScreen param={p} /> },
+  org: { title: 'more.org', tall: true, render: (p) => <OrgScreen param={p} /> },
+  cities: { title: 'more.cities', tall: true, render: (p) => <CitiesScreen param={p} /> },
+  city: { title: 'more.cities', tall: true, render: (p) => <CitiesScreen param={p ?? 1} /> },
+  rankings: { title: 'more.rankings', tall: true, render: () => <RankingsScreen /> },
+  season: { title: 'more.season', tall: true, render: () => <SeasonScreen /> },
+  championships: { title: 'more.championships', tall: true, render: (p) => <ChampionshipsScreen param={p} /> },
+  friends: { title: 'more.friends', tall: true, render: () => <FriendsScreen /> },
+  trades: { title: 'more.trades', tall: true, render: (p) => <TradesScreen param={p} /> },
+  notifications: { title: 'more.notifications', tall: true, render: () => <NotificationsScreen /> },
+  premium: { title: 'more.premium', tall: true, render: () => <PremiumScreen /> },
+  settings: { title: 'more.settings', tall: true, render: () => <SettingsScreen /> },
+  help: { title: 'more.help', tall: true, render: () => <HelpScreen /> },
+  report: { title: 'report.title', render: (p) => <ReportScreen param={p} /> },
+};
+
+/** Renders the active tab screen and, above it, the active contextual sheet (building, plot, player, screen). */
+export function Sheets() {
+  const { t } = useTranslation();
+  const tab = useStore((s) => s.tab);
+  const sheet = useStore((s) => s.sheet);
+  const close = useStore((s) => s.close);
+  let content: ReactNode = null;
+  if (sheet?.kind === 'building') content = <BuildingSheet key={sheet.id} id={sheet.id} />;
+  else if (sheet?.kind === 'plot') content = <PlotSheet key={sheet.id} id={sheet.id} />;
+  else if (sheet?.kind === 'player') content = <PlayerSheet key={sheet.publicId} publicId={sheet.publicId} />;
+  else if (sheet?.kind === 'screen' && sheet.screen === 'territory') content = <TerritorySheet param={String(sheet.param ?? '')} />;
+  else if (sheet?.kind === 'screen') {
+    const def = SCREENS[sheet.screen];
+    if (def)
+      content = (
+        <Sheet key={`${sheet.screen}:${sheet.param ?? ''}`} title={t(def.title)} onClose={close} tall={def.tall}>
+          {def.render(sheet.param)}
+        </Sheet>
+      );
+  } else if (tab === 'character') content = <CharacterScreen />;
+  else if (tab === 'work') content = <WorkScreen />;
+  else if (tab === 'market') content = <MarketScreen />;
+  else if (tab === 'more') content = <MoreScreen />;
+  if (!content) return null;
+  return <div className="pointer-events-none absolute inset-x-0 bottom-[64px] top-0 z-30 [&>*]:pointer-events-auto">{content}</div>;
+}
