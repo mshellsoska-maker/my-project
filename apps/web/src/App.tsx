@@ -9,6 +9,7 @@ import { startParam, tg } from './lib/telegram';
 import { GameCanvas } from './game/GameCanvas';
 import { Btn, Spinner } from './ui/kit';
 import { Hud } from './ui/Hud';
+import { Tutorial } from './ui/Tutorial';
 import { Nav } from './ui/Nav';
 import { Toasts } from './ui/Toasts';
 import { Sheets } from './screens/Sheets';
@@ -132,6 +133,7 @@ export function App() {
       <Sheets />
       <Nav />
       <Toasts />
+      <Tutorial />
     </div>
   );
 }

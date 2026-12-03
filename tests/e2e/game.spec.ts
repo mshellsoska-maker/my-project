@@ -11,6 +11,11 @@ async function enter(page: Page, name: string) {
   await page.locator('input').first().fill(name);
   await page.getByRole('button', { name: /enter the world/i }).click();
   await expect(page.locator('nav')).toBeVisible({ timeout: 20_000 });
+  // first entry shows the short guide: walk through it to the end
+  await expect(page.getByRole('dialog', { name: 'How to play' })).toBeVisible();
+  for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Next', exact: true }).click();
+  await page.getByRole('button', { name: 'Start playing' }).click();
+  await expect(page.getByRole('dialog', { name: 'How to play' })).toHaveCount(0);
   return errors;
 }
 
@@ -63,11 +68,10 @@ test('store stays closed while monetization is off (default)', async ({ page }) 
   await enter(page, `Pay${Date.now() % 100000}`);
   await nav(page, 'More');
   await page.getByText('Premium store', { exact: true }).click();
-  await expect(page.getByText(/The store is closed for now/)).toBeVisible();
-  // the catalog is visible for information, but every buy button is disabled
-  const buyButtons = page.getByRole('button', { name: /Buy for/ });
-  await expect(buyButtons.first()).toBeVisible();
-  for (const b of await buyButtons.all()) await expect(b).toBeDisabled();
+  await expect(page.getByText('Purchases are switched off for now')).toBeVisible();
+  // the catalog is shown for information only: prices, no buy buttons
+  await expect(page.getByText('VIP · 30 days')).toBeVisible();
+  await expect(page.getByRole('button', { name: /Buy for/ })).toHaveCount(0);
   const r = await page.request.post('/api/v1/premium/orders', { data: { productId: 'starter_pack' } });
   expect(r.status()).toBeGreaterThanOrEqual(400);
 });

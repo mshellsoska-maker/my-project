@@ -18,7 +18,8 @@ const MODES = [
   { id: 'car', icon: Car, label: 'building.goCar', item: 'vehicle_car' },
 ] as const;
 
-function TravelButtons({ buildingId, plotId }: { buildingId?: number; plotId?: number }) {
+/** Travel action. With teleport travel the button simply carries the destination's name: tap it to be there. */
+function TravelButtons({ buildingId, plotId, label }: { buildingId?: number; plotId?: number; label: string }) {
   const { t } = useTranslation();
   const close = useStore((s) => s.close);
   const go = useAction<{ trip: { arriveAt: number } | null }, { mode: string }>('POST', '/travel', {});
@@ -40,7 +41,7 @@ function TravelButtons({ buildingId, plotId }: { buildingId?: number; plotId?: n
         }
       >
         <span className="flex items-center justify-center gap-1.5">
-          <Sparkles size={16} /> {t('building.teleport')}
+          <Sparkles size={16} /> <span className="truncate">{label}</span>
         </span>
       </Btn>
     );
@@ -268,7 +269,7 @@ export function BuildingSheet({ id }: { id: number }) {
               <div className="mt-0.5 text-[11px] text-muted">{t('org.openOrg')} →</div>
             </button>
           )}
-          {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} />}
+          {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} label={b.name ?? nameOf(b.type)} />}
           {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
           {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}
           {b.status === 'active' && b.type === 'job_center' && here && (
@@ -329,7 +330,7 @@ export function PlotSheet({ id }: { id: number }) {
           <Row label={t('common.price')} value={`${fmt(p.price)} PC`} />
           <Row label={t('common.status')} value={p.status === 'available' ? t('plot.forSale') : t('plot.owned', { name: p.owner?.name ?? '?' })} />
           <div className="my-3">
-            <TravelButtons plotId={id} />
+            <TravelButtons plotId={id} label={t('plot.title')} />
           </div>
           {p.status === 'available' && (
             <Btn tone="gold" className="w-full" disabled={buy.isPending} onClick={() => buy.mutate({} as never, { onSuccess: after })}>

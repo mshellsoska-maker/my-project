@@ -10,6 +10,7 @@ import { nameOf } from '../lib/names';
 import { bus, useStore } from '../lib/store';
 import { getPref, perfOverlay, setPerfOverlay, setPref, type QualityPref } from '../game/quality';
 import { openInvoice } from '../lib/telegram';
+import { showTutorial } from '../ui/Tutorial';
 import { Bar, Btn, Card, Empty, Input, Num, Row, Sheet, Spinner, Tabs, duration, fmt } from '../ui/kit';
 import { serverNow } from '../lib/api';
 
@@ -357,6 +358,7 @@ function VipPerks() {
 export function PremiumScreen() {
   const { t } = useTranslation();
   const toast = useStore((s) => s.toast);
+  const isAdmin = useStore((s) => s.me?.user.isAdmin ?? false);
   const q = useApi<{ enabled: boolean; dailyCap: number; items: ProductRow[] }>('/premium/products');
   const orders = useApi<{ items: { id: string; product_id: string; status: string; created_at: number }[] }>('/premium/orders');
   const [tab, setTab] = useState<StoreTab>('all');
@@ -368,7 +370,7 @@ export function PremiumScreen() {
       const r = await post<{ orderId: string; invoiceLink: string }>('/premium/orders', { productId });
       const status = await openInvoice(r.invoiceLink);
       // Fulfilment happens only on the server after Telegram's successful_payment; the UI just waits for it.
-      toast(status === 'paid' ? t('premium.paid') : status, status === 'paid' ? 'ok' : 'info');
+      toast(t(`premium.result.${status}`, { defaultValue: status }), status === 'paid' ? 'ok' : status === 'unsupported' || status === 'failed' ? 'err' : 'info');
       setTimeout(() => {
         void orders.refetch();
         void refreshMe().catch(() => undefined);
@@ -386,7 +388,17 @@ export function PremiumScreen() {
       <Card className="mb-3 text-xs text-white/60">
         {t('premium.note')} {t('premium.cap', { n: q.data.dailyCap })}
       </Card>
-      {!q.data.enabled && <Empty>{t('premium.disabled')}</Empty>}
+      {!q.data.enabled && (
+        <Card className="mb-3 border-reward/30 bg-reward/10 text-sm">
+          <div className="font-bold text-reward">{t('premium.disabled')}</div>
+          <div className="mt-1 text-xs text-white/60">{t('premium.disabledHint')}</div>
+          {isAdmin && (
+            <a href="/admin/" className="mt-2 block rounded-[12px] bg-white/10 px-3 py-2 text-xs font-semibold">
+              {t('premium.ownerHint')} →
+            </a>
+          )}
+        </Card>
+      )}
       <Tabs value={tab} onChange={setTab} options={STORE_TABS.map((id) => ({ id, label: t(`premium.tab.${id}`) }))} />
       {(tab === 'all' || tab === 'vip') && <VipPerks />}
       {shown.map((p) => (
@@ -397,9 +409,13 @@ export function PremiumScreen() {
             <ProductLines c={p.contents} />
             {p.limits.perUser && <div className="mt-0.5 text-[11px] text-white/40">{t('premium.limit', { n: p.limits.perUser })}</div>}
           </div>
-          <Btn small tone="gold" disabled={busy || !q.data.enabled} onClick={() => void buy(p.id)}>
-            {t('premium.buyStars', { n: p.price_stars })}
-          </Btn>
+          {q.data.enabled ? (
+            <Btn small tone="gold" disabled={busy} onClick={() => void buy(p.id)}>
+              {t('premium.buyStars', { n: p.price_stars })}
+            </Btn>
+          ) : (
+            <span className="num shrink-0 rounded-full bg-white/8 px-2.5 py-1 text-xs font-bold text-white/60">{p.price_stars} ⭐</span>
+          )}
         </Card>
       ))}
       {(orders.data?.items.length ?? 0) > 0 && <h3 className="mb-2 mt-4 font-bold">{t('bank.history')}</h3>}
@@ -544,15 +560,15 @@ export function HelpScreen() {
   const ru = i18n.language === 'ru';
   const blocks: [string, string][] = ru
     ? [
-        ['Мир', 'Nova City — стартовый город. Нажмите на здание, участок или пустую территорию. Перемещение занимает реальное время, его считает сервер.'],
+        ['Мир', 'Nova City — стартовый город. Нажмите на здание или участок и затем на кнопку с его названием — вы мгновенно телепортируетесь туда.'],
         ['Работа', 'Выберите профессию в Центре занятости. Смена = мини-задача; оплата зависит от качества и уровня профессии и тратит энергию. Энергия восстанавливается со временем и от еды.'],
         ['Экономика', 'PC — внутриигровая валюта без вывода. Все переводы проходят через двойную запись в журнале. Рынок и биржа берут небольшую комиссию, которая выводится из оборота.'],
         ['Строительство', 'Купите участок и постройте здание. Проекты расширения финансируют игроки сообща — так открываются новые районы и города.'],
-        ['Рейтинги', 'Очки только за полезные действия с дневными лимитами. Покупки не дают очков и исключают из F2P-рейтинга на месяц. Итоги фиксируются 1-го числа (UTC).'],
+        ['Рейтинги', 'Очки только за полезные действия с дневными лимитами. Покупки не дают очков рейтинга и исключают из F2P-рейтинга на месяц. Итоги фиксируются 1-го числа (UTC).'],
         ['Правила', 'Запрещены мультиаккаунты, боты, эксплойты, оскорбления и мошенничество. Жалобы — через кнопку «Пожаловаться». Поддержка платежей: /paysupport в боте.'],
       ]
     : [
-        ['World', 'Nova City is the starting city. Tap a building, plot or wild land. Travel takes real time and is computed by the server.'],
+        ['World', 'Nova City is the starting city. Tap a building or plot, then the button with its name — you teleport there at once.'],
         ['Work', 'Pick a profession at the Job Center. A shift is a mini-task; pay depends on quality and profession level and costs energy. Energy regenerates over time and from food.'],
         ['Economy', 'PC is a soft currency with no cash-out. Every transfer goes through a double-entry ledger. Market and exchange fees are burned.'],
         ['Building', 'Buy a plot and build. Expansion projects are funded together by players — that is how new districts and cities appear.'],
@@ -561,6 +577,11 @@ export function HelpScreen() {
       ];
   return (
     <>
+      <Btn className="mb-3 w-full" tone="ghost" onClick={showTutorial}>
+        <span className="flex items-center justify-center gap-1.5">
+          <Sparkles size={16} /> {t('tutorial.again')}
+        </span>
+      </Btn>
       {blocks.map(([h, p]) => (
         <Card key={h} className="mb-2">
           <div className="mb-1 flex items-center gap-2 font-bold">

@@ -8,8 +8,12 @@
 - Paid advantages for Stars (flag still OFF): VIP perks, 24 h boosts, energy cells, speed-up tokens, founder pack,
   material kits; daily Stars cap; store with categories, VIP perk list and "your bonuses"; HUD boost pill; speed-up
   buttons on construction and production.
+- Short how-to-play guide (6 steps) before the first game; can be skipped and reopened from Help.
 ### Changed
 - Travel is a teleport (instant, free) with a beam effect; walking/vehicles stay behind config `teleportTravel=0`.
+  The travel button now simply shows the destination's name.
+- Store: while payments are off it shows prices for information and a clear notice instead of disabled buttons
+  (the owner sees where to switch them on); payment results are explained (cancelled, failed, outside Telegram).
 
 ## 0.1.0 — 2026-12-03 (deployed to the free tier)
 ### Changed
