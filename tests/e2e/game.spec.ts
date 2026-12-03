@@ -61,6 +61,10 @@ test('a new player picks a profession and works a shift from the Work tab', asyn
   // tapping a profession takes the player to the Job Center and signs them up
   await page.getByText('Courier', { exact: true }).click();
   await expect(page.getByText('You are now a Courier!')).toBeVisible();
+  // "Go there" teleports to a workplace and opens its card
+  await page.getByRole('button', { name: 'Go there' }).first().click();
+  await expect(page.getByText('You are here')).toBeVisible();
+  await nav(page, 'Work');
   // the nearest workplace is listed: teleport there and start at once
   await page.getByRole('button', { name: 'Work here' }).first().click();
   await expect(page.getByText('Tap the stops in the shortest delivery order')).toBeVisible();

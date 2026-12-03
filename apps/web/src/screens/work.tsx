@@ -194,6 +194,7 @@ export function WorkScreen() {
   const close = useStore((s) => s.setTab);
   const me = useStore((s) => s.me);
   const toast = useStore((s) => s.toast);
+  const open = useStore((s) => s.open);
   const qc = useQueryClient();
   const jobs = useApi<JobsDTO>('/jobs');
   const contracts = useApi<{ items: { id: number; item_id: string; qty_required: number; qty_delivered: number; reward_per_unit: number; expires_at: number }[] }>('/jobs/contracts');
@@ -228,6 +229,11 @@ export function WorkScreen() {
       setBusy(null);
     }
   };
+  /** Teleport only: the player arrives and the building's card opens (shift, shop, etc. are there too). */
+  const move = (buildingId: number) =>
+    void at(`m:${buildingId}`, buildingId, async () => {
+      open({ kind: 'building', id: buildingId });
+    }, '');
   const choose = (profession: string) => {
     if (!j?.jobCenterId) return;
     void at(`p:${profession}`, j.jobCenterId, () => post('/jobs/profession', { profession }), t('work.chosen', { name: nameOf(profession) }));
@@ -259,9 +265,14 @@ export function WorkScreen() {
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold">{w.name ?? nameOf(w.type)}</div>
                         <div className="text-xs text-white/50">
-                          {j.location === w.id ? t('building.youAreHere') : nameOf(w.type)} · {t('work.energyCost', { n: j.energyCost })}
+                          {[j.location === w.id ? t('building.youAreHere') : w.name ? nameOf(w.type) : null, t('work.energyCost', { n: j.energyCost })].filter(Boolean).join(' · ')}
                         </div>
                       </div>
+                      {j.location !== w.id && (
+                        <Btn small tone="ghost" disabled={!!busy} onClick={() => move(w.id)}>
+                          {busy === `m:${w.id}` ? '…' : t('work.move')}
+                        </Btn>
+                      )}
                       <Btn small disabled={!!busy || j.energy < j.energyCost} onClick={() => work(w)}>
                         {busy === `w:${w.id}` ? '…' : t('work.workHere')}
                       </Btn>
@@ -285,7 +296,12 @@ export function WorkScreen() {
               </Card>
             ))}
           </div>
-          <p className="mb-4 text-xs text-white/50">{t('work.choose')}</p>
+          <p className="mb-2 text-xs text-white/50">{t('work.choose')}</p>
+          {j.jobCenterId && j.location !== j.jobCenterId && (
+            <Btn tone="ghost" small className="mb-4" disabled={!!busy} onClick={() => move(j.jobCenterId!)}>
+              {busy === `m:${j.jobCenterId}` ? '…' : t('work.moveJobCenter')}
+            </Btn>
+          )}
           <h3 className="mb-2 font-bold">{t('work.contracts')}</h3>
           {(contracts.data?.items ?? []).length === 0 && <Empty />}
           {contracts.data?.items.map((c) => {

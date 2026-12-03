@@ -752,11 +752,21 @@ export class World3D {
       const r = await get<{ players: PresenceDTO[] }>(`/world/presence?x0=${Math.floor(a.x - 48)}&y0=${Math.floor(a.z - 48)}&x1=${Math.floor(a.x + 48)}&y1=${Math.floor(a.z + 48)}`);
       if (this.disposed) return;
       const seen = new Set<string>();
-      for (const p of r.players) {
+      // Players standing on the same cell (a popular entrance) are spread around it so every character and its
+      // name plate stays visible. Stable order (by id) keeps each player in the same spot between polls.
+      const taken = new Map<string, number>();
+      const meCell = this.me ? `${Math.floor(this.me.x)},${Math.floor(this.me.y)}` : '';
+      if (meCell) taken.set(meCell, 1);
+      for (const p of [...r.players].sort((a, b) => (a.publicId < b.publicId ? -1 : 1))) {
         seen.add(p.publicId);
         const known = this.players.has(p.publicId);
         const pv = this.ensurePlayer(p.publicId, p.name, p.appearance ?? DEFAULT_APPEARANCE, false);
-        this.jumpTo(pv, p.x + 0.5, p.y + 0.5, known && !p.trip);
+        const cell = `${p.x},${p.y}`;
+        const slot = taken.get(cell) ?? 0;
+        taken.set(cell, slot + 1);
+        const ang = slot * 2.39996; // golden angle
+        const rad = slot === 0 ? 0 : 0.55 + 0.25 * Math.floor((slot - 1) / 6);
+        this.jumpTo(pv, p.x + 0.5 + Math.sin(ang) * rad, p.y + 0.5 + Math.cos(ang) * rad, known && !p.trip);
         pv.trip = p.trip;
       }
       for (const [id, pv] of this.players)
