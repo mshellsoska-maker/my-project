@@ -1,0 +1,271 @@
+/** Turns one server chunk (tiles from the deterministic generator + buildings/plots from the API) into meshes. */
+import * as THREE from 'three';
+import { CHUNK_SIZE, GRID_PERIOD, Tile, WORLD_SEED, type BuildingDTO, type ChunkDTO, type ChunkStatus } from '@parallel/shared';
+import { generateChunk, roadLane } from '@parallel/world-generator';
+import { Builder, col, hash2, tone } from './geo';
+import { bench, building, lamp, newBatch, tree, type Batch } from './models';
+
+export const TILE_COLORS: Record<number, string> = {
+  [Tile.GRASS]: '#7cc35a',
+  [Tile.FOREST]: '#5fae4c',
+  [Tile.SAND]: '#ecd7a0',
+  [Tile.WATER]: '#4fb8e0',
+  [Tile.DEEP_WATER]: '#2f8fca',
+  [Tile.SNOW]: '#eef4f9',
+  [Tile.ROCK]: '#9a9893',
+  [Tile.DIRT]: '#b98d5e',
+  [Tile.ROAD]: '#4b515c',
+  [Tile.SIDEWALK]: '#d6d2c9',
+  [Tile.PLAZA]: '#e4d9c3',
+  [Tile.PARK]: '#86cc5f',
+  [Tile.LOT]: '#a7cf7c',
+  [Tile.BRIDGE]: '#a8835c',
+  [Tile.FARMLAND]: '#a8773f',
+  [Tile.DESERT]: '#e6c789',
+};
+
+const isWater = (t: number) => t === Tile.WATER || t === Tile.DEEP_WATER;
+export function tileHeight(t: number): number {
+  switch (t) {
+    case Tile.WATER:
+      return -0.22;
+    case Tile.DEEP_WATER:
+      return -0.34;
+    case Tile.ROAD:
+      return 0;
+    case Tile.SIDEWALK:
+    case Tile.PLAZA:
+      return 0.07;
+    case Tile.ROCK:
+      return 0.1;
+    case Tile.SAND:
+    case Tile.DESERT:
+      return 0.02;
+    default:
+      return 0.035;
+  }
+}
+export const WATER_LEVEL = -0.07;
+
+export interface Materials {
+  solid: THREE.Material;
+  ground: THREE.Material;
+  lit: THREE.Material;
+  glass: THREE.Material;
+  water: THREE.Material;
+  glow: THREE.Material;
+  marker: THREE.Material;
+}
+
+export interface ChunkMeta {
+  key: string;
+  cx: number;
+  cy: number;
+  status: ChunkStatus;
+  group: THREE.Group;
+  buildings: { dto: BuildingDTO; box: THREE.Box3 }[];
+  plots: { id: number; box: THREE.Box3; marker: THREE.Object3D }[];
+  roadsX: { y: number; lane: number; x0: number; x1: number }[];
+  roadsY: { x: number; lane: number; y0: number; y1: number }[];
+  walks: [number, number][];
+}
+
+/** Soft additive light pools under street lamps (one quad each, with UVs for the radial texture). */
+function glowGeometry(spots: [number, number, number][]) {
+  if (!spots.length) return null;
+  const pos: number[] = [];
+  const uv: number[] = [];
+  for (const [x, z, r] of spots) {
+    const y = 0.085;
+    const v = [
+      [x - r, y, z - r, 0, 0],
+      [x - r, y, z + r, 0, 1],
+      [x + r, y, z + r, 1, 1],
+      [x + r, y, z - r, 1, 0],
+    ];
+    for (const i of [0, 1, 2, 0, 2, 3]) {
+      pos.push(v[i]![0]!, v[i]![1]!, v[i]![2]!);
+      uv.push(v[i]![3]!, v[i]![4]!);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeBoundingSphere();
+  return g;
+}
+
+export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => ChunkStatus, M: Materials, opts: { shadows: boolean }): ChunkMeta {
+  const gen = generateChunk(WORLD_SEED, d.cx, d.cy, statusOf);
+  const X0 = d.cx * CHUNK_SIZE;
+  const Z0 = d.cy * CHUNK_SIZE;
+  const ground = new Builder();
+  const B: Batch = newBatch();
+  const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [] };
+  const tileAt = (lx: number, ly: number) => (lx < 0 || ly < 0 || lx >= CHUNK_SIZE || ly >= CHUNK_SIZE ? -1 : gen.tiles[ly * CHUNK_SIZE + lx]!);
+  const occupied = new Set<number>();
+  for (const b of d.buildings) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) occupied.add(hash2(x, y));
+  const glow: [number, number, number][] = [];
+  const rowsX = new Set<number>();
+  const colsY = new Set<number>();
+
+  // ---- ground: one top per tile, side walls wherever the neighbour is lower (curbs, river banks)
+  for (let ly = 0; ly < CHUNK_SIZE; ly++)
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const t = tileAt(lx, ly);
+      const x = X0 + lx;
+      const z = Z0 + ly;
+      const h = t === Tile.BRIDGE ? tileHeight(Tile.WATER) : tileHeight(t);
+      const hv = hash2(x, z);
+      let c = col(TILE_COLORS[t] ?? '#ff00ff');
+      const jitter = ((hv % 1000) / 1000 - 0.5) * 0.07;
+      if (t === Tile.PLAZA || t === Tile.SIDEWALK) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
+      else if (t === Tile.ROAD) c = tone(c, jitter * 0.4);
+      else if (isWater(t) || t === Tile.BRIDGE) c = col('#3d6f7e');
+      else c = tone(c, jitter);
+      if (t === Tile.FARMLAND) {
+        ground.flat(x, z, x + 1, z + 1, h, tone(c, -0.08));
+        for (let k = 0; k < 3; k++) ground.box(x + 0.06, h, z + 0.1 + k * 0.32, 0.88, 0.05, 0.16, k % 2 ? tone('#8fbf4a', jitter) : tone('#a7cc5a', jitter));
+      } else ground.flat(x, z, x + 1, z + 1, h, c);
+      const side = tone(c, -0.22);
+      const nb: [number, number, number[][]][] = [
+        [lx + 1, ly, [[x + 1, 0, z + 1], [x + 1, 0, z], [x + 1, 1, z], [x + 1, 1, z + 1]]],
+        [lx, ly + 1, [[x, 0, z + 1], [x + 1, 0, z + 1], [x + 1, 1, z + 1], [x, 1, z + 1]]],
+        [lx - 1, ly, [[x, 0, z], [x, 0, z + 1], [x, 1, z + 1], [x, 1, z]]],
+        [lx, ly - 1, [[x + 1, 0, z], [x, 0, z], [x, 1, z], [x + 1, 1, z]]],
+      ];
+      for (const [nx, ny, q] of nb) {
+        const nt = tileAt(nx, ny);
+        const nh = nt === -1 ? Math.min(h, 0) : nt === Tile.BRIDGE ? tileHeight(Tile.WATER) : tileHeight(nt);
+        if (nh >= h) continue;
+        ground.quad(...(q.map((p) => [p[0]!, p[1] === 0 ? nh : h, p[2]!]) as [number[], number[], number[], number[]]), side);
+      }
+      if (isWater(t) || t === Tile.BRIDGE) B.water.flat(x, z, x + 1, z + 1, WATER_LEVEL, t === Tile.DEEP_WATER ? '#2f8fca' : '#47b0dc');
+      if (t === Tile.BRIDGE) {
+        ground.box(x, 0.0, z, 1, 0.06, 1, '#a8835c');
+        for (let k = 0; k < 4; k++) ground.box(x + 0.02 + k * 0.25, 0.06, z, 0.21, 0.005, 1, tone('#a8835c', k % 2 ? -0.06 : 0.04));
+        for (const [nx, ny, rail] of [[lx + 1, ly, 'x1'], [lx - 1, ly, 'x0'], [lx, ly + 1, 'z1'], [lx, ly - 1, 'z0']] as const) {
+          if (!isWater(tileAt(nx, ny))) continue;
+          if (rail === 'x1' || rail === 'x0') {
+            const xx = rail === 'x1' ? x + 0.94 : x;
+            B.solid.box(xx, 0.06, z, 0.06, 0.18, 1, '#7a5a3c');
+          } else {
+            const zz = rail === 'z1' ? z + 0.94 : z;
+            B.solid.box(x, 0.06, zz, 1, 0.18, 0.06, '#7a5a3c');
+          }
+        }
+      }
+      if (t === Tile.ROAD) {
+        const rl = roadLane(x, z);
+        if (rl.xRoad && !rl.yRoad && !rowsX.has(z)) {
+          rowsX.add(z);
+          meta.roadsX.push({ y: z, lane: rl.xLane, x0: X0, x1: X0 + CHUNK_SIZE });
+        }
+        if (rl.yRoad && !rl.xRoad && !colsY.has(x)) {
+          colsY.add(x);
+          meta.roadsY.push({ x, lane: rl.yLane, y0: Z0, y1: Z0 + CHUNK_SIZE });
+        }
+        const mark = '#f2e6a8';
+        const zebra = '#eef0f2';
+        if (rl.xRoad && !rl.yRoad) {
+          const nearCross = roadLane(x - 1, z).yRoad || roadLane(x + 1, z).yRoad;
+          if (nearCross) for (let k = 0; k < 3; k++) ground.flat(x + 0.12, z + 0.1 + k * 0.3, x + 0.88, z + 0.24 + k * 0.3, 0.004, zebra);
+          else if (rl.xLane === 0) ground.flat(x + 0.1, z + 0.96, x + 0.55, z + 1.04, 0.004, mark);
+        } else if (rl.yRoad && !rl.xRoad) {
+          const nearCross = roadLane(x, z - 1).xRoad || roadLane(x, z + 1).xRoad;
+          if (nearCross) for (let k = 0; k < 3; k++) ground.flat(x + 0.1 + k * 0.3, z + 0.12, x + 0.24 + k * 0.3, z + 0.88, 0.004, zebra);
+          else if (rl.yLane === 0) ground.flat(x + 0.96, z + 0.1, x + 1.04, z + 0.55, 0.004, mark);
+        }
+      } else if (t === Tile.SIDEWALK && hv % 9 === 0) meta.walks.push([x, z]);
+    }
+
+  // ---- natural & street objects
+  for (const o of gen.objects) {
+    if (occupied.has(hash2(o.x, o.y))) continue;
+    const t = tileAt(o.x - X0, o.y - Z0);
+    const y = tileHeight(t);
+    const hv = hash2(o.x, o.y);
+    const jx = ((hv % 100) / 100 - 0.5) * 0.3;
+    const jz = (((hv >> 8) % 100) / 100 - 0.5) * 0.3;
+    const px = o.x + 0.5;
+    const pz = o.y + 0.5;
+    switch (o.kind) {
+      case 'lamp': {
+        // face the road: lamps stand on sidewalks next to it
+        const rx = tileAt(o.x - X0 + 1, o.y - Z0) === Tile.ROAD ? 0 : tileAt(o.x - X0 - 1, o.y - Z0) === Tile.ROAD ? Math.PI : tileAt(o.x - X0, o.y - Z0 + 1) === Tile.ROAD ? Math.PI / 2 : -Math.PI / 2;
+        lamp(B, px, pz, y, rx);
+        glow.push([px + Math.cos(rx) * 0.3, pz + Math.sin(rx) * 0.3, 1.5]);
+        break;
+      }
+      case 'bench':
+        bench(B.solid, px, pz, y, o.v === 0);
+        break;
+      case 'fountain':
+        B.solid.add('cyl12', px, y + 0.08, pz, 1.2, 0.16, 1.2, '#d9d2c4');
+        B.water.add('cyl12', px, y + 0.14, pz, 1.05, 0.04, 1.05, '#7fd3f0');
+        B.solid.add('cyl8', px, y + 0.3, pz, 0.1, 0.4, 0.1, '#e8e2d6');
+        B.water.add('cone8', px, y + 0.56, pz, 0.14, 0.18, 0.14, '#cfefff');
+        break;
+      case 'hedge':
+        B.solid.box(o.x + 0.05, y, o.y + 0.3, 0.9, 0.28, 0.4, '#4f9e45');
+        break;
+      default:
+        tree(B.solid, px + (o.kind === 'streettree' ? 0 : jx), pz + (o.kind === 'streettree' ? 0 : jz), y, o.kind, o.v, o.kind === 'flowers' ? 1 : 0.95 + ((hv >> 16) % 30) / 100);
+    }
+  }
+
+  // ---- buildings
+  for (const b of d.buildings) {
+    const y = 0.035;
+    const h = building(B, b.type, b.variant, b.level, b.status === 'construction', b.x, b.y, y);
+    meta.buildings.push({ dto: b, box: new THREE.Box3(new THREE.Vector3(b.x, 0, b.y), new THREE.Vector3(b.x + b.w, y + h, b.y + b.d)) });
+  }
+
+  // ---- plots for sale: corner stakes + a sign; a floating marker is animated by the scene
+  for (const pl of d.plots) {
+    if (pl.status !== 'available') continue;
+    const y = 0.04;
+    for (const [sx, sz] of [[pl.x, pl.y], [pl.x + pl.w, pl.y], [pl.x, pl.y + pl.h], [pl.x + pl.w, pl.y + pl.h]]) B.solid.box(sx! - 0.03 + (sx === pl.x ? 0.1 : -0.1), y, sz! - 0.03 + (sz === pl.y ? 0.1 : -0.1), 0.06, 0.16, 0.06, '#f4f4f6');
+    const sx = pl.x + pl.w - 0.35;
+    const sz = pl.y + pl.h - 0.25;
+    B.solid.box(sx - 0.02, y, sz - 0.02, 0.04, 0.5, 0.04, '#7a5236');
+    B.solid.box(sx - 0.2, y + 0.32, sz + 0.02, 0.4, 0.22, 0.03, '#3ecf8e');
+    B.solid.box(sx - 0.16, y + 0.36, sz + 0.05, 0.32, 0.03, 0.005, '#ffffff');
+    B.solid.box(sx - 0.12, y + 0.42, sz + 0.05, 0.24, 0.03, 0.005, '#ffffff');
+    const marker = new THREE.Mesh(MARKER, M.marker);
+    marker.position.set(pl.x + pl.w / 2, 1.1, pl.y + pl.h / 2);
+    marker.userData.baseY = 1.1;
+    meta.group.add(marker);
+    meta.plots.push({ id: pl.id, box: new THREE.Box3(new THREE.Vector3(pl.x, 0, pl.y), new THREE.Vector3(pl.x + pl.w, 1.5, pl.y + pl.h)), marker });
+  }
+
+  const add = (g: THREE.BufferGeometry | null, m: THREE.Material, cast: boolean, receive: boolean, order = 0) => {
+    if (!g) return;
+    const mesh = new THREE.Mesh(g, m);
+    mesh.castShadow = cast && opts.shadows;
+    mesh.receiveShadow = receive && opts.shadows;
+    mesh.renderOrder = order;
+    mesh.matrixAutoUpdate = false;
+    meta.group.add(mesh);
+  };
+  add(ground.geometry(), M.ground, false, true);
+  add(B.solid.geometry(), M.solid, true, true);
+  add(B.lit.geometry(), M.lit, false, false);
+  add(B.water.geometry(), M.water, false, true, 1);
+  add(B.glass.geometry(), M.glass, false, false, 2);
+  const gg = glowGeometry(glow);
+  if (gg) add(gg, M.glow, false, false, 3);
+  return meta;
+}
+
+const MARKER = (() => {
+  const b = new Builder();
+  b.add('octa', 0, 0.22, 0, 0.26, 0.4, 0.26, '#3ecf8e');
+  b.add('cone8', 0, -0.06, 0, 0.12, 0.18, 0.12, '#2fae74', 0, Math.PI);
+  return b.geometry()!;
+})();
+
+export const isAlongX = (y: number) => {
+  const m = ((y % GRID_PERIOD) + GRID_PERIOD) % GRID_PERIOD;
+  return m === 0 || m === 3;
+};

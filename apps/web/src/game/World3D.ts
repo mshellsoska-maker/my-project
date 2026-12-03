@@ -1,0 +1,846 @@
+/**
+ * The 3D world (Three.js). Server data in, pixels out: the client only renders and sends intents — positions,
+ * trips and buildings always come from the API. Static geometry is batched per chunk; characters and cars are
+ * animated client-side for ambience only.
+ */
+import * as THREE from 'three';
+import { gameClock, pointAlong, weatherAt, type Weather } from '@parallel/game-engine';
+import { CHUNK_SIZE, DEFAULT_APPEARANCE, WORLD_SEED, chunkKey, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
+import { chunkBiome } from '@parallel/world-generator';
+import { get, serverNow } from '../lib/api';
+import { bus, useStore } from '../lib/store';
+import { NPC_LOOKS } from './looks';
+import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
+import { makeCharacter, pose, restyle, type Character } from './three/character';
+import { vehicle } from './three/models';
+
+const DEV_HOUR = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('hour') ?? 'x') : NaN;
+const DEV_WEATHER = import.meta.env.DEV ? new URLSearchParams(location.search).get('weather') : null;
+const MIN_DIST = 7;
+const MAX_DIST = 60;
+const ELEV = THREE.MathUtils.degToRad(46);
+const AZIM = THREE.MathUtils.degToRad(45);
+
+interface Mover {
+  obj: THREE.Object3D;
+  ch?: Character;
+  chunk: string;
+  x: number;
+  y: number;
+  dx: number;
+  dy: number;
+  speed: number;
+  bounds: [number, number];
+  axis: 'x' | 'y';
+  phase: number;
+}
+
+interface PlayerView {
+  ch: Character;
+  label: HTMLDivElement;
+  trip: TripDTO | null;
+  x: number;
+  y: number;
+  heading: number;
+  phase: number;
+}
+
+const lerp = THREE.MathUtils.lerp;
+const smooth = (t: number) => t * t * (3 - 2 * t);
+
+function keyColor(hour: number, keys: [number, string][]): THREE.Color {
+  for (let i = 1; i < keys.length; i++) {
+    const [h1, c1] = keys[i]!;
+    const [h0, c0] = keys[i - 1]!;
+    if (hour <= h1) return new THREE.Color(c0).lerp(new THREE.Color(c1), smooth((hour - h0) / (h1 - h0 || 1)));
+  }
+  return new THREE.Color(keys[keys.length - 1]![1]);
+}
+const SKY: [number, string][] = [
+  [0, '#141a3a'],
+  [4.5, '#161d40'],
+  [6, '#e9a7a0'],
+  [7.5, '#9fd4f5'],
+  [16.5, '#8ccdf5'],
+  [18.3, '#f3a777'],
+  [19.6, '#5b4d8c'],
+  [21, '#18204a'],
+  [24, '#141a3a'],
+];
+const SUN: [number, string][] = [
+  [0, '#7f95d6'],
+  [5, '#7f95d6'],
+  [6.5, '#ffb38a'],
+  [8, '#fff3e0'],
+  [16.5, '#fff1db'],
+  [18.5, '#ff9a5a'],
+  [19.8, '#8a86d6'],
+  [24, '#7f95d6'],
+];
+
+function radialTexture(): THREE.Texture {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gr.addColorStop(0, 'rgba(255,214,150,0.85)');
+  gr.addColorStop(0.35, 'rgba(255,190,120,0.35)');
+  gr.addColorStop(1, 'rgba(255,170,90,0)');
+  g.fillStyle = gr;
+  g.fillRect(0, 0, 128, 128);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
+}
+
+export class World3D {
+  private renderer: THREE.WebGLRenderer;
+  private scene = new THREE.Scene();
+  private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
+  private sun = new THREE.DirectionalLight('#ffffff', 2.4);
+  private hemi = new THREE.HemisphereLight('#bfe3ff', '#6b7a4a', 1.1);
+  private mats: Materials;
+  private charMat: THREE.MeshStandardMaterial;
+  private carMats: { solid: THREE.Material; lit: THREE.MeshStandardMaterial };
+  private target = new THREE.Vector3(32, 0, 32);
+  private dist = 34;
+  private tween: { from: THREE.Vector3; to: THREE.Vector3; t0: number; dur: number } | null = null;
+  private meta: WorldMetaDTO | null = null;
+  private statuses = new Map<string, ChunkStatus>();
+  private chunks = new Map<string, ChunkMeta>();
+  private loading = new Set<string>();
+  private buildQueue: ChunkDTO[] = [];
+  private version = 0;
+  private movers: Mover[] = [];
+  private players = new Map<string, PlayerView>();
+  private me: PlayerView | null = null;
+  private selection: THREE.Mesh;
+  private selT = 0;
+  private weather: Weather | null = null;
+  private lampsOn = -1;
+  private rainCanvas: HTMLCanvasElement;
+  private drops: { x: number; y: number; s: number }[] = [];
+  private labels: HTMLDivElement;
+  private raycaster = new THREE.Raycaster();
+  private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  private pointers = new Map<number, { x: number; y: number }>();
+  private downAt = { x: 0, y: 0, t: 0 };
+  private moved = false;
+  private pinch = 0;
+  private followMe = true;
+  private lastPresence = 0;
+  private lastUpdates = 0;
+  private lastVisible = 0;
+  private flash = 0;
+  private raf = 0;
+  private last = performance.now();
+  private disposed = false;
+  private lowEnd: boolean;
+  private shadows: boolean;
+  private carGeos: [THREE.BufferGeometry, THREE.BufferGeometry][] = [];
+  private offs: (() => void)[] = [];
+
+  constructor(private host: HTMLElement) {
+    this.lowEnd = (navigator.hardwareConcurrency ?? 4) <= 4 || /Android [4-8]/.test(navigator.userAgent);
+    this.shadows = true;
+    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lowEnd ? 1.5 : 2));
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.renderer.shadowMap.enabled = this.shadows;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.domElement.style.display = 'block';
+    this.renderer.domElement.style.touchAction = 'none';
+    host.appendChild(this.renderer.domElement);
+
+    this.rainCanvas = document.createElement('canvas');
+    Object.assign(this.rainCanvas.style, { position: 'absolute', inset: '0', pointerEvents: 'none', width: '100%', height: '100%' });
+    host.appendChild(this.rainCanvas);
+    this.labels = document.createElement('div');
+    Object.assign(this.labels.style, { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden' });
+    host.appendChild(this.labels);
+
+    const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, ...o });
+    this.mats = {
+      solid: std({}),
+      ground: std({ roughness: 1 }),
+      lit: std({ roughness: 0.25, metalness: 0.1, emissive: new THREE.Color('#ffc977'), emissiveIntensity: 0 }),
+      glass: std({ transparent: true, opacity: 0.55, roughness: 0.1, depthWrite: false }),
+      water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.88 }),
+      glow: new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+      marker: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color('#1c7a4f'), emissiveIntensity: 0.6, roughness: 0.4 }),
+    };
+    this.charMat = std({ roughness: 0.75 });
+    this.carMats = { solid: std({ roughness: 0.35, metalness: 0.15 }), lit: std({ emissive: new THREE.Color('#fff1c4'), emissiveIntensity: 0 }) };
+
+    this.scene.add(this.hemi);
+    this.sun.castShadow = this.shadows;
+    this.sun.shadow.mapSize.set(this.lowEnd ? 1024 : 2048, this.lowEnd ? 1024 : 2048);
+    this.sun.shadow.bias = -0.0004;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 3;
+    this.scene.add(this.sun, this.sun.target);
+    this.scene.fog = new THREE.Fog('#8ccdf5', 40, 110);
+    // a deep "bed" under everything hides seams between chunks and shows through water
+    const bed = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), new THREE.MeshStandardMaterial({ color: '#3d6f7e', roughness: 1 }));
+    bed.rotation.x = -Math.PI / 2;
+    bed.position.y = -0.36;
+    this.scene.add(bed);
+    this.selection = this.makeSelection();
+    this.scene.add(this.selection);
+
+    this.carGeos = [
+      ...Array.from({ length: 8 }, (_, i) => vehicle(i % 4 === 3 ? 'van' : 'car', i)),
+      vehicle('bus', 0),
+    ];
+
+    this.resize();
+    const ro = new ResizeObserver(() => this.resize());
+    ro.observe(host);
+    this.offs.push(() => ro.disconnect());
+    this.setupInput();
+    this.setupBus();
+    void this.loadMeta();
+    if (import.meta.env.DEV) (window as unknown as { __world: World3D }).__world = this;
+    this.raf = requestAnimationFrame(this.frame);
+  }
+
+  // ---------------------------------------------------------------- lifecycle
+  dispose() {
+    this.disposed = true;
+    cancelAnimationFrame(this.raf);
+    this.offs.forEach((f) => f());
+    for (const k of [...this.chunks.keys()]) this.destroyChunk(k);
+    this.renderer.dispose();
+    this.host.replaceChildren();
+  }
+
+  private resize() {
+    const w = this.host.clientWidth || 1;
+    const h = this.host.clientHeight || 1;
+    this.renderer.setSize(w, h, false);
+    this.renderer.domElement.style.width = `${w}px`;
+    this.renderer.domElement.style.height = `${h}px`;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    this.rainCanvas.width = w * dpr;
+    this.rainCanvas.height = h * dpr;
+    this.camera.aspect = w / h;
+    // keep roughly the same amount of city visible in portrait and landscape
+    this.camera.fov = w < h ? 34 : 26;
+    this.camera.updateProjectionMatrix();
+    this.updateCamera();
+  }
+
+  private setupBus() {
+    const focus = (e: Event) => {
+      const d = (e as CustomEvent<{ x: number; y: number; follow?: boolean }>).detail;
+      this.centerOn(d.x, d.y, true);
+      this.followMe = !!d.follow;
+    };
+    const refresh = (e: Event) => {
+      const keys = (e as CustomEvent<string[] | undefined>).detail;
+      void this.reloadChunks(keys ?? [...this.chunks.keys()]);
+    };
+    const follow = () => {
+      this.followMe = true;
+    };
+    bus.addEventListener('focus', focus);
+    bus.addEventListener('follow', follow);
+    bus.addEventListener('refresh-chunks', refresh);
+    this.offs.push(() => {
+      bus.removeEventListener('focus', focus);
+      bus.removeEventListener('follow', follow);
+      bus.removeEventListener('refresh-chunks', refresh);
+    });
+  }
+
+  // ---------------------------------------------------------------- camera
+  private updateCamera() {
+    const off = new THREE.Vector3(Math.sin(AZIM) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(AZIM) * Math.cos(ELEV)).multiplyScalar(this.dist);
+    this.camera.position.copy(this.target).add(off);
+    this.camera.lookAt(this.target);
+    this.camera.updateMatrixWorld();
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = this.dist * 1.25;
+      this.scene.fog.far = this.dist * 3.2 + 20;
+    }
+    // shadow frustum follows the view, snapped to texels to avoid shimmering
+    const s = Math.max(14, this.dist * 0.95);
+    const cam = this.sun.shadow.camera;
+    cam.left = -s;
+    cam.right = s;
+    cam.top = s;
+    cam.bottom = -s;
+    cam.near = 1;
+    cam.far = 120;
+    cam.updateProjectionMatrix();
+  }
+
+  private groundAt(sx: number, sy: number, out = new THREE.Vector3()): THREE.Vector3 | null {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const ndc = new THREE.Vector2(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1);
+    this.raycaster.setFromCamera(ndc, this.camera);
+    return this.raycaster.ray.intersectPlane(this.ground, out);
+  }
+
+  private centerOn(x: number, y: number, smoothly: boolean) {
+    const to = new THREE.Vector3(x + 0.5, 0, y + 0.5);
+    if (smoothly) this.tween = { from: this.target.clone(), to, t0: performance.now(), dur: 550 };
+    else {
+      this.target.copy(to);
+      this.updateCamera();
+    }
+  }
+
+  private zoomAt(f: number, sx: number, sy: number) {
+    const before = this.groundAt(sx, sy);
+    this.dist = THREE.MathUtils.clamp(this.dist / f, MIN_DIST, MAX_DIST);
+    this.updateCamera();
+    const after = this.groundAt(sx, sy);
+    if (before && after) {
+      this.target.add(before.sub(after));
+      this.updateCamera();
+    }
+  }
+
+  // ---------------------------------------------------------------- input
+  private setupInput() {
+    const el = this.renderer.domElement;
+    const down = (e: PointerEvent) => {
+      el.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (this.pointers.size === 1) {
+        this.downAt = { x: e.clientX, y: e.clientY, t: performance.now() };
+        this.moved = false;
+      }
+      this.pinch = 0;
+      this.tween = null;
+    };
+    const move = (e: PointerEvent) => {
+      const prev = this.pointers.get(e.pointerId);
+      if (!prev) return;
+      const cur = { x: e.clientX, y: e.clientY };
+      if (this.pointers.size >= 2) {
+        this.pointers.set(e.pointerId, cur);
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a!.x - b!.x, a!.y - b!.y);
+        if (this.pinch > 0) this.zoomAt(d / this.pinch, (a!.x + b!.x) / 2, (a!.y + b!.y) / 2);
+        this.pinch = d;
+        this.moved = true;
+        this.followMe = false;
+        return;
+      }
+      if (!this.moved && Math.hypot(cur.x - this.downAt.x, cur.y - this.downAt.y) > 8) this.moved = true;
+      if (this.moved) {
+        const p0 = this.groundAt(prev.x, prev.y);
+        const p1 = this.groundAt(cur.x, cur.y);
+        if (p0 && p1) {
+          this.target.add(p0.sub(p1));
+          this.updateCamera();
+        }
+        this.followMe = false;
+      }
+      this.pointers.set(e.pointerId, cur);
+    };
+    const up = (e: PointerEvent) => {
+      const wasSingle = this.pointers.size === 1;
+      this.pointers.delete(e.pointerId);
+      this.pinch = 0;
+      if (wasSingle && !this.moved && performance.now() - this.downAt.t < 600) this.tap(e.clientX, e.clientY);
+    };
+    const wheel = (e: WheelEvent) => {
+      e.preventDefault();
+      this.zoomAt(e.deltaY > 0 ? 0.9 : 1.1, e.clientX, e.clientY);
+    };
+    el.addEventListener('pointerdown', down);
+    el.addEventListener('pointermove', move);
+    el.addEventListener('pointerup', up);
+    el.addEventListener('pointercancel', up);
+    el.addEventListener('wheel', wheel, { passive: false });
+    this.offs.push(() => {
+      el.removeEventListener('pointerdown', down);
+      el.removeEventListener('pointermove', move);
+      el.removeEventListener('pointerup', up);
+      el.removeEventListener('pointercancel', up);
+      el.removeEventListener('wheel', wheel);
+    });
+  }
+
+  /** Nearest hit among players, buildings and plots under the finger; else the tile (territory info). */
+  private tap(sx: number, sy: number) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    this.raycaster.setFromCamera(new THREE.Vector2(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1), this.camera);
+    const ray = this.raycaster.ray;
+    const hit = new THREE.Vector3();
+    let best: { d: number; act: () => void } | null = null;
+    const consider = (box: THREE.Box3, act: () => void, bias = 0) => {
+      if (!ray.intersectBox(box, hit)) return;
+      const d = hit.distanceTo(ray.origin) - bias;
+      if (!best || d < best.d) best = { d, act };
+    };
+    for (const [id, pv] of this.players) {
+      const b = new THREE.Box3().setFromCenterAndSize(new THREE.Vector3(pv.x, 0.35, pv.y), new THREE.Vector3(0.6, 0.8, 0.6));
+      consider(b, () => useStore.getState().open({ kind: 'player', publicId: id }), 1.5);
+    }
+    for (const c of this.chunks.values()) {
+      for (const bd of c.buildings)
+        consider(bd.box, () => {
+          this.select(bd.box);
+          useStore.getState().open({ kind: 'building', id: bd.dto.id });
+        });
+      for (const pl of c.plots) consider(pl.box, () => useStore.getState().open({ kind: 'plot', id: pl.id }), 0.5);
+    }
+    const found = best as { d: number; act: () => void } | null;
+    if (found) return found.act();
+    this.selection.visible = false;
+    const g = this.groundAt(sx, sy);
+    if (!g) return;
+    const cx = Math.floor(g.x / CHUNK_SIZE);
+    const cy = Math.floor(g.z / CHUNK_SIZE);
+    if (this.statusOf(cx, cy) !== 'developed') useStore.getState().open({ kind: 'screen', screen: 'territory', param: `${cx}:${cy}` });
+  }
+
+  private makeSelection() {
+    const m = new THREE.Mesh(
+      new THREE.RingGeometry(0.47, 0.5, 4, 1).rotateX(-Math.PI / 2).rotateY(Math.PI / 4),
+      new THREE.MeshBasicMaterial({ color: '#a99bff', transparent: true, opacity: 0.9, depthWrite: false }),
+    );
+    m.visible = false;
+    m.renderOrder = 5;
+    return m;
+  }
+
+  private select(box: THREE.Box3) {
+    const c = box.getCenter(new THREE.Vector3());
+    const s = box.getSize(new THREE.Vector3());
+    this.selection.position.set(c.x, 0.09, c.z);
+    this.selection.scale.set(s.x * Math.SQRT2 * 1.02, 1, s.z * Math.SQRT2 * 1.02);
+    this.selection.visible = true;
+    this.selT = performance.now();
+  }
+
+  // ---------------------------------------------------------------- data
+  private statusOf = (cx: number, cy: number): ChunkStatus => this.statuses.get(chunkKey(cx, cy)) ?? 'wild';
+
+  private async loadMeta() {
+    try {
+      const m = await get<WorldMetaDTO>('/world/meta');
+      if (this.disposed) return;
+      this.meta = m;
+      this.version = m.version;
+      for (const c of m.chunks) this.statuses.set(chunkKey(c.cx, c.cy), c.status);
+      const me = useStore.getState().me?.profile;
+      this.centerOn(me ? me.location.x : 32, me ? me.location.y : 32, false);
+      this.updateVisible(true);
+    } catch {
+      setTimeout(() => !this.disposed && void this.loadMeta(), 3000);
+    }
+  }
+
+  private async fetchChunks(keys: string[]) {
+    const out: ChunkDTO[] = [];
+    for (let i = 0; i < keys.length; i += 16) {
+      const r = await get<{ chunks: ChunkDTO[] }>(`/world/chunks?keys=${keys.slice(i, i + 16).join(',')}`);
+      if (r) out.push(...r.chunks);
+    }
+    return out;
+  }
+
+  private async reloadChunks(keys: string[]) {
+    const list = keys.filter((k) => this.chunks.has(k));
+    if (!list.length) return;
+    try {
+      const dtos = await this.fetchChunks(list);
+      for (const d of dtos) {
+        this.statuses.set(chunkKey(d.cx, d.cy), d.status);
+        this.destroyChunk(chunkKey(d.cx, d.cy));
+        this.buildQueue.push(d);
+      }
+    } catch {
+      /* retry on next poll */
+    }
+  }
+
+  private visibleRange(margin: number) {
+    const r = this.renderer.domElement.getBoundingClientRect();
+    const pts = [
+      [r.left, r.top],
+      [r.right, r.top],
+      [r.left, r.bottom],
+      [r.right, r.bottom],
+    ]
+      .map(([x, y]) => this.groundAt(x!, y!))
+      .filter((p): p is THREE.Vector3 => !!p);
+    if (!pts.length) pts.push(this.target.clone());
+    const xs = pts.map((p) => p.x);
+    const zs = pts.map((p) => p.z);
+    return {
+      cx0: Math.floor(Math.min(...xs) / CHUNK_SIZE) - margin,
+      cx1: Math.floor(Math.max(...xs) / CHUNK_SIZE) + margin,
+      cy0: Math.floor(Math.min(...zs) / CHUNK_SIZE) - margin,
+      cy1: Math.floor(Math.max(...zs) / CHUNK_SIZE) + margin,
+    };
+  }
+
+  private updateVisible(force = false) {
+    if (!this.meta) return;
+    const now = performance.now();
+    if (!force && now - this.lastVisible < 300) return;
+    this.lastVisible = now;
+    const r = this.visibleRange(0);
+    const tc = { x: Math.floor(this.target.x / CHUNK_SIZE), y: Math.floor(this.target.z / CHUNK_SIZE) };
+    const want: string[] = [];
+    for (let cy = r.cy0; cy <= r.cy1; cy++) for (let cx = r.cx0; cx <= r.cx1; cx++) want.push(chunkKey(cx, cy));
+    // nearest first
+    want.sort((a, b) => {
+      const [ax, ay] = a.split(':').map(Number);
+      const [bx, by] = b.split(':').map(Number);
+      return Math.hypot(ax! - tc.x, ay! - tc.y) - Math.hypot(bx! - tc.x, by! - tc.y);
+    });
+    const queued = new Set(this.buildQueue.map((d) => chunkKey(d.cx, d.cy)));
+    const missing = want.filter((k) => !this.chunks.has(k) && !this.loading.has(k) && !queued.has(k)).slice(0, 12);
+    if (missing.length) {
+      for (const k of missing) this.loading.add(k);
+      void this.fetchChunks(missing)
+        .then((dtos) => {
+          if (!this.disposed) this.buildQueue.push(...dtos);
+        })
+        .catch(() => undefined)
+        .finally(() => missing.forEach((k) => this.loading.delete(k)));
+    }
+    const keep = this.visibleRange(1);
+    for (const [k, c] of this.chunks) if (c.cx < keep.cx0 || c.cx > keep.cx1 || c.cy < keep.cy0 || c.cy > keep.cy1) this.destroyChunk(k);
+  }
+
+  /** At most one chunk per frame so building geometry never causes a visible hitch. */
+  private drainQueue() {
+    const d = this.buildQueue.shift();
+    if (!d) return;
+    const key = chunkKey(d.cx, d.cy);
+    if (this.chunks.has(key)) return;
+    this.statuses.set(key, d.status);
+    const meta = buildChunk(d, this.statusOf, this.mats, { shadows: this.shadows });
+    this.scene.add(meta.group);
+    this.chunks.set(key, meta);
+    if (d.status === 'developed') this.spawnLife(meta);
+  }
+
+  private destroyChunk(key: string) {
+    const c = this.chunks.get(key);
+    if (!c) return;
+    this.scene.remove(c.group);
+    c.group.traverse((o) => {
+      if (o instanceof THREE.Mesh && o.geometry !== undefined && !o.userData.shared && o.parent === c.group && !(o.userData.baseY !== undefined)) o.geometry.dispose();
+    });
+    this.chunks.delete(key);
+    this.movers = this.movers.filter((m) => {
+      if (m.chunk !== key) return true;
+      this.scene.remove(m.obj);
+      return false;
+    });
+  }
+
+  // ---------------------------------------------------------------- ambient life (purely visual)
+  private spawnLife(c: ChunkMeta) {
+    let seed = (c.cx * 73856093) ^ (c.cy * 19349663);
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
+    const cars = this.lowEnd ? 3 : 5;
+    for (let i = 0; i < cars; i++) {
+      const alongX = rnd() < 0.5 ? c.roadsX.length > 0 : c.roadsY.length === 0;
+      const isBus = rnd() < 0.12;
+      const [g, l] = this.carGeos[isBus ? 8 : Math.floor(rnd() * 8)]!;
+      const obj = new THREE.Group();
+      const body = new THREE.Mesh(g, this.carMats.solid);
+      body.castShadow = this.shadows && !this.lowEnd;
+      obj.add(body, new THREE.Mesh(l, this.carMats.lit));
+      if (alongX && c.roadsX.length) {
+        const r = pick(c.roadsX);
+        this.movers.push({ obj, chunk: c.key, x: r.x0 + rnd() * CHUNK_SIZE, y: r.y + 0.5, dx: r.lane === 0 ? -1 : 1, dy: 0, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.x0, r.x1], axis: 'x', phase: 0 });
+      } else if (c.roadsY.length) {
+        const r = pick(c.roadsY);
+        this.movers.push({ obj, chunk: c.key, x: r.x + 0.5, y: r.y0 + rnd() * CHUNK_SIZE, dx: 0, dy: r.lane === 0 ? 1 : -1, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.y0, r.y1], axis: 'y', phase: 0 });
+      } else continue;
+      this.scene.add(obj);
+    }
+    const walkers = this.lowEnd ? 3 : 6;
+    for (let i = 0; i < walkers && c.walks.length; i++) {
+      const [x, y] = pick(c.walks);
+      const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, this.shadows && !this.lowEnd);
+      ch.root.scale.setScalar(0.92);
+      const axis = isAlongX(y) ? 'x' : 'y';
+      const base = axis === 'x' ? c.cx * CHUNK_SIZE : c.cy * CHUNK_SIZE;
+      const dir = rnd() < 0.5 ? 1 : -1;
+      this.movers.push({ obj: ch.root, ch, chunk: c.key, x: x + 0.3 + rnd() * 0.4, y: y + 0.3 + rnd() * 0.4, dx: axis === 'x' ? dir : 0, dy: axis === 'y' ? dir : 0, speed: 0.45 + rnd() * 0.35, bounds: [base, base + CHUNK_SIZE], axis, phase: rnd() * 10 });
+      this.scene.add(ch.root);
+    }
+  }
+
+  // ---------------------------------------------------------------- players
+  private ensurePlayer(id: string, name: string, look: Appearance, isMe: boolean): PlayerView {
+    let pv = isMe ? this.me : this.players.get(id);
+    if (pv) restyle(pv.ch, look);
+    if (!pv) {
+      const ch = makeCharacter(look, this.charMat, this.shadows);
+      ch.root.scale.setScalar(1.12);
+      this.scene.add(ch.root);
+      const label = document.createElement('div');
+      label.className = `world-label${isMe ? ' me' : ''}`;
+      this.labels.appendChild(label);
+      pv = { ch, label, trip: null, x: 0, y: 0, heading: 0, phase: 0 };
+      if (isMe) this.me = pv;
+      else this.players.set(id, pv);
+    }
+    if (pv.label.textContent !== name) pv.label.textContent = name;
+    return pv;
+  }
+
+  private placePlayer(pv: PlayerView, now: number, dt: number) {
+    let x = pv.x;
+    let y = pv.y;
+    let moving = false;
+    if (pv.trip && now < pv.trip.arriveAt) {
+      const t = Math.max(0, Math.min(1, (now - pv.trip.departAt) / (pv.trip.arriveAt - pv.trip.departAt)));
+      const p = pointAlong(pv.trip.path, t);
+      x = p.x + 0.5;
+      y = p.y + 0.5;
+      moving = true;
+      if (p.dx || p.dy) pv.heading = Math.atan2(p.dx, p.dy);
+    } else if (pv.trip) {
+      const last = pv.trip.path[pv.trip.path.length - 1];
+      if (last) {
+        pv.x = last[0] + 0.5;
+        pv.y = last[1] + 0.5;
+        x = pv.x;
+        y = pv.y;
+      }
+      pv.trip = null;
+    }
+    pv.phase += dt * (moving ? 9 : 0);
+    const r = pv.ch.root;
+    r.position.set(x, 0.07, y);
+    r.rotation.y += (((pv.heading - r.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10);
+    pose(pv.ch, pv.phase, moving ? 1 : 0);
+    return { x, y };
+  }
+
+  private placeLabel(pv: PlayerView, w: number, h: number) {
+    const v = new THREE.Vector3(pv.ch.root.position.x, 0.95, pv.ch.root.position.z).project(this.camera);
+    const vis = v.z < 1 && v.x > -1.2 && v.x < 1.2 && v.y > -1.2 && v.y < 1.2;
+    pv.label.style.display = vis ? '' : 'none';
+    if (vis) pv.label.style.transform = `translate(${((v.x + 1) / 2) * w}px, ${((1 - v.y) / 2) * h}px) translate(-50%, -100%)`;
+  }
+
+  private async pollPresence() {
+    const a = this.target;
+    try {
+      const r = await get<{ players: PresenceDTO[] }>(`/world/presence?x0=${Math.floor(a.x - 48)}&y0=${Math.floor(a.z - 48)}&x1=${Math.floor(a.x + 48)}&y1=${Math.floor(a.z + 48)}`);
+      if (this.disposed) return;
+      const seen = new Set<string>();
+      for (const p of r.players) {
+        seen.add(p.publicId);
+        const pv = this.ensurePlayer(p.publicId, p.name, p.appearance ?? DEFAULT_APPEARANCE, false);
+        pv.x = p.x + 0.5;
+        pv.y = p.y + 0.5;
+        pv.trip = p.trip;
+      }
+      for (const [id, pv] of this.players)
+        if (!seen.has(id)) {
+          this.scene.remove(pv.ch.root);
+          pv.label.remove();
+          this.players.delete(id);
+        }
+    } catch {
+      /* ignore */
+    }
+  }
+
+  private async pollUpdates() {
+    try {
+      const r = await get<{ version: number; resync: boolean; changed: string[] }>(`/world/updates?since=${this.version}`);
+      if (r.version === this.version) return;
+      this.version = r.version;
+      if (r.resync) return void this.loadMeta();
+      const meta = await get<WorldMetaDTO>('/world/meta');
+      for (const c of meta.chunks) this.statuses.set(chunkKey(c.cx, c.cy), c.status);
+      this.meta = meta;
+      await this.reloadChunks(r.changed);
+    } catch {
+      /* ignore */
+    }
+  }
+
+  // ---------------------------------------------------------------- atmosphere
+  private updateAtmosphere(now: number, dt: number) {
+    const dayMs = this.meta?.dayLengthMs ?? 2 * 3600_000;
+    let clk = gameClock(now, dayMs, this.meta?.epoch);
+    // Dev-only visual QA: ?hour=12 pins the displayed time of day. Never affects game logic (server-side).
+    if (Number.isFinite(DEV_HOUR)) clk = gameClock(now + (((DEV_HOUR - clk.hour + 24) % 24) * dayMs) / 24, dayMs, this.meta?.epoch);
+    const hour = clk.hour;
+    const cx = Math.floor(this.target.x / CHUNK_SIZE);
+    const cy = Math.floor(this.target.z / CHUNK_SIZE);
+    this.weather = weatherAt(WORLD_SEED, cx, cy, chunkBiome(WORLD_SEED, cx, cy), now);
+    if (DEV_WEATHER) this.weather = { ...this.weather, kind: DEV_WEATHER as Weather['kind'], intensity: 0.7 };
+    const k = this.weather.kind;
+    const wi = this.weather.intensity;
+    const overcast = k === 'rain' || k === 'storm' ? 0.55 + 0.3 * wi : k === 'fog' ? 0.5 : k === 'cloudy' ? 0.3 : k === 'snow' ? 0.4 : 0;
+    const light = clk.light;
+    const day = Math.max(0, Math.min(1, (light - 0.15) / 0.85));
+
+    // sun path: rises in the east (left-back), sets in the west; the moon takes over at night
+    const dayT = Math.max(0, Math.min(1, (hour - 6) / 13));
+    const isDay = hour > 5.5 && hour < 19.8;
+    // elevation 14°…52°, azimuth sweeps from front-left (morning) through back-left (noon) to back-right
+    const elev = isDay ? THREE.MathUtils.degToRad(14 + 38 * Math.sin(dayT * Math.PI)) : THREE.MathUtils.degToRad(48);
+    const az = isDay ? lerp(Math.PI * 0.55, Math.PI * 1.45, dayT) : Math.PI * 1.1;
+    const dir = new THREE.Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev));
+    this.sun.position.copy(this.target).addScaledVector(dir, 50);
+    this.sun.target.position.copy(this.target);
+    this.sun.color.copy(keyColor(hour, SUN));
+    this.sun.intensity = (isDay ? 0.4 + 2.4 * day : 0.45) * (1 - overcast * 0.7);
+    const sky = keyColor(hour, SKY);
+    const grey = new THREE.Color('#9aa6b4').multiplyScalar(0.35 + 0.65 * day);
+    sky.lerp(grey, overcast);
+    this.hemi.color.copy(sky).lerp(new THREE.Color('#ffffff'), 0.35);
+    this.hemi.groundColor.set(day > 0.3 ? '#6f7d52' : '#2a2f4a');
+    this.hemi.intensity = 0.55 + 0.85 * day + this.flash * 3;
+    this.renderer.setClearColor(sky);
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.color.copy(sky);
+      if (k === 'fog') this.scene.fog.near = this.dist * (0.5 - 0.3 * wi);
+    }
+    if (k === 'storm' && Math.random() < 0.003) this.flash = 1;
+    this.flash = Math.max(0, this.flash - dt * 4);
+
+    const lamps = clk.lamps;
+    if (Math.abs(lamps - this.lampsOn) > 0.005) {
+      this.lampsOn = lamps;
+      (this.mats.lit as THREE.MeshStandardMaterial).emissiveIntensity = lamps * 1.6;
+      (this.mats.glow as THREE.MeshBasicMaterial).opacity = lamps * 0.85;
+      this.carMats.lit.emissiveIntensity = 0.3 + lamps * 2;
+    }
+    bus.dispatchEvent(new CustomEvent('clock', { detail: { hour: clk.hour, minute: clk.minute, phase: clk.phase, weather: k } }));
+  }
+
+  private updateRain(dt: number) {
+    const k = this.weather?.kind;
+    const falling = k === 'rain' || k === 'storm' || k === 'snow';
+    const c = this.rainCanvas;
+    const g = c.getContext('2d')!;
+    if (!falling) {
+      if (this.drops.length) {
+        g.clearRect(0, 0, c.width, c.height);
+        this.drops.length = 0;
+      }
+      return;
+    }
+    g.clearRect(0, 0, c.width, c.height);
+    const { width, height } = c;
+    const s = width / (this.host.clientWidth || 1);
+    const target = Math.floor((k === 'storm' ? 260 : 140) * (this.weather?.intensity ?? 0.5));
+    while (this.drops.length < target) this.drops.push({ x: Math.random() * width, y: Math.random() * height, s: 0.6 + Math.random() * 0.8 });
+    const snow = k === 'snow';
+    g.strokeStyle = 'rgba(210,230,255,0.55)';
+    g.fillStyle = 'rgba(255,255,255,0.9)';
+    g.lineWidth = s;
+    g.beginPath();
+    for (const d of this.drops) {
+      d.y += (snow ? 40 : 600) * d.s * dt * s;
+      d.x += (snow ? Math.sin(d.y / 30) * 20 : -70) * dt * s;
+      if (d.y > height) {
+        d.y = -10;
+        d.x = Math.random() * width;
+      }
+      if (snow) g.fillRect(d.x, d.y, 2.5 * d.s * s, 2.5 * d.s * s);
+      else {
+        g.moveTo(d.x, d.y);
+        g.lineTo(d.x - 3 * s, d.y + 12 * d.s * s);
+      }
+    }
+    g.stroke();
+  }
+
+  // ---------------------------------------------------------------- loop
+  private frame = (t: number) => {
+    if (this.disposed) return;
+    this.raf = requestAnimationFrame(this.frame);
+    const dt = Math.min(0.1, (t - this.last) / 1000);
+    this.last = t;
+    const now = serverNow();
+
+    if (this.tween) {
+      const k = Math.min(1, (t - this.tween.t0) / this.tween.dur);
+      this.target.lerpVectors(this.tween.from, this.tween.to, smooth(k));
+      if (k >= 1) this.tween = null;
+      this.updateCamera();
+    }
+    this.updateVisible();
+    this.drainQueue();
+    this.updateAtmosphere(now, dt);
+    this.updateRain(dt);
+
+    for (const m of this.movers) {
+      if (m.axis === 'x') {
+        m.x += m.dx * m.speed * dt;
+        if (m.x < m.bounds[0]) m.x = m.bounds[1] - 0.01;
+        if (m.x >= m.bounds[1]) m.x = m.bounds[0];
+      } else {
+        m.y += m.dy * m.speed * dt;
+        if (m.y < m.bounds[0]) m.y = m.bounds[1] - 0.01;
+        if (m.y >= m.bounds[1]) m.y = m.bounds[0];
+      }
+      m.obj.position.set(m.x, m.ch ? 0.07 : 0, m.y);
+      if (m.ch) {
+        m.phase += dt * 8 * m.speed * 1.4;
+        m.obj.rotation.y = Math.atan2(m.dx, m.dy);
+        pose(m.ch, m.phase, 1);
+      } else m.obj.rotation.y = m.axis === 'x' ? (m.dx > 0 ? 0 : Math.PI) : m.dy > 0 ? -Math.PI / 2 : Math.PI / 2;
+    }
+
+    // plot markers bob and spin
+    for (const c of this.chunks.values())
+      for (const p of c.plots) {
+        p.marker.rotation.y = t / 900;
+        p.marker.position.y = (p.marker.userData.baseY as number) + Math.sin(t / 400 + p.id) * 0.08;
+      }
+    if (this.selection.visible) (this.selection.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.4 * Math.abs(Math.sin((t - this.selT) / 300));
+
+    const me = useStore.getState().me;
+    if (me?.profile) {
+      const pv = this.ensurePlayer('me', me.profile.name, me.profile.appearance, true);
+      if (me.trip?.id !== pv.trip?.id || !pv.trip) {
+        pv.trip = me.trip && me.trip.arriveAt > now ? me.trip : null;
+        if (!pv.trip) {
+          pv.x = me.profile.location.x + 0.5;
+          pv.y = me.profile.location.y + 0.5;
+        }
+      }
+      const pos = this.placePlayer(pv, now, dt);
+      if (this.followMe && pv.trip && !this.tween) {
+        this.target.x = lerp(this.target.x, pos.x, 0.08);
+        this.target.z = lerp(this.target.z, pos.y, 0.08);
+        this.updateCamera();
+      }
+    }
+    for (const pv of this.players.values()) this.placePlayer(pv, now, dt);
+
+    this.renderer.render(this.scene, this.camera);
+    const w = this.host.clientWidth;
+    const h = this.host.clientHeight;
+    if (this.me) this.placeLabel(this.me, w, h);
+    for (const pv of this.players.values()) this.placeLabel(pv, w, h);
+
+    if (t - this.lastPresence > 15_000) {
+      this.lastPresence = t;
+      void this.pollPresence();
+    }
+    if (t - this.lastUpdates > 20_000) {
+      this.lastUpdates = t;
+      if (this.meta) void this.pollUpdates();
+    }
+  };
+}

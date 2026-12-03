@@ -4,7 +4,7 @@ PARALLEL runs on one Cloudflare Worker (free plan) with a D1 database. The Worke
 Mini App and admin panel (Workers Assets), and a cron trigger.
 
 ```
-Telegram client ──► Mini App (React + Phaser, static assets) ──HTTPS──► Worker /api/v1/* ──► D1 (SQLite)
+Telegram client ──► Mini App (React + Three.js, static assets) ──HTTPS──► Worker /api/v1/* ──► D1 (SQLite)
 Telegram Bot API ──webhook──► Worker /api/v1/telegram/webhook          ▲
 Cron (*/10 min) ──────────────► runCron(): projects, periods, championships, notifications
 ```
@@ -19,7 +19,7 @@ Cron (*/10 min) ──────────────► runCron(): project
 | `packages/database` | `Db` interface (D1 shape), `SqliteD1` for Node (`node:sqlite`, batch = transaction), migration runner. |
 | `packages/localization` | i18n resources (en, ru), typed so every language has every key. |
 | `apps/api` | Hono app (`createApp`), Worker entry, Node dev server, routes, services (periods, payments, cron). |
-| `apps/web` | Telegram Mini App: React 19 + Zustand + TanStack Query UI over a Phaser 3 isometric scene. |
+| `apps/web` | Telegram Mini App: React 19 + Zustand + TanStack Query UI over a Three.js 3D scene. |
 | `apps/admin` | Admin panel (React), served at `/admin/`. |
 
 ## Server authority
@@ -42,10 +42,20 @@ Period close, championship finalisation and construction completion run lazily o
 an idempotent status transition (`WHERE status = 'open'`), so running it twice is harmless.
 
 ## Client rendering
-- Projection `sx = (x − y)·32`, `sy = (x + y)·16` (64×32 tiles). Ground: one Phaser Blitter per chunk.
-- Buildings, props and characters are procedural canvas textures (no third-party art), depth-sorted by footprint.
-- Night: full-screen MULTIPLY overlay tinted by `ambientTint(hour)`; windows/lamps are ADD-blended light textures
-  above it. Weather particles via Graphics. Cars and pedestrians are client-only ambience.
+- Three.js (WebGL) 3D world, `apps/web/src/game/World3D.ts`. World tile (x, y) = scene (X, Z), Y up, 1 unit = 1 tile.
+  Perspective camera at a fixed 45° azimuth / 46° elevation (diorama look); drag pans on the ground plane, pinch and
+  wheel zoom around the finger. Device-pixel-ratio rendering (≤2), ACES tone mapping, soft sun shadows that
+  follow the view.
+- All models are procedural low-poly geometry built in code (`game/three/*`, no third-party art). Each chunk is
+  baked into ~6 meshes by material (ground, solid, glowing windows/lamps, water, glass, lamp light pools) with
+  vertex colours, so a chunk is a handful of draw calls. Geometry is built one chunk per frame to avoid hitches.
+- Day/night: sun direction, colour and intensity, sky/fog colour and hemisphere light follow the game clock;
+  window and lamp emissive + additive light pools fade in with `clock.lamps`. Rain/snow is a 2D overlay canvas;
+  fog weather pulls the scene fog in.
+- Characters: 5 meshes each (body, 2 legs, 2 arms; cached geometries per look) with a walk cycle. The same
+  model renders UI avatars through one shared offscreen renderer (`game/avatar3d.ts`). Name tags are HTML.
+- Picking: ray vs. building/plot/player bounding boxes; else the ground tile (territory info).
+  Cars and pedestrians are client-only ambience.
 - Chunks stream in around the camera (batched requests with ETag), and unload outside a margin.
 
 ## Local development

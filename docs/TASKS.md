@@ -6,7 +6,7 @@
 - [x] Game engine, world generator, economy formulas (+ unit tests)
 - [x] D1 schema, generated seed, SqliteD1, Tx builder
 - [x] API: all gameplay, social, competition, payments, bot, admin, cron (+ integration tests)
-- [x] Web client: Phaser world, HUD, all main screens, ru/en
+- [x] Web client: 3D world (Three.js), HUD, all main screens, ru/en
 - [x] Admin panel
 - [x] Playwright E2E, GitHub Actions CI, wrangler config
 - [x] Documentation set

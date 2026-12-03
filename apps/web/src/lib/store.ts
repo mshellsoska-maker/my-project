@@ -51,5 +51,5 @@ export const useStore = create<State>((set) => ({
   },
 }));
 
-/** Bridge for the Phaser scene (non-React) to talk to the UI. */
+/** Bridge for the 3D world (non-React) to talk to the UI. */
 export const bus = new EventTarget();

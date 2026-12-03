@@ -5,7 +5,7 @@
 - **Rate limits** are in-memory per Worker isolate (best effort); hard limits are the DB daily counters.
 - **No UI yet** for: building interiors, saved outfits, organization role editing, mayor grants, achievements
   (APIs/tables exist; `vehicles` and `prize_deliveries` tables are reserved and unused).
-- **Main JS chunk ~540 KB** (Phaser is split separately, ~1.2 MB); screens are not lazy-loaded yet.
+- **Main JS chunk ~560 KB** (Three.js is split separately, ~500 KB / 129 KB gzip); screens are not lazy-loaded yet.
 - **Presence is polled** (15 s); other players move smoothly along their server path but are not real-time.
 - **Trades UI** is basic (pick items + PC, confirm/cancel, edit your side).
 - **Headless rendering** in CI uses SwiftShader; real devices may differ in performance.

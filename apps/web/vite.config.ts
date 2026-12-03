@@ -8,6 +8,6 @@ export default defineConfig({
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1600,
-    rollupOptions: { output: { manualChunks: { phaser: ['phaser'], react: ['react', 'react-dom', '@tanstack/react-query', 'zustand'] } } },
+    rollupOptions: { output: { manualChunks: { three: ['three'], react: ['react', 'react-dom', '@tanstack/react-query', 'zustand'] } } },
   },
 });

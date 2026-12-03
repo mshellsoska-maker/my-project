@@ -11,8 +11,10 @@
    sooner. Revisit at scale.
 7. **Lazy + cron housekeeping** with idempotent status transitions instead of a job queue.
 8. **Deterministic world** (seeded noise) so only player changes are stored.
-9. **Procedural art** generated on canvas at runtime: zero asset licensing risk, tiny download, consistent style.
-10. **Phaser 3 for the world, React for UI.** Phaser handles thousands of sprites (Blitter for ground); React +
-    Tailwind for sheets/menus; a small event bus bridges them.
+9. **Procedural art** generated in code at runtime: zero asset licensing risk, tiny download, consistent style.
+10. **Three.js 3D world, React for UI.** (Was Phaser 3 isometric sprites until 2026-12-03; replaced at the owner's
+    request for a better, non-pixel look.) Low-poly procedural geometry batched per chunk keeps draw calls low on
+    phones, and Three.js is smaller than Phaser (~129 KB vs ~340 KB gzip). React + Tailwind for sheets/menus; a
+    small event bus bridges them.
 11. **Monetization OFF by default**, owner-only flags; purchases exclude from F2P board and never give points.
 12. **Node dev server on `node:sqlite`** mirroring D1 semantics, so local dev and tests need no Cloudflare account.

@@ -2,7 +2,7 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { getItem, type Appearance } from '@parallel/shared';
-import { drawCharacter } from '../game/textures';
+import { AVATAR_H, AVATAR_W, drawAvatar } from '../game/avatar3d';
 import { nameOf } from '../lib/names';
 
 export function Sheet({ title, onClose, children, tall }: { title: ReactNode; onClose: () => void; children: ReactNode; tall?: boolean }) {
@@ -105,13 +105,9 @@ export function ItemIcon({ id, size = 36 }: { id: string; size?: number }) {
 export function Avatar({ look, size = 48, className = '' }: { look: Appearance; size?: number; className?: string }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
-    const c = ref.current;
-    if (!c) return;
-    const g = c.getContext('2d')!;
-    g.clearRect(0, 0, c.width, c.height);
-    drawCharacter(g, look, 4);
+    if (ref.current) drawAvatar(ref.current, look);
   }, [look]);
-  return <canvas ref={ref} width={96} height={176} className={`pixel ${className}`} style={{ height: size, width: (size * 96) / 176 }} />;
+  return <canvas ref={ref} width={AVATAR_W} height={AVATAR_H} className={className} style={{ height: size, width: (size * AVATAR_W) / AVATAR_H }} />;
 }
 
 export const fmt = (n: number) => n.toLocaleString(undefined, { maximumFractionDigits: 0 });

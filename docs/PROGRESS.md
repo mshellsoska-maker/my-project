@@ -4,7 +4,7 @@ _Last updated: 2026-12-03_
 
 ## Done
 - Foundation, database, full API (see CHANGELOG.md and API.md).
-- Web client (apps/web): isometric Phaser world + all main React screens, ru/en; checked visually (day, sunset,
+- Web client (apps/web): 3D Three.js world (low-poly, day/night, shadows) + all main React screens, ru/en; checked visually (day, sunset,
   night) with Playwright screenshots.
 - Admin panel (apps/admin) with role-scoped sections; checked visually.
 - Tests: 54 Vitest (34 unit + 20 API integration) + 4 Playwright E2E — all passing; typecheck and lint clean;

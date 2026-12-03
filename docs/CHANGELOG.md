@@ -1,6 +1,10 @@
 # Changelog
 
 ## 0.1.0 — 2026-12-03 (deployed to the free tier)
+### Changed
+- The world is now real 3D (Three.js) instead of isometric pixel sprites: low-poly buildings by style, trees,
+  street lamps, cars and walking 3D characters; sun shadows, day/sunset/night lighting with glowing windows and
+  lamp light; crisp rendering on high-DPI phones. UI avatars use the same 3D model. Phaser removed.
 ### Added
 - Deploy workflow (GitHub Actions) and the live Worker at parallel.mshellsoska.workers.dev.
 - Bot auto-setup from Worker secrets (cron check + owner-only admin action).

@@ -23,3 +23,18 @@ input, textarea, select { user-select: text; }
 .sheet-in { animation: sheet-up 220ms cubic-bezier(.2,.8,.2,1); }
 @media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
 .pixel { image-rendering: pixelated; }
+
+/* name tags above players in the 3D world */
+.world-label {
+  position: absolute;
+  left: 0;
+  top: 0;
+  padding: 1px 7px;
+  border-radius: 999px;
+  font: 600 11px/16px system-ui, sans-serif;
+  color: #fff;
+  background: rgba(29, 27, 58, 0.62);
+  white-space: nowrap;
+  will-change: transform;
+}
+.world-label.me { background: rgba(108, 92, 231, 0.88); }
