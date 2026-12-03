@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'claude/**']
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm lint
+      - run: pnpm test
+      - name: Build Mini App + admin and bundle the Worker (dry run, no deploy)
+        run: pnpm deploy:dry
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+      - name: Production bundle must not ship dev sign-in
+        run: |
+          if grep -rlE "auth/dev|admin/dev|dev-complete" dist/site; then echo "dev auth endpoint referenced in production assets"; exit 1; fi
+      - run: pnpm exec playwright install --with-deps chromium
+      - name: E2E (local stack only)
+        run: pnpm test:e2e
+        env:
+          CI: '1'
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7

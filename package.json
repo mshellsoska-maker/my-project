@@ -21,21 +21,24 @@
     "test:e2e": "playwright test --trace off",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "db:migrate:local": "pnpm --filter @parallel/api db:migrate:local",
-    "db:seed:gen": "tsx scripts/gen-seed.ts"
+    "db:seed:gen": "tsx scripts/gen-seed.ts",
+    "build:site": "pnpm --filter @parallel/web build && pnpm --filter @parallel/admin build && node scripts/assemble-site.mjs",
+    "deploy:dry": "pnpm build:site && pnpm --filter @parallel/api exec wrangler deploy --env='' --dry-run --outdir ../../dist/worker"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
+    "@parallel/economy": "workspace:*",
+    "@parallel/game-engine": "workspace:*",
+    "@parallel/shared": "workspace:*",
+    "@parallel/world-generator": "workspace:*",
+    "@playwright/test": "1.63.0",
     "@types/node": "^22.19.0",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^7.0.0",
     "globals": "^16.5.0",
+    "tsx": "^4.20.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^4.1.12",
-    "tsx": "^4.20.0",
-    "@parallel/shared": "workspace:*",
-    "@parallel/economy": "workspace:*",
-    "@parallel/world-generator": "workspace:*",
-    "@parallel/game-engine": "workspace:*"
+    "vitest": "^4.1.12"
   }
 }

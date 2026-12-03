@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+html, body, #root { min-height: 100%; }
+body { font-family: ui-sans-serif, system-ui, sans-serif; }
+table { border-collapse: collapse; width: 100%; }
+th, td { text-align: left; padding: 4px 8px; border-bottom: 1px solid rgb(255 255 255 / 0.06); font-size: 13px; vertical-align: top; }
+th { color: rgb(148 163 184); font-weight: 600; }

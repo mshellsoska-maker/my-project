@@ -3,8 +3,8 @@
  * Serves the API with a file-backed SQLite database that mirrors D1 semantics.
  */
 import { serve } from '@hono/node-server';
-import { mkdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { mkdirSync, rmSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { openSqlite } from '@parallel/database/node';
 import { createApp } from './app';
@@ -12,8 +12,11 @@ import type { Env } from './env';
 import { runCron } from './services/cron';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
-const dbPath = process.env.PARALLEL_DB ?? join(root, '.data/parallel.sqlite');
+const dbEnv = process.env.PARALLEL_DB;
+const dbPath = dbEnv ? (isAbsolute(dbEnv) ? dbEnv : join(root, dbEnv)) : join(root, '.data/parallel.sqlite');
 mkdirSync(dirname(dbPath), { recursive: true });
+// E2E runs start from an empty database.
+if (process.env.PARALLEL_FRESH_DB === '1') for (const f of [dbPath, `${dbPath}-wal`, `${dbPath}-shm`]) rmSync(f, { force: true });
 const db = openSqlite(dbPath, join(root, 'migrations'));
 
 const env: Env = {
