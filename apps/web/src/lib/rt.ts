@@ -2,7 +2,7 @@
  * Real-time connection to one building's room server. Asks the API for a fresh signed ticket on every
  * (re)connect, reconnects with backoff after drops, and never retries after the server replaced or refused us.
  */
-import type { ClientMsg, ServerMsg } from '@parallel/shared';
+import type { ClientMsg, ServerMsg, StreetClientMsg } from '@parallel/shared';
 import { post } from './api';
 
 export type RtState = 'connecting' | 'live' | 'offline';
@@ -14,9 +14,9 @@ export class RtClient {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private ping: ReturnType<typeof setInterval> | null = null;
 
+  /** `target`: a building (and apartment) for its rooms, or 'street' for the live streets. */
   constructor(
-    private buildingId: number,
-    private unit: number | undefined,
+    private target: { buildingId: number; unit?: number } | 'street',
     private onMsg: (m: ServerMsg) => void,
     private onState: (s: RtState) => void,
   ) {
@@ -28,7 +28,8 @@ export class RtClient {
     this.onState('connecting');
     let url: string;
     try {
-      const r = await post<{ ticket: string; url: string }>('/rt/ticket', { buildingId: this.buildingId, ...(this.unit !== undefined ? { unit: this.unit } : {}) });
+      const t = this.target;
+      const r = t === 'street' ? await post<{ ticket: string; url: string }>('/rt/street', {}) : await post<{ ticket: string; url: string }>('/rt/ticket', { buildingId: t.buildingId, ...(t.unit !== undefined ? { unit: t.unit } : {}) });
       url = `${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${r.url}?ticket=${encodeURIComponent(r.ticket)}`;
     } catch {
       return this.retry();
@@ -65,7 +66,7 @@ export class RtClient {
     this.timer = setTimeout(() => void this.connect(), wait);
   }
 
-  send(m: ClientMsg) {
+  send(m: ClientMsg | StreetClientMsg) {
     if (this.ws?.readyState === WebSocket.OPEN) this.ws.send(JSON.stringify(m));
   }
 

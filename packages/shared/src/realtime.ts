@@ -19,6 +19,13 @@ export const RT_ROOM_CAPACITY = 60;
 /** Per-connection rate limit: burst and sustained messages per second. */
 export const RT_BURST = 20;
 export const RT_RATE = 8;
+/** Streets: walking speed (cells/s), how far you see other players (cells), longest single walk, capacity. */
+export const RT_STREET_SPEED = 3.4;
+export const RT_STREET_RADIUS = 36;
+export const RT_STREET_MAX_WALK = 48;
+export const RT_STREET_CAPACITY = 400;
+/** Room key of the street space in `RtMember.room`. */
+export const STREET_ROOM = 'street';
 /** Ticket lifetime. The client asks for a new one on every (re)connect. */
 export const RT_TICKET_TTL_MS = 60_000;
 
@@ -76,6 +83,18 @@ export const ClientMsgSchema = z.discriminatedUnion('t', [
   z.object({ t: z.literal('ping'), c: z.number() }),
 ]);
 export type ClientMsg = z.infer<typeof ClientMsgSchema>;
+
+/** On the streets: walk to a world tile (the server plans the path around buildings and water), talk, react. */
+const worldCell = z.tuple([z.number().int().min(-4096).max(4096), z.number().int().min(-4096).max(4096)]);
+export const StreetClientMsgSchema = z.discriminatedUnion('t', [
+  z.object({ t: z.literal('move'), to: worldCell }),
+  z.object({ t: z.literal('emote'), e: z.enum(EMOTES), to: z.string().max(16).optional() }),
+  z.object({ t: z.literal('emote_reply'), from: z.string().max(16), e: z.enum(EMOTES), accept: z.boolean() }),
+  z.object({ t: z.literal('say'), q: z.enum(QUICK_MESSAGES) }),
+  z.object({ t: z.literal('status'), s: z.enum(['online', 'busy', 'meeting']) }),
+  z.object({ t: z.literal('ping'), c: z.number() }),
+]);
+export type StreetClientMsg = z.infer<typeof StreetClientMsgSchema>;
 
 // ---------- server → client ----------
 

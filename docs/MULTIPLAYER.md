@@ -1,7 +1,24 @@
-# Multiplayer inside buildings (real-time rooms)
+# Multiplayer: live streets and live rooms
 
-Everyone inside the same building (or the same apartment) sees each other in real time: walking, sitting,
-working, quick messages and emotes. Outside, the city stays asynchronous (positions are not streamed).
+Everyone sees each other in real time — on the streets of the world and inside buildings: walking, sitting,
+working, quick messages and emotes.
+
+## Streets
+- One street space per world (`street:nova`), served by the SQLite-backed Durable Object `StreetRooms`
+  (`ws` hub locally). **Area of interest:** a player only hears about players within `RT_STREET_RADIUS` (36)
+  cells, so traffic stays local however many are online. Capacity `RT_STREET_CAPACITY` (400) per world; past that
+  the world has to be split into district spaces — this is not infinitely scalable on the free plan.
+- `POST /api/v1/rt/street` gives a signed street ticket with the player's stored tile (`pos_x/pos_y`) and its
+  issue time. The client opens the socket while the world tab is on screen and closes it inside interiors.
+- `move {to:[x,y]}` (world tile, at most `RT_STREET_MAX_WALK` = 48 cells away): the server plans the walk with the
+  same A* as travel — around buildings and water — and everyone around interpolates it (`RT_STREET_SPEED`).
+  Farther away: teleport with `POST /travel {x, y}` (any open tile of the known world).
+- **No per-step writes.** When a player leaves the streets, their last tile is saved once
+  (`UPDATE … WHERE COALESCE(pos_at,0) <= ticket issue time`), so a teleport made meanwhile always wins.
+- Quick messages, emotes and paired emotes (with consent) work as in rooms, scoped to who can see you; blocked
+  players never see each other.
+
+# Rooms inside buildings
 
 ## Shape
 - **Space** = one building + unit (`building:unit`); one room server per space. Rooms inside it (living room,

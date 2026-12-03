@@ -10,6 +10,7 @@ import { GameCanvas } from './game/GameCanvas';
 import { Btn, Spinner } from './ui/kit';
 import { Hud } from './ui/Hud';
 import { Minimap } from './ui/Minimap';
+import { StreetLive } from './ui/StreetLive';
 import { Tutorial } from './ui/Tutorial';
 import { Nav } from './ui/Nav';
 import { Toasts } from './ui/Toasts';
@@ -132,6 +133,7 @@ export function App() {
       <GameCanvas />
       <Hud />
       <Minimap />
+      <StreetLive />
       <Sheets />
       <Nav />
       <Toasts />

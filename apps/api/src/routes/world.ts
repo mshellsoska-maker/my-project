@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { accruedIncome } from '@parallel/economy';
 import { CHUNK_SIZE, DEFAULT_APPEARANCE, ErrorCode, GAME_EPOCH_MS, GENERATOR_VERSION, TravelSchema, WORLD_SEED, getBuilding, parseChunkKey, type Appearance, type BuildingDTO, type ChunkDTO, type CityDTO, type PlotDTO, type PresenceDTO, type WorldMetaDTO } from '@parallel/shared';
 import type { Db } from '@parallel/database';
+import { chunkOf, isNovaChunk, resolveTile, travelCost } from '@parallel/world-generator';
 import type { AppEnv } from '../env';
 import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
@@ -258,6 +259,18 @@ world.get('/buildings/:id', async (c) => {
 
 export const travel = new Hono<AppEnv>();
 
+/** A tile you can stand on: in the known world, not water, not inside a building. */
+async function openTile(db: Db, x: number, y: number): Promise<[number, number]> {
+  const [cx, cy] = chunkOf(x, y);
+  const known = isNovaChunk(cx, cy) || !!(await db.prepare('SELECT 1 AS k FROM world_chunks WHERE cx = ? AND cy = ?').bind(cx, cy).first());
+  if (!known) fail(ErrorCode.BAD_REQUEST, 'That place is beyond the known world');
+  const lookup = await statusLookup(db, cx, cy, cx, cy);
+  if (!Number.isFinite(travelCost(resolveTile(WORLD_SEED, x, y, lookup).tile, false))) fail(ErrorCode.BAD_REQUEST, 'You cannot stand there');
+  const inside = await db.prepare('SELECT 1 AS k FROM buildings WHERE ? BETWEEN x AND x + w - 1 AND ? BETWEEN y AND y + d - 1 AND cx BETWEEN ? AND ? AND cy BETWEEN ? AND ?').bind(x, y, cx - 1, cx, cy - 1, cy).first();
+  if (inside) fail(ErrorCode.BAD_REQUEST, 'That is inside a building — go to the building instead');
+  return [x, y];
+}
+
 const VEHICLE_ITEM: Record<string, string> = { bicycle: 'vehicle_bicycle', scooter: 'vehicle_scooter', car: 'vehicle_car', truck: 'vehicle_truck' };
 
 travel.post('/', async (c) => {
@@ -279,13 +292,15 @@ travel.post('/', async (c) => {
   } else if (body.plotId) {
     const pl = assertFound(await db.prepare('SELECT x, y FROM land_plots WHERE id = ?').bind(body.plotId).first<{ x: number; y: number }>(), 'plot');
     target = [pl.x + 1, pl.y + 4];
-  } else return fail(ErrorCode.BAD_REQUEST, 'buildingId or plotId required');
+  } else if (body.x !== undefined && body.y !== undefined) {
+    target = await openTile(db, body.x, body.y);
+  } else return fail(ErrorCode.BAD_REQUEST, 'buildingId, plotId or x/y required');
   if (cfg.teleportTravel) {
     // Instant travel: the character disappears here and appears at the destination. Free, no vehicle needed.
     const from: [number, number] = [p.profile.pos_x, p.profile.pos_y];
     await db
-      .prepare('UPDATE player_profiles SET pos_x = ?, pos_y = ?, location_building_id = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?')
-      .bind(target[0], target[1], buildingId, now, now, p.user.id)
+      .prepare('UPDATE player_profiles SET pos_x = ?, pos_y = ?, location_building_id = ?, pos_at = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?')
+      .bind(target[0], target[1], buildingId, now, now, now, p.user.id)
       .run();
     return c.json({ trip: null, teleport: { from, to: target, buildingId, at: now }, fare: 0, fallback: false });
   }

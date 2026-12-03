@@ -4,7 +4,7 @@ import type { Env } from './env';
 import { RT_CONNECT_PATH, connectRealtime } from './realtime/connect';
 import { runCron } from './services/cron';
 
-export { BuildingRooms } from './realtime/do';
+export { BuildingRooms, StreetRooms } from './realtime/do';
 
 const app = createApp();
 

@@ -149,7 +149,9 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 
 ### realtime
 - `POST /api/v1/rt/ticket {buildingId, unit?}` — signed pass for a building's room server
+- `POST /api/v1/rt/street` — signed pass for the live streets (starts at your stored tile)
 - `GET /api/v1/rt/connect?ticket=` — WebSocket (see MULTIPLAYER.md)
+- `POST /api/v1/travel` also takes `{x, y}`: teleport to any open tile of the known world
 
 ### orgs
 

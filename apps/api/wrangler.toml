@@ -28,9 +28,17 @@ migrations_dir = "../../migrations"
 name = "ROOMS"
 class_name = "BuildingRooms"
 
+[[durable_objects.bindings]]
+name = "STREETS"
+class_name = "StreetRooms"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["BuildingRooms"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StreetRooms"]
 
 [triggers]
 # Housekeeping: finish projects, close periods/championships, deliver bot notifications.

@@ -38,19 +38,45 @@ async function key(secret: string): Promise<CryptoKey> {
   return crypto.subtle.importKey('raw', enc.encode(`rt:${secret}`), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 
-export async function signTicket(secret: string, t: Omit<RtTicket, 'e'>, now: number): Promise<string> {
+/** Pass for the streets of the world: where the player stands now (from the database) and when it was issued. */
+export interface StreetTicket {
+  kind: 'street';
+  u: string;
+  n: string;
+  look: Appearance;
+  mute: string[];
+  title: string | null;
+  org: string | null;
+  /** Current tile and when the ticket was issued (a later teleport wins over this session's last position). */
+  pos: [number, number];
+  iss: number;
+  e: number;
+}
+
+async function sign(secret: string, t: object, now: number): Promise<string> {
   const body = b64u(enc.encode(JSON.stringify({ ...t, e: now + RT_TICKET_TTL_MS })));
   const sig = new Uint8Array(await crypto.subtle.sign('HMAC', await key(secret), enc.encode(body)));
   return `${body}.${b64u(sig)}`;
 }
 
-export async function verifyTicket(secret: string, raw: string, now: number): Promise<RtTicket | null> {
+export function signTicket(secret: string, t: Omit<RtTicket, 'e'>, now: number): Promise<string> {
+  return sign(secret, t, now);
+}
+export function signStreetTicket(secret: string, t: Omit<StreetTicket, 'e' | 'kind' | 'iss'>, now: number): Promise<string> {
+  return sign(secret, { ...t, kind: 'street', iss: now }, now);
+}
+
+export function isStreetTicket(t: RtTicket | StreetTicket): t is StreetTicket {
+  return (t as StreetTicket).kind === 'street';
+}
+
+export async function verifyTicket(secret: string, raw: string, now: number): Promise<RtTicket | StreetTicket | null> {
   const [body, sig] = raw.split('.');
   if (!body || !sig || raw.length > 8000) return null;
   try {
     const ok = await crypto.subtle.verify('HMAC', await key(secret), fromB64u(sig), enc.encode(body));
     if (!ok) return null;
-    const t = JSON.parse(new TextDecoder().decode(fromB64u(body))) as RtTicket;
+    const t = JSON.parse(new TextDecoder().decode(fromB64u(body))) as RtTicket | StreetTicket;
     return t.e >= now ? t : null;
   } catch {
     return null;
@@ -58,4 +84,6 @@ export async function verifyTicket(secret: string, raw: string, now: number): Pr
 }
 
 export const spaceKey = (building: number, unit: number) => `${building}:${unit}`;
+/** One street space per world for now (area-of-interest keeps traffic local); split by district when it grows. */
+export const STREET_SPACE = 'street:nova';
 export type { RoomAccess };

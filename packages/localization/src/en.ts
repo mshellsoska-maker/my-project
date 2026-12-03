@@ -87,6 +87,8 @@ export const en = {
     use: { atm: 'ATM', bank: 'Bank', shop: 'Shop', work: 'Workplace', info: 'Information', storage: 'Storage', meeting: 'Meeting table', cook: 'Kitchen', drive: 'Car' },
     useHint: { info: 'Opening hours, services and who runs this place are on the building card.', storage: 'Storage for your items is in the Inventory.', meeting: 'Meetings of the organization are planned in the Organization screen.', cook: 'Cooking is coming soon. For now the kitchen is just cosy.', drive: 'Driving inside the city: use Travel on the map.' },
   },
+  markers: { cityIcons: 'Icons over city services', hint: 'Your home, work, businesses and organization are always marked. Tap an icon to open the building.' },
+  street: { teleport: 'Teleport here', live: 'Live', offline: 'Offline', tooFar: 'Too far to walk' },
   map: { open: 'Open the city map', title: 'City map', hint: 'Drag to move, tap a place to look at it', zoomIn: 'Zoom in', zoomOut: 'Zoom out', me: 'Me', close: 'Close', you: 'You', legend: { residential: 'Homes', commercial: 'Shops & offices', civic: 'Public', industrial: 'Industry', transport: 'Transport', lot: 'Plots for sale' } },
   homes: { mine: 'My home', none: 'You have no home of your own yet. Buy a house or an apartment — your energy will regenerate faster.', enter: 'Enter', forSale: 'For sale', forSaleHint: 'Tap to look at the layout inside and buy.', house: 'Whole house', apartments: '{{n}} apartments free' },
   tutorial: {

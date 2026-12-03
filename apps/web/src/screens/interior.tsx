@@ -36,8 +36,8 @@ export interface InteriorDTO {
 
 const human = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
-const EMOTE_ICON: Record<Emote, string> = { wave: '👋', clap: '👏', dance: '💃', nod: '👍', shake: '👎', point: '👉', think: '🤔', phone: '📱', cheer: '🎉', handshake: '🤝', highfive: '🙌' };
-const SOLO_EMOTES = EMOTES.filter((e) => !PAIRED_EMOTES.includes(e));
+export const EMOTE_ICON: Record<Emote, string> = { wave: '👋', clap: '👏', dance: '💃', nod: '👍', shake: '👎', point: '👉', think: '🤔', phone: '📱', cheer: '🎉', handshake: '🤝', highfive: '🙌' };
+export const SOLO_EMOTES = EMOTES.filter((e) => !PAIRED_EMOTES.includes(e));
 
 /** Fallback without a live connection: public rooms for all; staff rooms per the server's list. */
 function canEnter(room: RoomDef, d: InteriorDTO): boolean {
@@ -141,7 +141,7 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
 
   // the live room server: everyone inside sees everyone else move, talk and react
   useEffect(() => {
-    const c = new RtClient(id, unit, (m) => onServer(m), setRtState);
+    const c = new RtClient({ buildingId: id, unit }, (m) => onServer(m), setRtState);
     rt.current = c;
     return () => {
       c.stop();

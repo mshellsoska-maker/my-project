@@ -76,6 +76,8 @@ export const SettingsSchema = z.object({
   sound: z.boolean().optional(),
   music: z.boolean().optional(),
   reducedMotion: z.boolean().optional(),
+  /** Self-declared "I am 16 or older" (not verified). Required on both sides for private chat; stored as a profile column. */
+  age16: z.boolean().optional(),
 });
 export type PlayerSettings = z.infer<typeof SettingsSchema>;
 
@@ -85,6 +87,9 @@ export type TravelMode = z.infer<typeof TravelModeSchema>;
 export const TravelSchema = z.object({
   buildingId: z.number().int().positive().optional(),
   plotId: z.number().int().positive().optional(),
+  /** Any open tile of the world (not water, not inside a building). */
+  x: z.number().int().min(-4096).max(4096).optional(),
+  y: z.number().int().min(-4096).max(4096).optional(),
   mode: TravelModeSchema.default('walk'),
 });
 
@@ -237,6 +242,11 @@ export const ReportSchema = z.object({
   targetType: z.enum(['player', 'organization', 'city', 'listing', 'building']),
   targetId: z.string().max(40),
   reason: z.enum(['name', 'description', 'fraud', 'harassment', 'cheating', 'inappropriate', 'other']),
+  details: z.string().trim().max(500).default(''),
+});
+export const ChatSendSchema = z.object({ text: z.string().max(2000) });
+export const ChatReportSchema = z.object({
+  reason: z.enum(['harassment', 'inappropriate', 'fraud', 'other']),
   details: z.string().trim().max(500).default(''),
 });
 export const AppealSchema = z.object({ actionId: z.number().int().positive(), text: z.string().trim().min(10).max(1000) });

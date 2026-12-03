@@ -31,6 +31,9 @@
   (a bought business, an office they built) into the HQ. The building takes the organization's name, members
   are staff inside, the building card offers "Found an organization here", and older organizations can build an
   HQ from their treasury. Dissolving returns the building to the founder.
+- Live streets: everyone on the map sees the people around them walk, talk (quick messages) and react in real
+  time; tap the ground to walk there, or teleport to any open point of the map that is too far to walk. Position
+  is saved once when you leave the streets, not on every step (migration 0010).
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),

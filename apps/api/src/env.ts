@@ -21,6 +21,7 @@ export interface Env {
   ASSETS?: { fetch(req: Request): Promise<Response> };
   /** Real-time room servers (Durable Objects, one per building / apartment). */
   ROOMS?: DurableObjectNamespace;
+  STREETS?: DurableObjectNamespace;
 }
 
 export interface UserRow {

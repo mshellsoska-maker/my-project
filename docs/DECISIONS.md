@@ -46,4 +46,9 @@
     (no income, so founding is not a cheap way to get a money-making building) on a free plot paid at the normal
     plot price, or a building the founder already owns. Homes, parks and civic buildings cannot be headquarters;
     one building holds at most one organization (unique index).
+21. **Live streets with area of interest** (owner request 2026-12-03). One street Durable Object per world;
+    each player only receives players within 36 cells. Walking is planned on the server; the last tile is saved
+    once per street session, guarded by `pos_at` so teleports win. Players can teleport to any open tile of the
+    known world, not only to buildings and plots. Splitting the world into district spaces is the next step if
+    one world outgrows a single object.
 

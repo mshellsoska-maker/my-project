@@ -39,7 +39,8 @@ cd apps/api && npx wrangler deploy
 ```
 
 ### Durable Objects
-`wrangler.toml` binds `ROOMS` → class `BuildingRooms` with migration tag `v1` (`new_sqlite_classes`). The first
+`wrangler.toml` binds `ROOMS` → class `BuildingRooms` (migration tag `v1`) and `STREETS` → class `StreetRooms`
+(tag `v2`), both `new_sqlite_classes`. The first
 deploy creates the class; no manual step. Free plan: SQLite-backed DOs only.
 
 ## 3. Webhook

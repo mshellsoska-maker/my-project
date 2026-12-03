@@ -35,6 +35,6 @@ const env: Env = {
 const app = createApp();
 const port = Number(process.env.PORT ?? 8787);
 const server = serve({ fetch: (req) => app.fetch(req, env), port });
-attachRealtime(server, env.SESSION_SECRET!);
+attachRealtime(server, env.SESSION_SECRET!, env.DB);
 setInterval(() => void runCron(env, Date.now()).catch((e) => console.error('cron', e)), 60_000);
 console.info(`PARALLEL dev API on http://localhost:${port}/api/v1 (db: ${dbPath})`);
