@@ -42,4 +42,8 @@
     building's live state in socket attachments; nothing per step is persisted. Access comes from a signed ticket
     the API issues after the normal access check, so the room server never queries D1. Rooms talk with a fixed
     list of quick messages until moderation and age rules for free text exist.
+19. **Every organization has a building** (owner request 2026-12-03). Founding needs headquarters: a new `org_hq`
+    (no income, so founding is not a cheap way to get a money-making building) on a free plot paid at the normal
+    plot price, or a building the founder already owns. Homes, parks and civic buildings cannot be headquarters;
+    one building holds at most one organization (unique index).
 

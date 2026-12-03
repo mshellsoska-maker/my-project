@@ -20,6 +20,7 @@ Locally the same migrations run on `node:sqlite` through `SqliteD1`, which mirro
 
 ## Recent columns
 - `organizations.tagline`, `recruiting`, `hiring` (JSON professions), `about_hidden`, `about_updated_at` (0003).
+- `organizations.hq_building_id` → the headquarters building, unique while set (0008).
 - `player_profiles.boosts` (JSON kind → end ms), `founder_credits` (CHECK ≥ 0) (0004); 0004 also upserts the
   premium catalog into `shop_products`.
 - `buildings.wage_pm` (500–1500, owner's wage rate), `sale_price` (listed by its owner), `acquired_at` (bought

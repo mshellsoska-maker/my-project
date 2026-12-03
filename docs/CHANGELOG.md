@@ -26,6 +26,11 @@
   and talk (Durable Object per building on Cloudflare, `ws` hub locally). Quick messages only (no free text),
   emotes, handshake / high five with consent, tap a person for profile / friend / trade / block / report, use ATMs,
   tills and desks, room access checked on the server by role. See MULTIPLAYER.md.
+- Organization headquarters (0008): every organization lives in a building. Founding either puts up a new HQ on
+  the nearest free plot (fee + plot price; the founder pack covers both) or turns a building the founder owns
+  (a bought business, an office they built) into the HQ. The building takes the organization's name, members
+  are staff inside, the building card offers "Found an organization here", and older organizations can build an
+  HQ from their treasury. Dissolving returns the building to the founder.
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),

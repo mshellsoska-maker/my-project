@@ -7,7 +7,7 @@ _Last updated: 2026-12-03_
 - Web client (apps/web): 3D Three.js world (low-poly, day/night, shadows) + all main React screens, ru/en; checked visually (day, sunset,
   night) with Playwright screenshots.
 - Admin panel (apps/admin) with role-scoped sections; checked visually.
-- Tests: 88 Vitest + 9 Playwright E2E — all passing; typecheck and lint clean;
+- Tests: 92 Vitest + 10 Playwright E2E — all passing; typecheck and lint clean;
   `pnpm deploy:dry` bundles the Worker (~220 KB gzip) without deploying.
 - CI workflow (.github/workflows/ci.yml), deploy workflow (.github/workflows/deploy.yml), full docs set.
 - **Deployed** (free tier, owner-approved): https://parallel.mshellsoska.workers.dev — D1 migrated, health OK,
@@ -27,6 +27,8 @@ _Last updated: 2026-12-03_
 - Real-time rooms inside buildings (MULTIPLAYER.md): Durable Object `BuildingRooms`, signed tickets, quick
   messages, emotes, paired emotes with consent, person menu, objects (ATM/bank/shop/work), server-checked room
   access. Tests: realtime.test.ts (6), E2E "two players inside the same building see each other".
+- Organization headquarters (0008): new building on a free plot or the founder's own building. Tests:
+  org-hq.test.ts (4), E2E "founding an organization puts up its headquarters".
 
 ## In progress
 - Interactive-world spec §30–48, still open: building info card (hours, services), request access to locked rooms,

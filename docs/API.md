@@ -147,10 +147,17 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `POST /api/v1/characters/outfits`
 - `DELETE /api/v1/characters/outfits/:id`
 
+### realtime
+- `POST /api/v1/rt/ticket {buildingId, unit?}` — signed pass for a building's room server
+- `GET /api/v1/rt/connect?ticket=` — WebSocket (see MULTIPLAYER.md)
+
 ### orgs
 
 - `GET /api/v1/orgs`
 - `GET /api/v1/orgs/mine`
+- `GET /api/v1/orgs/hq-options` — fee, the free plot a new HQ would take (with price), owned buildings that qualify
+- `POST /api/v1/orgs` body adds `hq: {kind:'new', plotId?} | {kind:'building', buildingId}` (default new)
+- `POST /api/v1/orgs/:id/hq` — headquarters for an organization without one (manage_assets; plot paid from the treasury)
 - `GET /api/v1/orgs/:id`
 - `POST /api/v1/orgs`
 - `PUT /api/v1/orgs/:id` — public profile: tagline, description, recruiting, wanted professions (`manage_org`; text filtered)

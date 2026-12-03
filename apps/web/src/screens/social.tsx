@@ -438,7 +438,7 @@ interface OrgDetail {
 function HqCard({ org, canManage }: { org: OrgDTO; canManage: boolean }) {
   const { t } = useTranslation();
   const open = useStore((s) => s.open);
-  const close = useStore((s) => s.close);
+  const setTab = useStore((s) => s.setTab);
   const build = useAction('POST', `/orgs/${org.id}/hq`, { invalidate: [[`/orgs/${org.id}`]], ok: '✓' });
   if (!org.hq) {
     if (!canManage) return null;
@@ -459,14 +459,15 @@ function HqCard({ org, canManage }: { org: OrgDTO; canManage: boolean }) {
       <div className="min-w-0 flex-1">
         <div className="truncate text-sm font-bold">{t('org.hq')}</div>
         <div className="truncate text-[11.5px] text-muted">
-          {nameOf(hq.type)} · {hq.x}, {hq.y}
+          {hq.type === 'org_hq' ? '' : `${nameOf(hq.type)} · `}
+          {hq.x}, {hq.y}
         </div>
       </div>
       <Btn
         small
         tone="ghost"
         onClick={() => {
-          close();
+          setTab('world');
           bus.dispatchEvent(new CustomEvent('focus', { detail: { x: hq.x + 1, y: hq.y + 1 } }));
         }}
       >
