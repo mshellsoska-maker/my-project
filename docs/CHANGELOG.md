@@ -9,6 +9,10 @@
   material kits; daily Stars cap; store with categories, VIP perk list and "your bonuses"; HUD boost pill; speed-up
   buttons on construction and production.
 - Short how-to-play guide (6 steps) before the first game; can be skipped and reopened from Help.
+### Fixed
+- New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
+  could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),
+  lists the nearest workplaces with "Work here" (teleport + start) and runs the task in place. E2E covers it.
 ### Changed
 - Travel is a teleport (instant, free) with a beam effect; walking/vehicles stay behind config `teleportTravel=0`.
   The travel button now simply shows the destination's name.

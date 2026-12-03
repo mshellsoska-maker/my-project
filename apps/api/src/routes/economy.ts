@@ -67,9 +67,16 @@ function shiftDTO(s: ShiftRow): ShiftTaskDTO {
 jobs.get('/', async (c) => {
   const p = await loadPlayer(c);
   const db = c.var.db;
-  const [profs, shift] = await db.batch([
+  // Nearest Job Center and the nearest places where the current profession can work, so the Work tab can take the
+  // player straight there (squared distance from the character's position).
+  const near = 'ORDER BY ((x - ?) * (x - ?) + (y - ?) * (y - ?)), id';
+  const pos = [p.profile.pos_x, p.profile.pos_x, p.profile.pos_y, p.profile.pos_y];
+  const wp = p.profile.profession ? (getProfession(p.profile.profession)?.workplaces ?? []) : [];
+  const [profs, shift, jc, places] = await db.batch([
     db.prepare('SELECT profession, xp, shifts FROM player_professions WHERE user_id = ?').bind(p.user.id),
     db.prepare("SELECT * FROM job_shifts WHERE user_id = ? AND status = 'active'").bind(p.user.id),
+    db.prepare(`SELECT id FROM buildings WHERE type = 'job_center' AND status = 'active' ${near} LIMIT 1`).bind(...pos),
+    db.prepare(`SELECT id, type, name FROM buildings WHERE type IN (${wp.map(() => '?').join(',') || "''"}) AND status = 'active' ${near} LIMIT 3`).bind(...wp, ...pos),
   ]);
   const map = new Map((profs!.results as { profession: string; xp: number; shifts: number }[]).map((r) => [r.profession, r]));
   let active = (shift!.results[0] as ShiftRow | undefined) ?? null;
@@ -94,6 +101,9 @@ jobs.get('/', async (c) => {
       shifts: map.get(d.id)?.shifts ?? 0,
     })),
     activeShift: active ? shiftDTO(active) : null,
+    jobCenterId: (jc!.results[0] as { id: number } | undefined)?.id ?? null,
+    workplaces: places!.results as { id: number; type: string; name: string | null }[],
+    location: p.profile.location_building_id,
   });
 });
 

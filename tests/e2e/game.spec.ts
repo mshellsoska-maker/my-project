@@ -38,7 +38,7 @@ test('core screens open and talk to the server', async ({ page }) => {
   await nav(page, 'Character');
   await expect(page.getByText(/^ID [A-Z0-9]{6,10}$/)).toBeVisible();
   await nav(page, 'Work');
-  await expect(page.getByText('You have no profession yet. Visit the Job Center.')).toBeVisible();
+  await expect(page.getByText('Choose a profession below to start working.')).toBeVisible();
   await expect(page.getByText('Courier')).toBeVisible();
   await nav(page, 'Market');
   await expect(page.getByRole('button', { name: 'My listings' })).toBeVisible();
@@ -51,6 +51,27 @@ test('core screens open and talk to the server', async ({ page }) => {
   await page.locator('nav').getByText('More', { exact: true }).click();
   await page.getByText('Season', { exact: true }).click();
   await expect(page.getByText('Season points')).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('a new player picks a profession and works a shift from the Work tab', async ({ page }) => {
+  test.setTimeout(90_000);
+  const errors = await enter(page, `Wrk${Date.now() % 100000}`);
+  await nav(page, 'Work');
+  // tapping a profession takes the player to the Job Center and signs them up
+  await page.getByText('Courier', { exact: true }).click();
+  await expect(page.getByText('You are now a Courier!')).toBeVisible();
+  // the nearest workplace is listed: teleport there and start at once
+  await page.getByRole('button', { name: 'Work here' }).first().click();
+  await expect(page.getByText('Tap the stops in the shortest delivery order')).toBeVisible();
+  const stops = page.getByRole('button', { name: '📦' });
+  while ((await stops.count()) > 0) await stops.first().click();
+  const finish = page.getByRole('button', { name: 'Finish task' });
+  await expect(finish).toBeEnabled({ timeout: 30_000 });
+  await finish.click();
+  await expect(page.getByText(/Shift complete: \+\d+ PC/)).toBeVisible();
+  // back to the list of workplaces, ready for the next shift
+  await expect(page.getByRole('button', { name: 'Work here' }).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
 

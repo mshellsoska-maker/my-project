@@ -3,9 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { type CashierPayload, type RoutePayload, type SequencePayload, type SortPayload } from '@parallel/game-engine';
 import { getProfession, type ShiftTaskDTO, type TaskKind } from '@parallel/shared';
 import { serverNow } from '../lib/api';
-import { useAction, useApi } from '../lib/hooks';
+import { refreshMe, useAction, useApi } from '../lib/hooks';
+import { useQueryClient } from '@tanstack/react-query';
+import { ApiError, post } from '../lib/api';
+import { haptic } from '../lib/telegram';
 import { nameOf } from '../lib/names';
-import { useStore } from '../lib/store';
+import { bus, useStore } from '../lib/store';
 import { Bar, Btn, Card, Empty, ItemIcon, Sheet, Spinner, duration, fmt } from '../ui/kit';
 
 const BIN_COLORS = ['#fb7185', '#34d399', '#fbbf24', '#6366f1'];
@@ -137,6 +140,9 @@ interface JobsDTO {
   energyCost: number;
   professions: { id: string; task: TaskKind; basePay: number; minLevel: number; unlocked: boolean; workplaces: string[]; level: number; shifts: number }[];
   activeShift: ShiftTaskDTO | null;
+  jobCenterId: number | null;
+  workplaces: { id: number; type: string; name: string | null }[];
+  location: number | null;
 }
 
 /** Shift flow inside a building sheet: start → solve the mini-task → submit (server re-generates and scores). */
@@ -187,13 +193,47 @@ export function WorkScreen() {
   const { t } = useTranslation();
   const close = useStore((s) => s.setTab);
   const me = useStore((s) => s.me);
+  const toast = useStore((s) => s.toast);
+  const qc = useQueryClient();
   const jobs = useApi<JobsDTO>('/jobs');
   const contracts = useApi<{ items: { id: number; item_id: string; qty_required: number; qty_delivered: number; reward_per_unit: number; expires_at: number }[] }>('/jobs/contracts');
-  const choose = useAction('POST', '/jobs/profession', { invalidate: [['/jobs']], ok: '✓' });
   const deliver = useAction<unknown, { id: number; qty: number }>('POST', (v) => `/jobs/contracts/${v.id}/deliver`, { invalidate: [['/jobs/contracts'], ['/inventory']], ok: '✓' });
   const inv = useApi<{ items: { itemId: string; qty: number }[] }>('/inventory');
+  const [busy, setBusy] = useState<string | null>(null);
   const j = jobs.data;
-  const atJobCenter = !!me?.profile?.location.buildingId; // the server checks it is the Job Center
+  const teleport = me?.teleport ?? true;
+
+  /** Runs a step that may need the player at a building first: teleports there, then performs the action. */
+  const at = async (key: string, buildingId: number, action: () => Promise<unknown>, done: string) => {
+    setBusy(key);
+    try {
+      if (j?.location !== buildingId) {
+        const r = await post<{ trip: unknown }>('/travel', { buildingId, mode: 'walk' });
+        if (r.trip || !teleport) {
+          toast(t('work.onTheWay'), 'info');
+          return;
+        }
+        bus.dispatchEvent(new CustomEvent('follow'));
+      }
+      await action();
+      haptic.ok();
+      if (done) toast(done, 'ok');
+    } catch (e) {
+      haptic.err();
+      const code = e instanceof ApiError ? e.code : 'generic';
+      toast(t(`errors.${code}`, { defaultValue: '' }) || (e as Error).message, 'err');
+    } finally {
+      await qc.invalidateQueries({ queryKey: ['/jobs'] });
+      await refreshMe().catch(() => undefined);
+      setBusy(null);
+    }
+  };
+  const choose = (profession: string) => {
+    if (!j?.jobCenterId) return;
+    void at(`p:${profession}`, j.jobCenterId, () => post('/jobs/profession', { profession }), t('work.chosen', { name: nameOf(profession) }));
+  };
+  const work = (b: { id: number }) => void at(`w:${b.id}`, b.id, () => post('/jobs/shift/start', { buildingId: b.id }), '');
+  const shift = j?.activeShift ?? null;
   return (
     <Sheet title={t('nav.work')} onClose={() => close('world')} tall>
       {!j ? (
@@ -203,16 +243,39 @@ export function WorkScreen() {
           <Card className="mb-3">
             <div className="text-xs uppercase text-white/50">{t('work.profession')}</div>
             <div className="text-lg font-bold">{j.current ? nameOf(j.current) : '—'}</div>
-            {!j.current && <div className="text-sm text-white/60">{t('work.noProfession')}</div>}
-            {j.current && (
-              <div className="mt-1 text-xs text-white/60">
-                {t('work.workplaces')}: {getProfession(j.current)?.workplaces.map(nameOf).join(', ')}
-              </div>
-            )}
+            {!j.current && <div className="text-sm text-white/60">{t('work.pickFirst')}</div>}
           </Card>
-          <div className="mb-4 grid grid-cols-2 gap-2">
+          {j.current && (
+            <div className="mb-4">
+              <h3 className="mb-2 font-bold">{t('work.shift')}</h3>
+              {shift ? (
+                <ShiftPanel buildingId={shift.buildingId} buildingType={j.workplaces.find((w) => w.id === shift.buildingId)?.type ?? getProfession(j.current)?.workplaces[0] ?? ''} />
+              ) : j.workplaces.length === 0 ? (
+                <Empty>{t('work.noWorkplace')}</Empty>
+              ) : (
+                <>
+                  {j.workplaces.map((w) => (
+                    <Card key={w.id} className="mb-2 flex items-center gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-semibold">{w.name ?? nameOf(w.type)}</div>
+                        <div className="text-xs text-white/50">
+                          {j.location === w.id ? t('building.youAreHere') : nameOf(w.type)} · {t('work.energyCost', { n: j.energyCost })}
+                        </div>
+                      </div>
+                      <Btn small disabled={!!busy || j.energy < j.energyCost} onClick={() => work(w)}>
+                        {busy === `w:${w.id}` ? '…' : t('work.workHere')}
+                      </Btn>
+                    </Card>
+                  ))}
+                  {j.energy < j.energyCost && <div className="text-xs text-coral">{t('errors.insufficient_energy')}</div>}
+                </>
+              )}
+            </div>
+          )}
+          <h3 className="mb-2 font-bold">{j.current ? t('work.change') : t('work.pick')}</h3>
+          <div className="mb-2 grid grid-cols-2 gap-2">
             {j.professions.map((p) => (
-              <Card key={p.id} className={`${p.unlocked ? '' : 'opacity-40'} ${p.id === j.current ? 'ring-2 ring-accent' : ''}`} onClick={p.unlocked && atJobCenter && p.id !== j.current ? () => choose.mutate({ profession: p.id } as never) : undefined}>
+              <Card key={p.id} className={`${p.unlocked ? '' : 'opacity-40'} ${p.id === j.current ? 'ring-2 ring-accent' : ''} ${busy === `p:${p.id}` ? 'animate-pulse' : ''}`} onClick={p.unlocked && p.id !== j.current && !busy ? () => choose(p.id) : undefined}>
                 <div className="font-semibold">{nameOf(p.id)}</div>
                 <div className="text-xs text-white/60">
                   {fmt(p.basePay)} PC · {t('common.lv', { n: p.level })}
@@ -222,7 +285,7 @@ export function WorkScreen() {
               </Card>
             ))}
           </div>
-          <p className="mb-3 text-xs text-white/50">{t('work.choose')}</p>
+          <p className="mb-4 text-xs text-white/50">{t('work.choose')}</p>
           <h3 className="mb-2 font-bold">{t('work.contracts')}</h3>
           {(contracts.data?.items ?? []).length === 0 && <Empty />}
           {contracts.data?.items.map((c) => {
