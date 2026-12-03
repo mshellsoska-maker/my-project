@@ -7,6 +7,11 @@ The owner approved deploying to the free tier on 2026-12-03. Current setup:
   (account token with D1 Write, Workers Scripts Write, Account Settings Read). Trigger: a commit message containing
   `[deploy]` on the working branch, or "Run workflow" by hand. Ordinary commits never deploy.
 - Worker secrets (`BOT_TOKEN`, `SESSION_SECRET`, `WEBHOOK_SECRET`, `ADMIN_TELEGRAM_IDS`) live only in Cloudflare.
+  `SESSION_SECRET`, `WEBHOOK_SECRET`, `ADMIN_TELEGRAM_IDS` are set. `BOT_TOKEN` is added by the owner in the dashboard
+  (Workers & Pages → parallel → Settings → Variables and Secrets → Add → Secret).
+- Bot wiring is automatic: every cron run (10 min) calls `getWebhookInfo`; if the webhook is not this Worker's
+  `WEBAPP_URL` + `/api/v1/telegram/webhook`, it runs setWebhook (with `WEBHOOK_SECRET`), setMyCommands (en/ru),
+  setChatMenuButton and short descriptions. The owner can re-run it from `/admin/` → Config → "Connect bot".
 
 The manual steps below remain the reference for a fresh account.
 
@@ -34,6 +39,7 @@ cd apps/api && npx wrangler deploy
 ```
 
 ## 3. Webhook
+Automatic (see above). Manual equivalent:
 ```bash
 curl -s "https://api.telegram.org/bot$BOT_TOKEN/setWebhook" \
   -d url="https://<worker-host>/api/v1/telegram/webhook" \

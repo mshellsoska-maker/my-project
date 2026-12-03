@@ -220,6 +220,46 @@ describe('bot & admin', () => {
   });
 });
 
+describe('bot setup', () => {
+  afterEach(() => setTgFetch((u, i) => fetch(u, i)));
+  it('registers the webhook with its secret from cron and from the owner-only admin action', async () => {
+    const w = makeWorld();
+    const calls: { method: string; body: Record<string, unknown> }[] = [];
+    let current = '';
+    setTgFetch(async (url, init) => {
+      const method = url.split('/').pop()!;
+      const body = JSON.parse(String(init.body)) as Record<string, unknown>;
+      calls.push({ method, body });
+      if (method === 'setWebhook') current = String(body.url);
+      return new Response(JSON.stringify({ ok: true, result: method === 'getWebhookInfo' ? { url: current } : true }));
+    });
+    // no WEBAPP_URL: cron leaves the bot alone
+    await runCron(w.env, w.clock.now);
+    expect(calls.length).toBe(0);
+    w.env.WEBAPP_URL = 'https://game.example.dev/';
+    await runCron(w.env, w.clock.now);
+    const hook = calls.find((x) => x.method === 'setWebhook')!;
+    expect(hook.body.url).toBe('https://game.example.dev/api/v1/telegram/webhook');
+    expect(hook.body.secret_token).toBe('whsecret');
+    expect(calls.some((x) => x.method === 'setChatMenuButton')).toBe(true);
+    // already configured: only the cheap check runs
+    const n = calls.length;
+    await runCron(w.env, w.clock.now);
+    expect(calls.slice(n).map((x) => x.method)).toEqual(['getWebhookInfo']);
+    // admin action: owner only, audited
+    await w.player(999, 'Owner');
+    await w.req('POST', '/telegram/webhook', { update_id: 77, message: { message_id: 1, chat: { id: 999, type: 'private' }, from: { id: 999 }, text: '/admin' } }, undefined, { 'x-telegram-bot-api-secret-token': 'whsecret' });
+    const code = /<code>([^<]+)<\/code>/.exec(String(calls.at(-1)!.body.text))![1]!;
+    const s = await w.req('POST', '/auth/admin', { code });
+    const r = await w.req('POST', '/admin/telegram/setup', {}, s.body.token);
+    expect(r.status).toBe(200);
+    expect(r.body.ok).toBe(true);
+    expect(w.all("SELECT * FROM audit_logs WHERE action = 'bot.setup'").length).toBe(1);
+    const p = await w.player(1001, 'Alice');
+    expect((await w.req('POST', '/admin/telegram/setup', {}, p.token)).status).toBe(401);
+  });
+});
+
 describe('D1 query budget', () => {
   it('keeps heavy requests under the 50-statement per-invocation limit', async () => {
     const w = makeWorld();

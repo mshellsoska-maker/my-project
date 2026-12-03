@@ -50,6 +50,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `POST /api/v1/admin/payments/:id/refund`
 - `PUT /api/v1/admin/roles/:publicId`
 - `GET /api/v1/admin/audit`
+- `POST /api/v1/admin/telegram/setup` — owner only: setWebhook (with secret), commands, menu button from Worker secrets
 
 ### auth
 

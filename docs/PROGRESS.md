@@ -7,13 +7,17 @@ _Last updated: 2026-12-03_
 - Web client (apps/web): isometric Phaser world + all main React screens, ru/en; checked visually (day, sunset,
   night) with Playwright screenshots.
 - Admin panel (apps/admin) with role-scoped sections; checked visually.
-- Tests: 53 Vitest (34 unit + 19 API integration) + 4 Playwright E2E — all passing; typecheck and lint clean;
+- Tests: 54 Vitest (34 unit + 20 API integration) + 4 Playwright E2E — all passing; typecheck and lint clean;
   `pnpm deploy:dry` bundles the Worker (~220 KB gzip) without deploying.
-- CI workflow (.github/workflows/ci.yml), wrangler.toml with placeholders, full docs set.
+- CI workflow (.github/workflows/ci.yml), deploy workflow (.github/workflows/deploy.yml), full docs set.
+- **Deployed** (free tier, owner-approved): https://parallel.mshellsoska.workers.dev — D1 migrated, health OK,
+  Worker secrets SESSION_SECRET / WEBHOOK_SECRET / ADMIN_TELEGRAM_IDS set.
+- Bot auto-setup (cron + owner-only `POST /admin/telegram/setup`, admin "Connect bot" button).
 
 ## In progress
 - Nothing mid-way.
 
 ## Next
-- Owner decision: deployment (needs Cloudflare account, bot token; see DEPLOYMENT.md).
+- Owner: add `BOT_TOKEN` as a Worker secret in the Cloudflare dashboard; within 10 min the cron wires the bot.
+- Then: open the game from the bot (creates the owner account), `/admin` in the bot → sign in at `/admin/`.
 - Onboarding tutorial; interiors/outfits/role-editor UIs; code-splitting (see TASKS.md, KNOWN_ISSUES.md).

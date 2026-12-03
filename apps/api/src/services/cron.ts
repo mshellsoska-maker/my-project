@@ -4,6 +4,7 @@ import { utcDay } from '@parallel/shared';
 import type { Env } from '../env';
 import { loadSettings } from '../lib/context';
 import { json } from '../lib/game';
+import { ensureBotWebhook } from '../lib/botsetup';
 import { tg } from '../lib/telegram';
 import { finalizeDueProjects } from './projects';
 import { closeDuePeriods, finalizeChampionships } from './periods';
@@ -65,6 +66,7 @@ export async function runCron(env: Env, now: number) {
   out.periods = await closeDuePeriods(db, now);
   out.championships = await finalizeChampionships(db, now, s.flags.real_prizes);
   await notifyProductionDone(db, now);
+  out.bot = await ensureBotWebhook(env).then((r) => (typeof r === 'string' ? r : r.ok ? 'configured' : 'failed'));
   if (s.flags.bot_notifications && env.BOT_TOKEN) out.telegram = await deliverTelegram(env, db, now);
   // Housekeeping: expire old market listings back to sellers is lazy (on cancel); prune old notifications.
   await db.prepare('DELETE FROM notifications WHERE created_at < ? AND read_at IS NOT NULL').bind(now - 60 * 86400_000).run();

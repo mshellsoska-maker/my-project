@@ -373,6 +373,45 @@ function Rankings() {
   );
 }
 
+/** Owner-only: re-register the webhook, commands and menu button from the Worker's BOT_TOKEN secret. */
+function BotSetup({ role }: { role: string }) {
+  const [res, setRes] = useState<{ ok: boolean; webhook: string; steps: Record<string, true | string> } | null>(null);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const go = async () => {
+    if (!window.confirm('Connect the bot: set webhook, commands and menu button?')) return;
+    setBusy(true);
+    setErr('');
+    try {
+      setRes(await call('POST', '/admin/telegram/setup', {}));
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <Box title="Telegram bot">
+      <p className="mb-2 text-xs text-slate-400">Uses the BOT_TOKEN Worker secret. The cron also does this automatically every 10 minutes if the webhook is missing.</p>
+      <Btn disabled={role !== 'owner' || busy} onClick={() => void go()}>
+        {busy ? 'Connecting…' : 'Connect bot / Подключить бота'}
+      </Btn>
+      {err && <p className="mt-2 text-xs text-rose-400">{err}</p>}
+      {res && (
+        <ul className="mt-2 text-xs">
+          <li className="text-slate-400">{res.webhook}</li>
+          {Object.entries(res.steps).map(([k, v]) => (
+            <li key={k} className={v === true ? 'text-emerald-400' : 'text-rose-400'}>
+              {v === true ? '✓' : '✗'} {k}
+              {v !== true && `: ${v}`}
+            </li>
+          ))}
+        </ul>
+      )}
+    </Box>
+  );
+}
+
 function Config({ role }: { role: string }) {
   const { data, reload } = useGet<{ config: Row; defaults: Row; flags: Record<string, boolean> }>('/admin/config');
   const m = useMutate(reload);
@@ -380,6 +419,7 @@ function Config({ role }: { role: string }) {
   if (!data) return <p>Loading…</p>;
   return (
     <>
+      <BotSetup role={role} />
       <Box title="Feature flags">
         <p className="mb-2 text-xs text-amber-300">monetization and real_prizes can only be changed by the owner and are OFF by default.</p>
         <div className="grid gap-2 md:grid-cols-3">

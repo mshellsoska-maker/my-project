@@ -9,6 +9,7 @@ import type { AppEnv } from '../env';
 import { intParam, invalidateSettings, parseBody } from '../lib/context';
 import { ApiError, assertFound, fail } from '../lib/errors';
 import { json, profileByPublicId } from '../lib/game';
+import { setupBot } from '../lib/botsetup';
 import { tg } from '../lib/telegram';
 import { Tx } from '../lib/tx';
 import { closePeriod } from '../services/periods';
@@ -429,3 +430,17 @@ admin.get('/audit', async (c) => {
   return c.json({ items: rows.results.map((r) => ({ ...r, details: json(r.details, {}) })), nextCursor: rows.results.length === 100 ? rows.results[99]!.id : null });
 });
 
+
+// ---------- Telegram bot setup (owner) ----------
+
+/** Re-runs the bot setup (webhook, commands, menu button) from Worker secrets. Owner only; audited. */
+admin.post('/telegram/setup', async (c) => {
+  const actor = requireArea(c, 'config');
+  if (c.var.adminRole !== 'owner') fail(ErrorCode.NO_PERMISSION, 'Only the owner can configure the bot');
+  if (!c.env.BOT_TOKEN || !c.env.WEBHOOK_SECRET) fail(ErrorCode.INVALID_STATE, 'BOT_TOKEN and WEBHOOK_SECRET must be set as Worker secrets');
+  const r = await setupBot(c.env, new URL(c.req.url).origin);
+  const tx = new Tx(c.var.db, c.var.now);
+  tx.audit(actor, 'bot.setup', 'bot', null, { steps: r.steps, webhook: r.webhook });
+  await tx.commit();
+  return c.json(r);
+});
