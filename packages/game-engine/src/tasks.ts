@@ -4,6 +4,7 @@
  */
 import { Rng } from './rng';
 import type { TaskKind } from '@parallel/shared';
+import { generateJobTask, isJobTask, scoreJobTask, type JobTaskPayload } from './jobtasks';
 
 export interface SortPayload {
   bins: number;
@@ -22,9 +23,11 @@ export interface SequencePayload {
   size: number;
   sequence: number[];
 }
-export type TaskPayload = SortPayload | RoutePayload | CashierPayload | SequencePayload;
+export type TaskPayload = SortPayload | RoutePayload | CashierPayload | SequencePayload | JobTaskPayload;
 
-export function generateTask(kind: TaskKind, seed: number, difficulty = 1): TaskPayload {
+/** `theme` picks the look of job tasks (warehouse/farm shelves, house/car blueprint…); classic kinds ignore it. */
+export function generateTask(kind: TaskKind, seed: number, difficulty = 1, theme?: string): TaskPayload {
+  if (isJobTask(kind)) return generateJobTask(kind, seed, difficulty, theme);
   const rng = new Rng(seed);
   const d = Math.max(1, Math.min(5, difficulty));
   switch (kind) {
@@ -103,6 +106,7 @@ export function optimalRoute(p: RoutePayload): number {
 
 /** Score in [0, 1]. Invalid answers score 0. */
 export function scoreTask(kind: TaskKind, payload: TaskPayload, answer: number[]): number {
+  if (isJobTask(kind)) return scoreJobTask(kind, payload as JobTaskPayload, answer);
   switch (kind) {
     case 'sort': {
       const p = payload as SortPayload;

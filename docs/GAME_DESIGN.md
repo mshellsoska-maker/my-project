@@ -12,10 +12,18 @@ home), profession with its own level.
 
 ## Professions & mini-tasks
 16 professions (courier, seller, warehouse worker, farmer, factory worker, builder, driver, mechanic, logistician,
-designer, accountant, programmer, …) unlocked by level and tied to workplaces. A shift is one of four skill tasks,
-generated from a server seed and scored on the server:
-- **sort** — put items into the matching bins; **route** — shortest delivery order on a grid;
-- **cashier** — compute total and change; **sequence** — repeat a pattern on a 3×3 grid.
+designer, accountant, programmer, …) unlocked by level and tied to workplaces. Each profession has its own job
+task, generated from a server seed (the client draws it, the server regenerates and re-scores the answer):
+- **deliver** (courier, driver) — a van with limited capacity, parcels of different sizes, roadworks to drive
+  around; reload at the depot. Score = (optimal distance / your distance)².
+- **stock** (warehouse worker, farmer) — put each item on the right shelf, expired goods go to waste.
+- **load** (logistician) — pack boxes (rotatable) into a truck bed; score = filled area. A perfect pack always exists.
+- **assemble** (factory worker, builder, mechanic, engineer) — fit parts in blueprint order (house, bicycle, car,
+  machine), ignore stray parts; mistakes cost 15 % each.
+- **register** (seller, accountant) — total with discounts, exact change, bonus for the fewest notes and coins.
+- **schedule** (manager, project manager) — split jobs between three workers; score = (optimal / your makespan)².
+- **sequence** (designer, programmer, architect) — repeat a pattern on a 3×3 grid.
+Championships keep the four classic tasks (sort, route, cashier, sequence).
 Pay = base pay × score × profession-level bonus. Minimum and maximum shift duration are enforced.
 
 ## World

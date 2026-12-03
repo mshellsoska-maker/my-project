@@ -56,7 +56,7 @@ function shiftDTO(s: ShiftRow): ShiftTaskDTO {
     shiftId: s.id,
     kind: s.task_kind,
     seed: s.seed,
-    payload: generateTask(s.task_kind, s.seed, s.difficulty),
+    payload: generateTask(s.task_kind, s.seed, s.difficulty, getProfession(s.profession)?.theme),
     minCompleteAt: s.min_complete_at,
     expiresAt: s.expires_at,
     profession: s.profession,
@@ -175,7 +175,7 @@ jobs.post('/shift/complete', async (c) => {
     fail(ErrorCode.INVALID_STATE, 'The shift has expired');
   }
   const def = getProfession(s.profession)!;
-  const score = scoreTask(s.task_kind, generateTask(s.task_kind, s.seed, s.difficulty), answer);
+  const score = scoreTask(s.task_kind, generateTask(s.task_kind, s.seed, s.difficulty, def.theme), answer);
   const day = utcDay(now);
   const [prof, cnt] = await Promise.all([
     db.prepare('SELECT xp FROM player_professions WHERE user_id = ? AND profession = ?').bind(p.user.id, def.id).first<{ xp: number }>(),

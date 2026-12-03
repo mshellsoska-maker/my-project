@@ -2,6 +2,7 @@
 import type { Appearance, PlayerSettings, TravelMode } from './schemas';
 import type { ChunkStatus } from './tiles';
 import type { FeatureFlag } from './config';
+import type { TaskKind } from './catalog/professions';
 
 export interface WalletDTO {
   balance: number;
@@ -181,7 +182,7 @@ export interface LedgerRowDTO {
 
 export interface ShiftTaskDTO {
   shiftId: number;
-  kind: 'sort' | 'route' | 'cashier' | 'sequence';
+  kind: TaskKind;
   seed: number;
   /** Task payload generated from the seed (same on client and server). */
   payload: unknown;

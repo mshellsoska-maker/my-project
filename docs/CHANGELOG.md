@@ -9,6 +9,8 @@
   material kits; daily Stars cap; store with categories, VIP perk list and "your bonuses"; HUD boost pill; speed-up
   buttons on construction and production.
 - Short how-to-play guide (6 steps) before the first game; can be skipped and reopened from Help.
+- Job-themed shift tasks: deliver (van capacity, roadworks, depot reloads), stock shelves, load a truck, assemble by
+  blueprint, serve at the till (discounts, change, fewest notes), split team jobs. Each profession gets its own.
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),

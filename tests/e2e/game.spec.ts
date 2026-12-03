@@ -67,9 +67,14 @@ test('a new player picks a profession and works a shift from the Work tab', asyn
   await nav(page, 'Work');
   // the nearest workplace is listed: teleport there and start at once
   await page.getByRole('button', { name: 'Work here' }).first().click();
-  await expect(page.getByText('Tap the stops in the shortest delivery order')).toBeVisible();
-  const stops = page.getByRole('button', { name: '📦' });
-  while ((await stops.count()) > 0) await stops.first().click();
+  await expect(page.getByText('Deliver the parcels across town')).toBeVisible();
+  // courier: drive the van to every stop, reloading at the depot when it is full
+  const left = page.locator('button[aria-label^="stop "]:not([disabled])');
+  for (let guard = 0; guard < 30 && (await left.count()) > 0; guard++) {
+    const before = await left.count();
+    await left.first().click();
+    if ((await left.count()) === before) await page.getByRole('button', { name: 'Depot' }).click();
+  }
   const finish = page.getByRole('button', { name: 'Finish task' });
   await expect(finish).toBeEnabled({ timeout: 30_000 });
   await finish.click();

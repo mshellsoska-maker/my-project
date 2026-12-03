@@ -4,6 +4,7 @@ import { screenToTile, screenToWorld, tileCenter, worldToScreen } from './iso';
 import { compressPath, findPath, pathLength, pointAlong } from './pathfinding';
 import { gameClock, lightAt } from './time';
 import { weatherAt } from './weather';
+import { DENOMS, JOB_TASK_KINDS, deliverDistances, deliverLength, deliverOptimal, fewestNotes, generateJobTask, registerTotal, scheduleOptimal, scoreJobTask, type AssemblePayload, type DeliverPayload, type LoadPayload, type RegisterPayload, type SchedulePayload, type StockPayload } from './jobtasks';
 import { generateTask, optimalRoute, scoreTask, type CashierPayload, type RoutePayload, type SequencePayload, type SortPayload } from './tasks';
 
 describe('rng', () => {
@@ -117,5 +118,106 @@ describe('work mini-tasks', () => {
   });
   it('same seed → same payload', () => {
     expect(generateTask('route', 1)).toEqual(generateTask('route', 1));
+  });
+});
+
+describe('job-themed shift tasks', () => {
+  const kinds = JOB_TASK_KINDS;
+  it('generate deterministically for every kind and difficulty', () => {
+    for (const k of kinds)
+      for (let d = 1; d <= 5; d++)
+        for (let s = 1; s < 40; s++) expect(generateJobTask(k, s * 7919, d, k === 'stock' ? 'farm' : 'house')).toEqual(generateJobTask(k, s * 7919, d, k === 'stock' ? 'farm' : 'house'));
+  });
+
+  it('delivery: the optimal plan scores 1, a wasteful one less, an overloaded van 0', () => {
+    for (let s = 1; s < 25; s++) {
+      const p = generateJobTask('deliver', s, 3) as DeliverPayload;
+      const dist = deliverDistances(p)!;
+      expect(dist).not.toBeNull();
+      const n = p.stops.length;
+      // greedy valid answer: deliver in index order, reloading when full
+      const ans: number[] = [];
+      let load = 0;
+      for (let i = 0; i < n; i++) {
+        if (load + p.stops[i]!.size > p.capacity) {
+          ans.push(n);
+          load = 0;
+        }
+        ans.push(i);
+        load += p.stops[i]!.size;
+      }
+      const sc = scoreJobTask('deliver', p, ans);
+      expect(sc).toBeGreaterThan(0);
+      expect(sc).toBeLessThanOrEqual(1);
+      expect(deliverLength(p, dist, ans)).toBeGreaterThanOrEqual(deliverOptimal(p, dist));
+      // no reloading at all: over capacity → invalid
+      expect(scoreJobTask('deliver', p, Array.from({ length: n }, (_, i) => i))).toBe(0);
+      expect(scoreJobTask('deliver', p, ans.slice(1))).toBe(0); // a parcel missing
+    }
+  });
+
+  it('stock: right shelves (and expired goods in the bin) score 1', () => {
+    const p = generateJobTask('stock', 42, 4, 'store') as StockPayload;
+    const right = p.items.map((it) => (p.bin && it.expired ? p.shelves : it.cat));
+    expect(scoreJobTask('stock', p, right)).toBe(1);
+    expect(scoreJobTask('stock', p, right.map((x) => (x + 1) % (p.shelves + 1)))).toBe(0);
+  });
+
+  it('load: the generated boxes always fit perfectly; overlaps are invalid', () => {
+    for (let s = 1; s < 30; s++) {
+      const p = generateJobTask('load', s, 4) as LoadPayload;
+      expect(p.boxes.reduce((a, b) => a + b.w * b.h, 0)).toBe(p.w * p.h);
+    }
+    const p: LoadPayload = { w: 4, h: 2, boxes: [{ w: 2, h: 2 }, { w: 2, h: 1 }, { w: 1, h: 2 }] };
+    expect(scoreJobTask('load', p, [0, 0, 2, 0, 6, 1])).toBe(1); // 1×2 rotated to 2×1 fills the last two cells
+    expect(scoreJobTask('load', p, [0, 0, 2, 0, 9999, 0])).toBe(0.75); // third box left out
+    expect(scoreJobTask('load', p, [0, 0, 1, 0, 9999, 0])).toBe(0); // overlap
+  });
+
+  it('assemble: a build order scores 1; distractors and wrong order cost points', () => {
+    const p = generateJobTask('assemble', 9, 4, 'car') as AssemblePayload;
+    const order = p.parts.map((pt) => p.tray.indexOf(pt.id));
+    expect(scoreJobTask('assemble', p, order)).toBe(1);
+    const distractor = p.tray.findIndex((v) => v >= 100);
+    expect(distractor).toBeGreaterThanOrEqual(0);
+    expect(scoreJobTask('assemble', p, [distractor, ...order])).toBeCloseTo(0.85);
+    expect(scoreJobTask('assemble', p, [...order].reverse())).toBeLessThan(0.5);
+  });
+
+  it('register: total, exact change and fewest notes', () => {
+    const p = generateJobTask('register', 5, 4) as RegisterPayload;
+    const total = registerTotal(p);
+    let ch = p.paid - total;
+    const notes = DENOMS.map((d) => {
+      const n = Math.floor(ch / d);
+      ch -= n * d;
+      return n;
+    });
+    expect(scoreJobTask('register', p, [total, ...notes])).toBe(1);
+    const ones = DENOMS.map((d) => (d === 1 ? p.paid - total : 0));
+    expect(scoreJobTask('register', p, [total, ...ones])).toBeCloseTo(p.paid - total === fewestNotes(p.paid - total) ? 1 : 0.8);
+    expect(scoreJobTask('register', p, [total + 1, ...notes])).toBeCloseTo(0.6);
+  });
+
+  it('schedule: balanced assignment scores 1, everything on one worker scores low', () => {
+    const p = generateJobTask('schedule', 77, 3) as SchedulePayload;
+    const all0 = p.jobs.map(() => 0);
+    expect(scoreJobTask('schedule', p, all0)).toBeLessThan(0.3);
+    // brute-force the best assignment and check it scores 1
+    let best: number[] = all0;
+    let bestMk = Infinity;
+    const rec = (i: number, a: number[]) => {
+      if (i === p.jobs.length) {
+        const l = [0, 0, 0];
+        a.forEach((w, j) => (l[w]! += p.jobs[j]!));
+        const mk = Math.max(...l);
+        if (mk < bestMk) [bestMk, best] = [mk, a.slice()];
+        return;
+      }
+      for (let w = 0; w < 3; w++) rec(i + 1, [...a, w]);
+    };
+    rec(0, []);
+    expect(scheduleOptimal(p)).toBe(bestMk);
+    expect(scoreJobTask('schedule', p, best)).toBe(1);
   });
 });

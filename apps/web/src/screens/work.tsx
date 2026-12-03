@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { type CashierPayload, type RoutePayload, type SequencePayload, type SortPayload } from '@parallel/game-engine';
+import { type AssemblePayload, type CashierPayload, type DeliverPayload, type LoadPayload, type RegisterPayload, type RoutePayload, type SchedulePayload, type SequencePayload, type SortPayload, type StockPayload } from '@parallel/game-engine';
+import { AssembleTask, DeliverTask, LoadTask, RegisterTask, ScheduleTask, StockTask } from './jobtasks';
 import { getProfession, type ShiftTaskDTO, type TaskKind } from '@parallel/shared';
 import { serverNow } from '../lib/api';
 import { refreshMe, useAction, useApi } from '../lib/hooks';
@@ -131,6 +132,12 @@ export function TaskGame({ kind, payload, onAnswer }: { kind: TaskKind; payload:
   if (kind === 'sort') return <SortTask p={payload as SortPayload} onAnswer={onAnswer} />;
   if (kind === 'route') return <RouteTask p={payload as RoutePayload} onAnswer={onAnswer} />;
   if (kind === 'cashier') return <CashierTask p={payload as CashierPayload} onAnswer={onAnswer} />;
+  if (kind === 'deliver') return <DeliverTask p={payload as DeliverPayload} onAnswer={onAnswer} />;
+  if (kind === 'stock') return <StockTask p={payload as StockPayload} onAnswer={onAnswer} />;
+  if (kind === 'load') return <LoadTask p={payload as LoadPayload} onAnswer={onAnswer} />;
+  if (kind === 'assemble') return <AssembleTask p={payload as AssemblePayload} onAnswer={onAnswer} />;
+  if (kind === 'register') return <RegisterTask p={payload as RegisterPayload} onAnswer={onAnswer} />;
+  if (kind === 'schedule') return <ScheduleTask p={payload as SchedulePayload} onAnswer={onAnswer} />;
   return <SequenceTask p={payload as SequencePayload} onAnswer={onAnswer} />;
 }
 
