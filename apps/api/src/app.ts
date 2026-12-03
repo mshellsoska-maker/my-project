@@ -10,6 +10,13 @@ import { travel, world } from './routes/world';
 import { construction } from './routes/construction';
 import { bank, inventory, jobs, shops } from './routes/economy';
 import { exchange, market, trades } from './routes/trade';
+import { orgs } from './routes/orgs';
+import { premium } from './routes/premium';
+import { bot } from './routes/bot';
+import { admin } from './routes/admin';
+import { appeals, friends, interiors, notifications, players, reports } from './routes/social';
+import { cities } from './routes/cities';
+import { championships, rankings, rewards, seasons } from './routes/rankings';
 
 export interface AppOptions {
   /** Injectable clock (tests). Server time is the only authority for game time. */
@@ -67,6 +74,21 @@ export function createApp(opts: AppOptions = {}) {
   api.route('/market', market);
   api.route('/exchange', exchange);
   api.route('/trades', trades);
+  api.route('/orgs', orgs);
+  api.route('/premium', premium);
+  api.route('/telegram', bot);
+  api.route('/admin', admin);
+  api.route('/players', players);
+  api.route('/friends', friends);
+  api.route('/notifications', notifications);
+  api.route('/reports', reports);
+  api.route('/appeals', appeals);
+  api.route('/interiors', interiors);
+  api.route('/cities', cities);
+  api.route('/rankings', rankings);
+  api.route('/seasons', seasons);
+  api.route('/rewards', rewards);
+  api.route('/championships', championships);
 
   app.route(`/api/${API_VERSION}`, api);
   return app;

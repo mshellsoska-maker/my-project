@@ -76,7 +76,7 @@ export function toBuildingDTO(r: BRow, now: number): BuildingDTO {
   };
 }
 
-async function cityList(db: Db): Promise<CityDTO[]> {
+export async function cityList(db: Db): Promise<CityDTO[]> {
   const rows = await db
     .prepare(
       `SELECT c.*, (SELECT name FROM player_profiles WHERE user_id = c.founder_user_id) AS founder_name,
