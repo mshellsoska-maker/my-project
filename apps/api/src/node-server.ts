@@ -32,4 +32,4 @@ const app = createApp();
 const port = Number(process.env.PORT ?? 8787);
 serve({ fetch: (req) => app.fetch(req, env), port });
 setInterval(() => void runCron(env, Date.now()).catch((e) => console.error('cron', e)), 60_000);
-console.log(`PARALLEL dev API on http://localhost:${port}/api/v1 (db: ${dbPath})`);
+console.info(`PARALLEL dev API on http://localhost:${port}/api/v1 (db: ${dbPath})`);

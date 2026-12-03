@@ -12,14 +12,14 @@ describe('world generator', () => {
   it('is deterministic for the same seed and coordinates', () => {
     const a = generateChunk(WORLD_SEED, 3, -2, wild);
     const b = generateChunk(WORLD_SEED, 3, -2, wild);
-    expect(Buffer.from(a.tiles).equals(Buffer.from(b.tiles))).toBe(true);
+    expect(Array.from(a.tiles)).toEqual(Array.from(b.tiles));
     expect(a.objects).toEqual(b.objects);
     expect(a.biome).toBe(b.biome);
   });
   it('differs across seeds', () => {
     const a = generateChunk(1, 5, 5, wild);
     const b = generateChunk(2, 5, 5, wild);
-    expect(Buffer.from(a.tiles).equals(Buffer.from(b.tiles))).toBe(false);
+    expect(Array.from(a.tiles)).not.toEqual(Array.from(b.tiles));
   });
   it('produces varied biomes far away', () => {
     const seen = new Set<string>();

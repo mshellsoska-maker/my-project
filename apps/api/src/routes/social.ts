@@ -271,7 +271,7 @@ interiors.put('/mine', async (c) => {
   const occupied = new Set<string>();
   for (const it of body.items) {
     const def = getItem(it.itemId);
-    if (!def || def.category !== 'decoration') fail(ErrorCode.BAD_REQUEST, `${it.itemId} is not furniture`);
+    if (!def || (def.category !== 'decoration' && def.category !== 'furniture')) fail(ErrorCode.BAD_REQUEST, `${it.itemId} is not furniture`);
     const cell = `${it.x}:${it.y}`;
     if (occupied.has(cell)) fail(ErrorCode.BAD_REQUEST, 'Two items in one cell');
     occupied.add(cell);
