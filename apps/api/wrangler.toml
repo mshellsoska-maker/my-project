@@ -4,6 +4,8 @@
 # See docs/DEPLOYMENT.md. Do not deploy without the owner's permission.
 name = "parallel"
 main = "src/index.ts"
+# Cloudflare account (an identifier, not a secret).
+account_id = "d228a0deeff88ff1fd0118b6ca02ccb3"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
