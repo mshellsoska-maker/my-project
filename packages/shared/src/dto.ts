@@ -96,6 +96,8 @@ export interface BuildingDTO {
   /** Progress 0..1 while under construction (funding + build time). */
   progress?: number;
   projectId?: number | null;
+  /** Headquarters of the owning organization. */
+  hq?: boolean;
 }
 
 export interface PlotDTO {
@@ -236,6 +238,8 @@ export interface OrgDTO {
   reputation: number;
   createdAt: number;
   cityId: number | null;
+  /** The organization's headquarters building (null for organizations founded before HQs existed). */
+  hq: { buildingId: number; x: number; y: number; type: string } | null;
 }
 
 export interface ProjectDTO {

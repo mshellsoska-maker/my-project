@@ -105,7 +105,9 @@ export async function interiorAccess(c: Context<AppEnv>, id: number, unitQuery: 
   const working = p
     ? !!(await db.prepare("SELECT 1 AS x FROM job_shifts WHERE user_id = ? AND building_id = ? AND status = 'active' AND expires_at >= ?").bind(p.user.id, id, now).first())
     : false;
-  const role: RtRole = editor ? 'owner' : working ? 'worker' : 'visitor';
+  // members of the owning organization are staff in its buildings (headquarters, offices, shops)
+  const member = !!p && b.owner_type === 'org' && p.profile.org_id === b.owner_id;
+  const role: RtRole = editor ? 'owner' : working || member ? 'worker' : 'visitor';
   // public halls are open to everyone; staff rooms to people on a shift here and the owner; offices and vaults
   // to the owner (and managers acting for an owning organization)
   const rooms = (plan?.rooms ?? []).filter((r) => r.access === 'public' || r.access === 'private' || (r.access === 'staff' && role !== 'visitor') || role === 'owner').map((r) => r.id);

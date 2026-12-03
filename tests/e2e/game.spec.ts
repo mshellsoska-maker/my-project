@@ -176,3 +176,29 @@ test('two players inside the same building see each other and talk with quick me
   await expect(a.getByLabel('Interior')).toHaveAttribute('data-people', '1');
   expect([...errA, ...errB]).toEqual([]);
 });
+
+test('founding an organization puts up its headquarters, which members can enter', async ({ page }) => {
+  const name = `Boss${Date.now() % 100000}`;
+  const errors = await enter(page, name);
+  // test-only shortcut on the local E2E database: level 5 and some savings (the API enforces both)
+  const { DatabaseSync } = await import('node:sqlite');
+  const db = new DatabaseSync('.data/e2e.sqlite');
+  const u = db.prepare('SELECT user_id FROM player_profiles WHERE name = ?').get(name) as { user_id: number };
+  db.prepare('UPDATE player_profiles SET level = 5, xp = 2000 WHERE user_id = ?').run(u.user_id);
+  db.prepare("UPDATE wallets SET balance = balance - 10000 WHERE owner_type = 'system' AND kind = 'mint'").run();
+  db.prepare("UPDATE wallets SET balance = balance + 10000 WHERE owner_type = 'user' AND owner_id = ? AND kind = 'main'").run(u.user_id);
+  db.close();
+  await page.reload();
+  await expect(page.locator('nav')).toBeVisible({ timeout: 20_000 });
+  await nav(page, 'More');
+  await page.getByText('Organization', { exact: true }).click();
+  await page.getByPlaceholder(/name/i).fill(`Corp ${Date.now() % 100000}`);
+  await expect(page.getByText('New building')).toBeVisible();
+  await page.getByRole('button', { name: /Found organization ·/ }).click();
+  // the organization page shows its building; going in opens the interior
+  await expect(page.getByText('Headquarters', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Go in' }).click();
+  await expect(page.getByLabel('Interior')).toBeVisible();
+  await expect(page.getByLabel('Live: you see everyone inside')).toBeVisible({ timeout: 15_000 });
+  expect(errors).toEqual([]);
+});

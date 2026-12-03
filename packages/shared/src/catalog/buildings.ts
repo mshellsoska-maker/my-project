@@ -127,6 +127,8 @@ export const BUILDINGS: BuildingDef[] = [
   sys('bank', 'civic', 'bank', 3, 3, 5, ['#e6e1d6', '#d8d2c4']),
   sys('job_center', 'civic', 'office', 3, 3, 3, ['#9cc7ef', '#a9d3c5']),
   sys('business_tower', 'commercial', 'tower', 3, 3, 12, GLASS),
+  // headquarters an organization gets when it is founded without a building of its own
+  sys('org_hq', 'commercial', 'office', 3, 3, 5, GLASS),
   sys('clothing_store', 'commercial', 'shop', 2, 2, 2, PASTEL, { shop: 'clothing' }),
   sys('grocery', 'commercial', 'shop', 2, 2, 2, PASTEL, { shop: 'grocery' }),
   sys('home_store', 'commercial', 'shop', 3, 2, 2, PASTEL, { shop: 'home' }),

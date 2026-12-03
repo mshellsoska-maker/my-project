@@ -143,7 +143,14 @@ export const LogoSchema = z.object({
 export const ORG_TAGLINE_MAX = 80;
 export const ORG_ABOUT_MAX = 1000;
 export const ORG_HIRING_MAX = 6;
+/** Where an organization lives: a new building on a free plot (the nearest one, or the plot chosen) or a building the founder owns. */
+export const OrgHqSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('new'), plotId: z.number().int().positive().optional() }),
+  z.object({ kind: z.literal('building'), buildingId: z.number().int().positive() }),
+]);
+export type OrgHq = z.infer<typeof OrgHqSchema>;
 export const CreateOrgSchema = z.object({
+  hq: OrgHqSchema.default({ kind: 'new' }),
   name: PlayerNameSchema,
   type: OrgTypeSchema,
   tagline: z.string().max(ORG_TAGLINE_MAX * 2).default(''),

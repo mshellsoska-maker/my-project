@@ -5,7 +5,7 @@ import { CHUNK_SIZE, DEFAULT_CONFIG, ORG_ABOUT_MAX, ORG_HIRING_MAX, ORG_TAGLINE_
 import { serverNow } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
-import { useStore } from '../lib/store';
+import { bus, useStore } from '../lib/store';
 import { deepLink, shareLink } from '../lib/telegram';
 import { Avatar, Bar, Btn, Card, Empty, Input, ItemIcon, Num, Row, Spinner, Tabs, duration, fmt } from '../ui/kit';
 import { TaskGame } from './work';
@@ -434,6 +434,51 @@ interface OrgDetail {
   };
 }
 
+/** Where the organization lives: show it on the map, go inside; organizations from before HQs can get one. */
+function HqCard({ org, canManage }: { org: OrgDTO; canManage: boolean }) {
+  const { t } = useTranslation();
+  const open = useStore((s) => s.open);
+  const close = useStore((s) => s.close);
+  const build = useAction('POST', `/orgs/${org.id}/hq`, { invalidate: [[`/orgs/${org.id}`]], ok: '✓' });
+  if (!org.hq) {
+    if (!canManage) return null;
+    return (
+      <Card className="mb-3">
+        <div className="mb-1 text-sm font-bold">🏢 {t('org.hq')}</div>
+        <p className="mb-2 text-[12px] text-white/60">{t('org.hqMissing')}</p>
+        <Btn small className="w-full" onClick={() => build.mutate({ kind: 'new' } as never)}>
+          {t('org.hqBuild')}
+        </Btn>
+      </Card>
+    );
+  }
+  const hq = org.hq;
+  return (
+    <Card className="mb-3 flex items-center gap-2">
+      <span className="text-xl">🏢</span>
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-bold">{t('org.hq')}</div>
+        <div className="truncate text-[11.5px] text-muted">
+          {nameOf(hq.type)} · {hq.x}, {hq.y}
+        </div>
+      </div>
+      <Btn
+        small
+        tone="ghost"
+        onClick={() => {
+          close();
+          bus.dispatchEvent(new CustomEvent('focus', { detail: { x: hq.x + 1, y: hq.y + 1 } }));
+        }}
+      >
+        {t('org.hqShow')}
+      </Btn>
+      <Btn small onClick={() => open({ kind: 'interior', id: hq.buildingId })}>
+        {t('org.hqEnter')}
+      </Btn>
+    </Card>
+  );
+}
+
 function OrgView({ id }: { id: number }) {
   const { t } = useTranslation();
   const open = useStore((s) => s.open);
@@ -463,6 +508,7 @@ function OrgView({ id }: { id: number }) {
         </div>
         <OrgAbout org={d.org} full />
       </Card>
+      <HqCard org={d.org} canManage={can('manage_assets')} />
       {!priv && !me?.profile?.orgId && (
         <Btn className="mb-3 w-full" disabled={!d.org.recruiting} onClick={() => apply.mutate({} as never)}>
           {d.org.recruiting ? t('org.wantJoin') : t('org.closedBadge')}
@@ -627,6 +673,71 @@ function OrgProfileEditor({ org }: { org: OrgDTO }) {
   );
 }
 
+interface HqOptions {
+  fee: number;
+  newPlot: { id: number; x: number; y: number; price: number } | null;
+  buildings: { id: number; type: string; name: string | null; x: number; y: number }[];
+}
+
+/**
+ * Founding an organization: every organization lives in a building — a new headquarters the city puts up on the
+ * nearest free plot, or a building the founder already owns (bought business, office they built).
+ */
+function FoundOrg({ preset }: { preset: number | null }) {
+  const { t } = useTranslation();
+  const me = useStore((s) => s.me);
+  const opts = useApi<HqOptions>('/orgs/hq-options');
+  const [name, setName] = useState('');
+  const [type, setType] = useState<string>('company');
+  const [hq, setHq] = useState<number | 'new' | null>(preset);
+  const create = useAction('POST', '/orgs', { invalidate: [['/orgs/mine'], ['/orgs'], ['/orgs/hq-options']], idempotent: true, ok: '✓' });
+  const o = opts.data;
+  const founder = (me?.profile?.founderCredits ?? 0) > 0;
+  const pick = hq ?? (o?.buildings[0]?.id ?? (o?.newPlot ? 'new' : null));
+  const cost = !o || founder ? 0 : o.fee + (pick === 'new' ? (o.newPlot?.price ?? 0) : 0);
+  const choice = (key: number | 'new', title: string, sub: string) => (
+    <button key={key} onClick={() => setHq(key)} className={`flex w-full items-center gap-2 rounded-[12px] border px-3 py-2 text-left ${pick === key ? 'border-cyan bg-cyan/10' : 'border-white/10 bg-white/[0.04]'}`}>
+      <span className={`h-3.5 w-3.5 shrink-0 rounded-full border-2 ${pick === key ? 'border-cyan bg-cyan' : 'border-white/30'}`} />
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[13px] font-bold">{title}</span>
+        <span className="block truncate text-[11.5px] text-muted">{sub}</span>
+      </span>
+    </button>
+  );
+  return (
+    <Card className="mb-3">
+      <div className="mb-2 font-semibold">{t('org.create')}</div>
+      <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder={t('create.name')} />
+      <div className="scroll my-2 flex gap-1.5 overflow-x-auto">
+        {OrgTypeSchema.options.map((x) => (
+          <button key={x} onClick={() => setType(x)} className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${type === x ? 'bg-accent' : 'bg-white/10'}`}>
+            {human(x)}
+          </button>
+        ))}
+      </div>
+      <div className="mb-1 text-[11px] font-bold tracking-wider text-muted uppercase">{t('org.hq')}</div>
+      <p className="mb-2 text-[12px] leading-snug text-white/55">{t('org.hqHint')}</p>
+      {!o ? (
+        <Spinner />
+      ) : (
+        <div className="mb-2 flex flex-col gap-1.5">
+          {o.buildings.map((b) => choice(b.id, b.name ?? nameOf(b.type), t('org.hqMine', { x: b.x, y: b.y })))}
+          {o.newPlot && choice('new', t('org.hqNew'), t('org.hqNewSub', { x: o.newPlot.x, y: o.newPlot.y, n: fmt(o.newPlot.price) }))}
+          {!o.newPlot && o.buildings.length === 0 && <p className="text-[12px] text-white/60">{t('org.hqNone')}</p>}
+        </div>
+      )}
+      <Btn
+        small
+        className="w-full"
+        disabled={name.trim().length < 3 || create.isPending || pick === null}
+        onClick={() => create.mutate({ name: name.trim(), type, description: '', logo: { shape: 0, color: 0, symbol: 0 }, hq: pick === 'new' ? { kind: 'new', plotId: o?.newPlot?.id } : { kind: 'building', buildingId: pick } } as never)}
+      >
+        {t('org.create')} · {founder ? t('org.founderFree') : `${fmt(cost)} PC`}
+      </Btn>
+    </Card>
+  );
+}
+
 export function OrgScreen({ param }: { param?: string | number }) {
   const { t } = useTranslation();
   const mine = useApi<{ membership: { orgId: number } | null; invites: { id: number; org_id: number; name: string }[] }>('/orgs/mine');
@@ -634,10 +745,7 @@ export function OrgScreen({ param }: { param?: string | number }) {
   const myProf = me?.profile?.profession ?? null;
   const [filter, setFilter] = useState<'all' | 'recruiting' | 'mine'>('all');
   const list = useApi<{ items: OrgDTO[] }>(filter === 'all' ? '/orgs' : filter === 'recruiting' ? '/orgs?recruiting=1' : `/orgs?hiring=${myProf}`);
-  const [view, setView] = useState<number | null>(param ? Number(param) : null);
-  const [name, setName] = useState('');
-  const [type, setType] = useState<string>('company');
-  const create = useAction('POST', '/orgs', { invalidate: [['/orgs/mine'], ['/orgs']], idempotent: true, ok: '✓' });
+  const [view, setView] = useState<number | null>(param && !String(param).startsWith('hq:') ? Number(param) : null);
   const decide = useAction<unknown, { inviteId: number; action: string }>('POST', (v) => `/orgs/invites/${v.inviteId}/${v.action}`, { invalidate: [['/orgs/mine']] });
   if (!mine.data) return <Spinner />;
   const target = view ?? mine.data.membership?.orgId ?? null;
@@ -666,20 +774,7 @@ export function OrgScreen({ param }: { param?: string | number }) {
           </Btn>
         </Card>
       ))}
-      <Card className="mb-3">
-        <div className="mb-2 font-semibold">{t('org.create')}</div>
-        <Input value={name} onChange={(e) => setName(e.target.value)} maxLength={20} placeholder={t('create.name')} />
-        <div className="scroll my-2 flex gap-1.5 overflow-x-auto">
-          {OrgTypeSchema.options.map((o) => (
-            <button key={o} onClick={() => setType(o)} className={`shrink-0 rounded-full px-2.5 py-1 text-xs ${type === o ? 'bg-accent' : 'bg-white/10'}`}>
-              {human(o)}
-            </button>
-          ))}
-        </div>
-        <Btn small className="w-full" disabled={name.trim().length < 3 || create.isPending} onClick={() => create.mutate({ name: name.trim(), type, description: '', logo: { shape: 0, color: 0, symbol: 0 } } as never)}>
-          {t('org.create')} · {t('org.fee', { n: fmt(DEFAULT_CONFIG.orgFoundFee) })}
-        </Btn>
-      </Card>
+      <FoundOrg preset={typeof param === 'string' && param.startsWith('hq:') ? Number(param.slice(3)) : null} />
       <div className="mb-2 flex gap-1.5">
         {(myProf ? (['all', 'recruiting', 'mine'] as const) : (['all', 'recruiting'] as const)).map((f) => (
           <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 text-xs font-semibold ${filter === f ? 'bg-primary text-white' : 'bg-white/8 text-muted'}`}>

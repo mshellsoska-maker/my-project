@@ -41,13 +41,15 @@ interface BRow {
   p_status: string | null;
   p_started: number | null;
   p_complete: number | null;
+  hq: number | null;
 }
 
 const BUILDING_SELECT = `SELECT b.id, b.type, b.x, b.y, b.w, b.d, b.variant, b.level, b.status, b.name, b.owner_type, b.owner_id, b.plot_id,
   b.build_complete_at, b.project_id, ${OWNER_NAME_SQL} AS owner_name,
   (SELECT SUM(required) FROM project_requirements WHERE project_id = b.project_id) AS req,
   (SELECT SUM(contributed) FROM project_requirements WHERE project_id = b.project_id) AS got,
-  p.status AS p_status, p.build_started_at AS p_started, p.complete_at AS p_complete
+  p.status AS p_status, p.build_started_at AS p_started, p.complete_at AS p_complete,
+  (SELECT 1 FROM organizations WHERE hq_building_id = b.id AND status = 'active') AS hq
   FROM buildings b LEFT JOIN construction_projects p ON p.id = b.project_id`;
 
 export function toBuildingDTO(r: BRow, now: number): BuildingDTO {
@@ -73,6 +75,7 @@ export function toBuildingDTO(r: BRow, now: number): BuildingDTO {
     buildCompleteAt: r.p_complete ?? r.build_complete_at,
     progress,
     projectId: r.project_id,
+    ...(r.hq ? { hq: true } : {}),
   };
 }
 

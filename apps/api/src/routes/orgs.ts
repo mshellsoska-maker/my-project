@@ -13,19 +13,27 @@ import {
   ORG_TAGLINE_MAX,
   FOUNDER_CAPITAL,
   FOUNDER_ITEMS,
+  ORG_HQ_TYPE,
+  SPAWN_POINT,
+  CHUNK_SIZE,
+  OrgHqSchema,
+  canBeHq,
+  buildingOriginInLot,
+  getBuilding,
   getItem,
   getProfession,
   normalizePublicText,
   publicTextIssue,
   type OrgDTO,
+  type OrgHq,
   type OrgPermission,
 } from '@parallel/shared';
 import type { AppEnv } from '../env';
 import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
-import { json, orgWallet, profileByPublicId, userWallet } from '../lib/game';
+import { cityWallet, json, orgWallet, profileByPublicId, userWallet } from '../lib/game';
 import { SYSTEM_ROLES, membership, permGuard, requireOrgPerm } from '../lib/orgs';
-import { MINT, SINK, Tx } from '../lib/tx';
+import { MINT, SINK, Tx, type WalletRef } from '../lib/tx';
 
 export const orgs = new Hono<AppEnv>();
 
@@ -46,10 +54,15 @@ interface OrgRow {
   created_at: number;
   owner_name?: string;
   members?: number;
+  hq_building_id: number | null;
+  hq_x?: number | null;
+  hq_y?: number | null;
+  hq_type?: string | null;
 }
 
 const ORG_SELECT = `SELECT o.*, (SELECT name FROM player_profiles WHERE user_id = o.owner_user_id) AS owner_name,
-  (SELECT COUNT(*) FROM organization_members WHERE org_id = o.id) AS members FROM organizations o`;
+  (SELECT COUNT(*) FROM organization_members WHERE org_id = o.id) AS members,
+  hb.x AS hq_x, hb.y AS hq_y, hb.type AS hq_type FROM organizations o LEFT JOIN buildings hb ON hb.id = o.hq_building_id`;
 
 function orgDTO(r: OrgRow): OrgDTO {
   return {
@@ -67,6 +80,80 @@ function orgDTO(r: OrgRow): OrgDTO {
     reputation: r.reputation,
     createdAt: r.created_at,
     cityId: r.city_id,
+    hq: r.hq_building_id && r.hq_x != null && r.hq_y != null ? { buildingId: r.hq_building_id, x: r.hq_x, y: r.hq_y, type: r.hq_type ?? ORG_HQ_TYPE } : null,
+  };
+}
+
+/** Paying the city for a plot, as when a plot is bought: half to the city treasury, the rest leaves the economy. */
+function payForPlot(tx: Tx, from: WalletRef, plot: HqPlot, key: string, initiator: number) {
+  const toCity = plot.city_id ? Math.floor(plot.price / 2) : 0;
+  if (toCity) tx.transfer({ from, to: cityWallet(plot.city_id!), amount: toCity, type: 'plot_purchase', key: `${key}:city`, group: key, initiator, ref: ['plot', plot.id] });
+  tx.transfer({ from, to: SINK, amount: plot.price - toCity, type: 'plot_purchase', key, group: key, initiator, ref: ['plot', plot.id] });
+}
+
+interface HqPlot {
+  id: number;
+  x: number;
+  y: number;
+  cx: number;
+  cy: number;
+  price: number;
+  city_id: number | null;
+}
+
+/**
+ * Checks where a (new or existing) organization will live and returns the price on top of any fee and the
+ * statements that put it there. A new HQ is put up on a free plot (the chosen one or the nearest to the city
+ * centre); an owned building is handed over to the organization. Runs inside the caller's batch.
+ */
+async function prepareHq(c: Context<AppEnv>, userId: number, hq: OrgHq, orgName: string, existingOrg?: number) {
+  const db = c.var.db;
+  if (hq.kind === 'building') {
+    const b = assertFound(
+      await db.prepare('SELECT id, type, cx, cy, plot_id, owner_type, owner_id, status FROM buildings WHERE id = ?').bind(hq.buildingId).first<{ id: number; type: string; cx: number; cy: number; plot_id: number | null; owner_type: string; owner_id: number; status: string }>(),
+      'building',
+    );
+    const ownedByOrg = existingOrg !== undefined && b.owner_type === 'org' && b.owner_id === existingOrg;
+    if (!ownedByOrg && (b.owner_type !== 'user' || b.owner_id !== userId)) fail(ErrorCode.NOT_OWNER, 'Buy this building first, then found the organization in it');
+    const def = getBuilding(b.type);
+    if (!def || !canBeHq(b.type, def.category)) fail(ErrorCode.BAD_REQUEST, 'Homes, parks and public buildings cannot be headquarters');
+    if (b.status !== 'active') fail(ErrorCode.INVALID_STATE, 'Finish building it first');
+    const taken = await db.prepare("SELECT 1 AS x FROM organizations WHERE hq_building_id = ? AND status != 'dissolved'").bind(b.id).first();
+    if (taken) fail(ErrorCode.CONFLICT, 'This building is already a headquarters');
+    return {
+      price: 0,
+      plot: null as HqPlot | null,
+      apply(tx: Tx, orgId: number) {
+        tx.sql("UPDATE buildings SET owner_type = 'org', owner_id = ?, name = ?, sale_price = NULL, updated_at = ? WHERE id = ? AND owner_type = ? AND owner_id = ?", orgId, orgName, tx.now, b.id, b.owner_type, b.owner_id).assertChanged();
+        if (b.plot_id) tx.sql("UPDATE land_plots SET owner_type = 'org', owner_id = ? WHERE id = ? AND owner_type = ? AND owner_id = ?", orgId, b.plot_id, b.owner_type, b.owner_id);
+        tx.sql('UPDATE organizations SET hq_building_id = ? WHERE id = ?', b.id, orgId);
+        tx.worldChange(b.cx, b.cy, 'building_transfer', b.id);
+      },
+    };
+  }
+  const cols = 'id, x, y, cx, cy, price, city_id';
+  const plot = hq.plotId
+    ? await db.prepare(`SELECT ${cols} FROM land_plots WHERE id = ? AND status = 'available'`).bind(hq.plotId).first<HqPlot>()
+    : await db
+        .prepare(`SELECT ${cols} FROM land_plots WHERE status = 'available' AND NOT EXISTS (SELECT 1 FROM buildings WHERE plot_id = land_plots.id) ORDER BY (x + 2 - ?) * (x + 2 - ?) + (y + 2 - ?) * (y + 2 - ?), id LIMIT 1`)
+        .bind(SPAWN_POINT[0], SPAWN_POINT[0], SPAWN_POINT[1], SPAWN_POINT[1])
+        .first<HqPlot>();
+  if (!plot) return fail(ErrorCode.CONFLICT, hq.plotId ? 'This plot is no longer free' : 'No free plot for a new building right now');
+  const def = getBuilding(ORG_HQ_TYPE)!;
+  const o = buildingOriginInLot(def, plot.x, plot.y);
+  return {
+    price: plot.price,
+    plot,
+    apply(tx: Tx, orgId: number) {
+      tx.sql("UPDATE land_plots SET status = 'owned', owner_type = 'org', owner_id = ?, acquired_at = ? WHERE id = ? AND status = 'available'", orgId, tx.now, plot.id).assertChanged();
+      tx.sql(
+        `INSERT INTO buildings (type, x, y, w, d, cx, cy, plot_id, owner_type, owner_id, city_id, name, variant, level, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'org', ?, ?, ?, ?, 1, 'active', ?, ?)`,
+        def.id, o.x, o.y, def.w, def.d, Math.floor(o.x / CHUNK_SIZE), Math.floor(o.y / CHUNK_SIZE), plot.id, orgId, plot.city_id, orgName, orgId % def.palette.length, tx.now, tx.now,
+      );
+      tx.sql('UPDATE organizations SET hq_building_id = (SELECT id FROM buildings WHERE plot_id = ?) WHERE id = ?', plot.id, orgId);
+      tx.worldChange(plot.cx, plot.cy, 'plot_sold', plot.id);
+    },
   };
 }
 
@@ -109,6 +196,24 @@ function cleanAbout(raw: string | undefined, max: number, lines: number): string
   if (issue) fail(ErrorCode.TEXT_REJECTED, 'This text cannot be published', { field: max === ORG_TAGLINE_MAX ? 'tagline' : 'description', reason: issue });
   return v;
 }
+
+/** Choices for headquarters: the free plot a new building would go on (and its price), and buildings you own that qualify. */
+orgs.get('/hq-options', async (c) => {
+  const u = requireUser(c);
+  const db = c.var.db;
+  const [plot, mine] = await Promise.all([
+    db
+      .prepare(`SELECT id, x, y, price FROM land_plots WHERE status = 'available' AND NOT EXISTS (SELECT 1 FROM buildings WHERE plot_id = land_plots.id) ORDER BY (x + 2 - ?) * (x + 2 - ?) + (y + 2 - ?) * (y + 2 - ?), id LIMIT 1`)
+      .bind(SPAWN_POINT[0], SPAWN_POINT[0], SPAWN_POINT[1], SPAWN_POINT[1])
+      .first<{ id: number; x: number; y: number; price: number }>(),
+    db.prepare("SELECT id, type, name, x, y FROM buildings WHERE owner_type = 'user' AND owner_id = ? AND status = 'active' ORDER BY id LIMIT 50").bind(u.id).all<{ id: number; type: string; name: string | null; x: number; y: number }>(),
+  ]);
+  const buildings = (mine.results ?? []).filter((b) => {
+    const def = getBuilding(b.type);
+    return !!def && canBeHq(b.type, def.category);
+  });
+  return c.json({ fee: c.var.cfg.orgFoundFee, newPlot: plot ?? null, buildings });
+});
 
 orgs.get('/mine', async (c) => {
   const u = requireUser(c);
@@ -173,13 +278,18 @@ orgs.post('/', async (c) => {
   if (!founder && p.profile.level < 2) fail(ErrorCode.LEVEL_TOO_LOW, 'Requires level 2');
   if (await membership(db, p.user.id)) fail(ErrorCode.INVALID_STATE, 'Leave your current organization first');
   const key = idempotencyKey(c, 'org_found');
+  const hq = await prepareHq(c, p.user.id, body.hq, body.name);
   const orgId = '(SELECT id FROM organizations WHERE owner_user_id = ? ORDER BY id DESC LIMIT 1)';
   // Explicit id so the founder capital can be addressed in the same batch; a concurrent founding that took the
   // same id makes this batch fail as a whole (409, try again).
   const newId = ((await db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS id FROM organizations').first<{ id: number }>())?.id ?? 1) as number;
   const tx = new Tx(db, now);
+  // the founder pack covers the fee and the plot of a new headquarters
   if (founder) tx.sql('UPDATE player_profiles SET founder_credits = founder_credits - 1 WHERE user_id = ? AND founder_credits > 0', p.user.id).assertChanged();
-  else tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: cfg.orgFoundFee, type: 'org_fee', key, initiator: p.user.id, memo: body.name });
+  else {
+    tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: cfg.orgFoundFee, type: 'org_fee', key, initiator: p.user.id, memo: body.name });
+    if (hq.plot && hq.price > 0) payForPlot(tx, userWallet(p.user.id), hq.plot, `${key}:plot`, p.user.id);
+  }
   tx.sql(
     'INSERT INTO organizations (id, name, name_lower, type, tagline, description, logo, owner_user_id, city_id, created_at, about_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     newId, body.name, body.name.toLowerCase(), body.type, tagline, about, JSON.stringify(body.logo), p.user.id, p.profile.city_id, now, tagline || about ? now : null,
@@ -191,14 +301,40 @@ orgs.post('/', async (c) => {
   );
   tx.sql(`INSERT INTO organization_members (user_id, org_id, role_id, joined_at) VALUES (?, ${orgId}, (SELECT id FROM organization_roles WHERE org_id = ${orgId} AND rank = 100), ?)`, p.user.id, p.user.id, p.user.id, now);
   tx.sql(`UPDATE player_profiles SET org_id = ${orgId}, updated_at = ? WHERE user_id = ?`, p.user.id, now, p.user.id);
-  tx.sql(`INSERT INTO organization_log (org_id, actor_user_id, action, data, created_at) VALUES (${orgId}, ?, 'founded', ?, ?)`, p.user.id, p.user.id, JSON.stringify({ founder }), now);
+  tx.sql(`INSERT INTO organization_log (org_id, actor_user_id, action, data, created_at) VALUES (${orgId}, ?, 'founded', ?, ?)`, p.user.id, p.user.id, JSON.stringify({ founder, hq: body.hq.kind }), now);
+  hq.apply(tx, newId);
   if (founder) {
     tx.transfer({ from: MINT, to: orgWallet(newId), amount: FOUNDER_CAPITAL, type: 'founder_capital', key: `founder:${newId}`, initiator: p.user.id, provenance: 'purchased', ref: ['org', newId] });
     for (const [item, qty] of Object.entries(FOUNDER_ITEMS)) tx.addItem({ type: 'org', id: newId }, item, qty, 'purchased');
   }
-  await tx.commit({ onCheck: ErrorCode.INSUFFICIENT_FUNDS, onUnique: ErrorCode.NAME_TAKEN, message: `Not enough PC (fee ${cfg.orgFoundFee}) or name taken` });
+  await tx.commit({ onCheck: ErrorCode.INSUFFICIENT_FUNDS, onUnique: ErrorCode.NAME_TAKEN, message: `Not enough PC (fee ${cfg.orgFoundFee}${hq.price ? ` + plot ${hq.price}` : ''}) or name taken` });
   const o = await db.prepare(`${ORG_SELECT} WHERE o.owner_user_id = ? ORDER BY o.id DESC LIMIT 1`).bind(p.user.id).first<OrgRow>();
   return c.json({ org: orgDTO(o!) }, 201);
+});
+
+/**
+ * Headquarters for an organization founded before every organization had one (or that lost it): a new building
+ * on a free plot paid from the organization's funds, or a building the organization or its manager owns.
+ */
+orgs.post('/:id/hq', async (c) => {
+  requireActive(c);
+  const body = await parseBody(c, OrgHqSchema);
+  const o = await loadOrg(c);
+  const u = requireUser(c);
+  await requireOrgPerm(c.var.db, u.id, 'manage_assets', o.id);
+  if (o.hq_building_id) fail(ErrorCode.INVALID_STATE, 'The organization already has headquarters');
+  const hq = await prepareHq(c, u.id, body, o.name, o.id);
+  const key = idempotencyKey(c, `org_hq:${o.id}`);
+  const tx = new Tx(c.var.db, c.var.now);
+  const guard = permGuard(u.id, o.id, 'manage_assets');
+  tx.assert(guard.sql, ...guard.params);
+  tx.assert('EXISTS (SELECT 1 FROM organizations WHERE id = ? AND hq_building_id IS NULL)', o.id);
+  if (hq.plot && hq.price > 0) payForPlot(tx, orgWallet(o.id), hq.plot, key, u.id);
+  hq.apply(tx, o.id);
+  orgLog(tx, o.id, u.id, 'hq_set', { kind: body.kind });
+  await tx.commit({ onCheck: ErrorCode.INSUFFICIENT_FUNDS, message: `The organization needs ${hq.price} PC for the plot` });
+  const r = await c.var.db.prepare(`${ORG_SELECT} WHERE o.id = ?`).bind(o.id).first<OrgRow>();
+  return c.json({ org: orgDTO(r!) });
 });
 
 /**
@@ -454,6 +590,7 @@ orgs.post('/:id/dissolve', async (c) => {
   tx.sql("DELETE FROM inventory WHERE owner_type = 'org' AND owner_id = ?", o.id);
   tx.sql("UPDATE buildings SET owner_type = 'user', owner_id = ?, updated_at = ? WHERE owner_type = 'org' AND owner_id = ?", u.id, now, o.id);
   tx.sql("UPDATE land_plots SET owner_type = 'user', owner_id = ? WHERE owner_type = 'org' AND owner_id = ?", u.id, o.id);
+  tx.sql('UPDATE organizations SET hq_building_id = NULL WHERE id = ?', o.id);
   tx.sql(`INSERT INTO notifications (user_id, kind, payload, created_at) SELECT user_id, 'org_dissolved', ?, ? FROM organization_members WHERE org_id = ? AND user_id <> ?`, JSON.stringify({ org: o.name }), now, o.id, u.id);
   tx.sql('UPDATE player_profiles SET org_id = NULL WHERE org_id = ?', o.id);
   tx.sql('DELETE FROM organization_members WHERE org_id = ?', o.id);

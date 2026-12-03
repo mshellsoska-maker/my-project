@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bike, Building2, Bus, Car, DoorOpen, FastForward, Footprints, Hammer, Sparkles, Car as Taxi } from 'lucide-react';
-import { BUILDINGS, RECIPES, getBuilding, interiorFor, isHomeType, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
+import { BUILDINGS, RECIPES, canBeHq, getBuilding, interiorFor, isHomeType, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
 import { post, serverNow } from '../lib/api';
 import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
@@ -284,6 +284,7 @@ export function BuildingSheet({ id }: { id: number }) {
             <span className="chip pl-2 text-muted">
               {t('common.owner')}: <span className="text-text">{b.owner.name ?? 'PARALLEL'}</span>
             </span>
+            {b.hq && <span className="chip pl-2 text-cyan">🏢 {t('org.hq')}</span>}
           </div>
           {q.data?.org && (
             <button onClick={() => open({ kind: 'screen', screen: 'org', param: q.data!.org!.id })} className="mb-2.5 block w-full rounded-[14px] border border-primary/25 bg-primary/10 px-3 py-2 text-left">
@@ -327,6 +328,14 @@ export function BuildingSheet({ id }: { id: number }) {
           )}
           {mine && b.status === 'active' && <ProductionPanel b={b} batch={q.data?.batch ?? null} />}
           {b.status === 'active' && <BusinessPanel id={id} />}
+          {mine && b.status === 'active' && !me?.profile?.orgId && def && canBeHq(b.type, def.category) && (
+            <Card className="mt-3">
+              <p className="mb-2 text-[12.5px] text-white/65">{t('org.hereHint')}</p>
+              <Btn small className="w-full" onClick={() => open({ kind: 'screen', screen: 'org', param: `hq:${id}` })}>
+                🏢 {t('org.foundHere')}
+              </Btn>
+            </Card>
+          )}
           <div className="mt-4 flex justify-end">
             <button className="text-xs text-white/40" onClick={() => open({ kind: 'screen', screen: 'report', param: `building:${id}` })}>
               ⚑ {t('report.title')}

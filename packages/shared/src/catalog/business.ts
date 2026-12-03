@@ -36,3 +36,14 @@ export const WAGE_PM = { min: 500, max: 1500, default: 1000 } as const;
 
 /** Wallet "till" of a business: money from customers, wages come out of it. */
 export const TILL_KIND = 'till';
+
+/**
+ * Organization headquarters. Every organization has a building: a new one the city puts up on a free plot when
+ * the organization is founded, or a building the founder already owns (a bought business, an office they built).
+ * Homes, parks and civic buildings cannot be headquarters.
+ */
+export const ORG_HQ_TYPE = 'org_hq';
+const HQ_CATEGORIES = new Set(['commercial', 'industrial', 'storage']);
+export function canBeHq(type: string, category: string): boolean {
+  return HQ_CATEGORIES.has(category) && !CIVIC_TYPES.includes(type);
+}
