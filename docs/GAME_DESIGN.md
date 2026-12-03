@@ -1,0 +1,43 @@
+# Game design
+
+## Core loop
+Work a shift (mini-task) → earn PC + XP → buy food/clothes/materials → buy a plot and build → produce goods and
+earn income → trade on the market/exchange → fund expansion and city projects → climb monthly rankings and the
+season track → repeat with higher professions and bigger buildings.
+
+## Character
+Name (3–20 chars), language, appearance editor (skin, hair, top, bottom, shoes, hat, glasses, accessory, colours);
+some styles are unlocked by owned clothing items. Level and XP, energy (100, regenerates 1 per 90 s, faster with a
+home), profession with its own level.
+
+## Professions & mini-tasks
+16 professions (courier, seller, warehouse worker, farmer, factory worker, builder, driver, mechanic, logistician,
+designer, accountant, programmer, …) unlocked by level and tied to workplaces. A shift is one of four skill tasks,
+generated from a server seed and scored on the server:
+- **sort** — put items into the matching bins; **route** — shortest delivery order on a grid;
+- **cashier** — compute total and change; **sequence** — repeat a pattern on a 3×3 grid.
+Pay = base pay × score × profession-level bonus. Minimum and maximum shift duration are enforced.
+
+## World
+Nova City: a 64×64 starting city with a 16-tile street grid (sidewalk, two-lane road), civic buildings (city hall,
+bank, job center, market, construction center, bus station, shops, café, factory, warehouses, greenhouse, homes).
+Beyond it: deterministic biomes (plains, forest, hills, mountains, desert, snow, snowy pine forest, coast, lakes). Wild chunks become districts
+through funded expansion projects; cities can be founded at least 3 chunks away from others.
+Travel: walk/bicycle/bus/taxi/car with real durations computed by the server (A* on the tile map).
+Day lasts 2 real hours by default; weather is deterministic per region and time.
+
+## Buildings & production
+Player buildings: houses/cottages/apartments (home, energy regen), shops/cafés (income), workshops (sawmill,
+stoneworks, metalworks, mill, bakery, textile mill, tailor, furniture workshop), farms, lumber camps, quarries,
+warehouses, decorations. Construction takes PC + materials and real time; upgrades raise output.
+
+## Social
+Friends (requests, online status, location of friends only), blocks, privacy (public/friends/private), reports and
+appeals, direct trades, gifts, organizations (company, shop, factory, farm, construction, transport, bank, tech,
+community, club) with custom roles and permissions, treasury and shared inventory, cities with citizens, mayor,
+tax and history. Notifications in-app and via the bot (per-category opt-out).
+
+## Competition
+Monthly UTC periods with live boards and immutable snapshots; reward bands per category; F2P board excludes anyone
+who purchased that month; Supporters board recognises supporters without ranking by spend. Quarterly seasons with
+themes and a free reward track. Championships: same puzzle seed for everyone, limited attempts per day.

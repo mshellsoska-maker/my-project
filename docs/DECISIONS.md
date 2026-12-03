@@ -1,0 +1,18 @@
+# Decisions (ADR log)
+
+1. **Cloudflare Workers + D1 + Workers Assets, one Worker.** Free tier, global, no servers. Static Mini App and
+   admin are served by the same Worker; API under `/api/v1`.
+2. **Hono** for routing (small, Workers-native), **zod** for validation shared with the client.
+3. **Batch-as-transaction (`Tx` builder).** D1 has no interactive transactions; every mutation is one batch with
+   in-batch assertions (`assert_tr` trigger), CHECK and UNIQUE constraints as race guards.
+4. **Double-entry ledger** with MINT/SINK/ESCROW system wallets; invariant `SUM(balance)=0` tested.
+5. **Stateless HMAC sessions** with a per-user epoch for revocation — no session table lookups per request.
+6. **Polling, not WebSockets.** Presence/updates are polled with ETags; Durable Objects would leave the free plan
+   sooner. Revisit at scale.
+7. **Lazy + cron housekeeping** with idempotent status transitions instead of a job queue.
+8. **Deterministic world** (seeded noise) so only player changes are stored.
+9. **Procedural art** generated on canvas at runtime: zero asset licensing risk, tiny download, consistent style.
+10. **Phaser 3 for the world, React for UI.** Phaser handles thousands of sprites (Blitter for ground); React +
+    Tailwind for sheets/menus; a small event bus bridges them.
+11. **Monetization OFF by default**, owner-only flags; purchases exclude from F2P board and never give points.
+12. **Node dev server on `node:sqlite`** mirroring D1 semantics, so local dev and tests need no Cloudflare account.

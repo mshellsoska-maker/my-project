@@ -2,6 +2,7 @@
 
 "Your Second World": Telegram Mini App, persistent async multiplayer world (life sim + city builder + economy).
 Read `docs/PROGRESS.md` first — it is the single source of truth for what is done and what is next.
+Other docs: ARCHITECTURE, API, DATABASE, SECURITY, ECONOMY, GAME_DESIGN, DEPLOYMENT, TESTING, COSTS, DECISIONS, KNOWN_ISSUES, TASKS, ROADMAP, CHANGELOG, MASTER_SPEC, ASSET_LICENSES (all in `docs/`).
 
 ## Layout
 - `packages/shared` — catalog (items, buildings, professions, recipes, shops, rankings, seasons), config & feature flags, zod schemas, DTOs.
@@ -25,3 +26,7 @@ Read `docs/PROGRESS.md` first — it is the single source of truth for what is d
 
 ## Commands
 `pnpm typecheck` · `pnpm lint` · `pnpm test` · `pnpm --filter @parallel/api dev:node` (API on :8787) · `pnpm --filter @parallel/web dev`
+`pnpm --filter @parallel/admin dev` (:5174) · `pnpm dev` (all three) · `pnpm test:e2e` (local stack, fresh DB) · `pnpm deploy:dry` (bundle only, never deploys)
+
+## Deployment
+Not deployed. Only after the owner's explicit permission, with the owner's secrets (docs/DEPLOYMENT.md).

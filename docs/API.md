@@ -1,0 +1,258 @@
+# API (v1)
+
+Base path `/api/v1`. JSON in/out. Errors: `{ "error": { "code", "message", "details" } }` with codes from
+`packages/shared/src/errors.ts` (e.g. `insufficient_funds`, `not_at_location`, `feature_disabled`, `rate_limited`).
+Every response carries `X-Server-Time` (ms) so the client can sync its clock.
+
+- **Auth:** `Authorization: Bearer <session token>`. Tokens are HMAC-signed, stateless, kind `u` (game) or `a`
+  (admin), and revoked by bumping `users.session_epoch` (`POST /auth/logout-all`).
+- **Sign-in:** `POST /auth/telegram { initData }` — the server validates the Telegram `initData` HMAC with the bot
+  token and its `auth_date` freshness. `initDataUnsafe` is never trusted.
+- **Idempotency:** money-moving POSTs accept `Idempotency-Key`; the key becomes part of the ledger's unique key, so
+  a retried request cannot pay twice.
+- **Validation:** all bodies are parsed with zod schemas from `packages/shared/src/schemas.ts`.
+- **Rate limits:** per-user in-memory limits on hot endpoints (best effort per isolate) plus daily DB counters
+  for anything that grants points or money.
+- **Admin:** `/admin/*` needs an admin token (`POST /auth/admin { code }`, code from the bot's `/admin` command).
+  Access is by role → areas (`owner` all; `admin`, `moderator`, `economy` subsets). Every admin read of player
+  data and every mutation is written to the append-only audit log.
+
+## Endpoints
+`GET /api/v1/health`, `GET /api/v1/time` (in `app.ts`), and:
+
+### admin
+
+- `GET /api/v1/admin/me`
+- `GET /api/v1/admin/overview`
+- `GET /api/v1/admin/players`
+- `GET /api/v1/admin/players/:publicId`
+- `POST /api/v1/admin/players/:publicId/moderate`
+- `GET /api/v1/admin/reports`
+- `POST /api/v1/admin/reports/:id/resolve`
+- `GET /api/v1/admin/appeals`
+- `POST /api/v1/admin/appeals/:id/resolve`
+- `GET /api/v1/admin/config`
+- `PUT /api/v1/admin/flags/:key`
+- `PUT /api/v1/admin/config/:key`
+- `GET /api/v1/admin/economy`
+- `GET /api/v1/admin/periods`
+- `POST /api/v1/admin/periods/:id/close`
+- `PUT /api/v1/admin/reward-bands/:category`
+- `GET /api/v1/admin/rewards`
+- `POST /api/v1/admin/rewards/:id/decision`
+- `POST /api/v1/admin/championships`
+- `POST /api/v1/admin/championships/:id/cancel`
+- `POST /api/v1/admin/prizes`
+- `PUT /api/v1/admin/prizes/:id/status`
+- `GET /api/v1/admin/products`
+- `PUT /api/v1/admin/products/:id`
+- `GET /api/v1/admin/payments`
+- `POST /api/v1/admin/payments/:id/refund`
+- `PUT /api/v1/admin/roles/:publicId`
+- `GET /api/v1/admin/audit`
+
+### auth
+
+- `POST /api/v1/auth/telegram`
+- `POST /api/v1/auth/dev`
+- `POST /api/v1/auth/admin`
+- `POST /api/v1/auth/admin/dev`
+- `POST /api/v1/auth/logout-all`
+
+### bot
+
+- `POST /api/v1/telegram/webhook`
+
+### cities
+
+- `GET /api/v1/cities`
+- `GET /api/v1/cities/:id`
+- `POST /api/v1/cities`
+- `POST /api/v1/cities/:id/join`
+- `PUT /api/v1/cities/:id/tax`
+- `PUT /api/v1/cities/:id`
+- `POST /api/v1/cities/:id/grant`
+
+### construction
+
+- `GET /api/v1/plots/:id`
+- `POST /api/v1/plots/:id/buy`
+- `POST /api/v1/construction`
+- `GET /api/v1/projects`
+- `GET /api/v1/projects/:id`
+- `POST /api/v1/projects/:id/contribute`
+- `POST /api/v1/projects/:id/cancel`
+- `POST /api/v1/expansion`
+- `GET /api/v1/expansion/quote`
+- `POST /api/v1/buildings/:id/collect`
+- `POST /api/v1/buildings/:id/upgrade`
+- `GET /api/v1/buildings/:id/upgrade-cost`
+- `PUT /api/v1/buildings/:id/name`
+- `POST /api/v1/buildings/:id/transfer`
+- `POST /api/v1/buildings/:id/production`
+- `POST /api/v1/buildings/:id/production/collect`
+- `GET /api/v1/properties`
+
+### jobs
+
+- `GET /api/v1/jobs`
+- `POST /api/v1/jobs/profession`
+- `POST /api/v1/jobs/shift/start`
+- `POST /api/v1/jobs/shift/complete`
+- `POST /api/v1/jobs/shift/abandon`
+- `GET /api/v1/jobs/contracts`
+- `POST /api/v1/jobs/contracts/:id/deliver`
+
+### shops
+
+- `GET /api/v1/shops/:buildingId`
+- `POST /api/v1/shops/:buildingId/buy`
+- `POST /api/v1/shops/:buildingId/sell`
+
+### inventory
+
+- `GET /api/v1/inventory`
+- `POST /api/v1/inventory/use`
+- `POST /api/v1/inventory/gift`
+
+### bank
+
+- `GET /api/v1/bank`
+- `POST /api/v1/bank/transfer`
+- `POST /api/v1/bank/savings`
+
+### me
+
+- `GET /api/v1/me`
+- `PUT /api/v1/me/settings`
+- `POST /api/v1/me/onboarding`
+
+### characters
+
+- `POST /api/v1/characters`
+- `PUT /api/v1/characters/appearance`
+- `PUT /api/v1/characters/name`
+- `GET /api/v1/characters/outfits`
+- `POST /api/v1/characters/outfits`
+- `DELETE /api/v1/characters/outfits/:id`
+
+### orgs
+
+- `GET /api/v1/orgs`
+- `GET /api/v1/orgs/mine`
+- `GET /api/v1/orgs/:id`
+- `POST /api/v1/orgs`
+- `PUT /api/v1/orgs/:id`
+- `POST /api/v1/orgs/:id/roles`
+- `PUT /api/v1/orgs/:id/roles/:roleId`
+- `DELETE /api/v1/orgs/:id/roles/:roleId`
+- `POST /api/v1/orgs/:id/invites`
+- `POST /api/v1/orgs/:id/apply`
+- `POST /api/v1/orgs/invites/:inviteId/:action`
+- `PUT /api/v1/orgs/:id/members/:publicId/role`
+- `DELETE /api/v1/orgs/:id/members/:publicId`
+- `POST /api/v1/orgs/:id/leave`
+- `POST /api/v1/orgs/:id/transfer-ownership`
+- `POST /api/v1/orgs/:id/dissolve`
+- `POST /api/v1/orgs/:id/deposit`
+- `POST /api/v1/orgs/:id/withdraw`
+- `POST /api/v1/orgs/:id/items/:dir`
+
+### premium
+
+- `GET /api/v1/premium/products`
+- `GET /api/v1/premium/orders`
+- `POST /api/v1/premium/orders`
+- `POST /api/v1/premium/orders/:id/dev-complete`
+
+### rankings
+
+- `GET /api/v1/rankings`
+- `GET /api/v1/rankings/archive`
+- `GET /api/v1/rankings/archive/:periodId`
+- `GET /api/v1/rankings/hall-of-fame`
+
+### seasons
+
+- `GET /api/v1/seasons/current`
+- `POST /api/v1/seasons/claim`
+
+### rewards
+
+- `GET /api/v1/rewards`
+- `POST /api/v1/rewards/:id/claim`
+
+### championships
+
+- `GET /api/v1/championships`
+- `GET /api/v1/championships/:id`
+- `GET /api/v1/championships/:id/task`
+- `POST /api/v1/championships/:id/submit`
+
+### players
+
+- `GET /api/v1/players/search`
+- `GET /api/v1/players/:publicId`
+
+### friends
+
+- `GET /api/v1/friends`
+- `POST /api/v1/friends/request`
+- `POST /api/v1/friends/:publicId/:action`
+- `POST /api/v1/friends/:publicId/block`
+- `POST /api/v1/friends/:publicId/unblock`
+
+### notifications
+
+- `GET /api/v1/notifications`
+- `POST /api/v1/notifications/read`
+
+### reports
+
+- `POST /api/v1/reports`
+
+### appeals
+
+- `GET /api/v1/appeals`
+- `POST /api/v1/appeals`
+
+### interiors
+
+- `GET /api/v1/interiors/mine`
+- `PUT /api/v1/interiors/mine`
+- `GET /api/v1/interiors/:publicId`
+
+### market
+
+- `GET /api/v1/market/listings`
+- `GET /api/v1/market/mine`
+- `GET /api/v1/market/prices/:itemId`
+- `POST /api/v1/market/listings`
+- `POST /api/v1/market/listings/:id/buy`
+- `DELETE /api/v1/market/listings/:id`
+
+### exchange
+
+- `GET /api/v1/exchange/:itemId`
+- `POST /api/v1/exchange/orders`
+- `DELETE /api/v1/exchange/orders/:id`
+
+### trades
+
+- `GET /api/v1/trades`
+- `POST /api/v1/trades`
+- `PUT /api/v1/trades/:id`
+- `POST /api/v1/trades/:id/confirm`
+- `POST /api/v1/trades/:id/cancel`
+
+### world
+
+- `GET /api/v1/world/meta`
+- `GET /api/v1/world/updates`
+- `GET /api/v1/world/chunks`
+- `GET /api/v1/world/presence`
+- `GET /api/v1/world/buildings/:id`
+
+### travel
+
+- `POST /api/v1/travel`
