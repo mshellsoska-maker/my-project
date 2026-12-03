@@ -5,7 +5,9 @@
   "description": "PARALLEL — Your Second World. A persistent asynchronous multiplayer world for Telegram Mini Apps.",
   "type": "module",
   "packageManager": "pnpm@10.28.0",
-  "engines": { "node": ">=22.13" },
+  "engines": {
+    "node": ">=22.13"
+  },
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:api": "pnpm --filter @parallel/api dev:node",
@@ -18,7 +20,8 @@
     "test:watch": "vitest",
     "test:e2e": "playwright test --trace off",
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
-    "db:migrate:local": "pnpm --filter @parallel/api db:migrate:local"
+    "db:migrate:local": "pnpm --filter @parallel/api db:migrate:local",
+    "db:seed:gen": "tsx scripts/gen-seed.ts"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
@@ -28,6 +31,11 @@
     "globals": "^16.5.0",
     "typescript": "5.9.3",
     "typescript-eslint": "^8.74.0",
-    "vitest": "^4.1.12"
+    "vitest": "^4.1.12",
+    "tsx": "^4.20.0",
+    "@parallel/shared": "workspace:*",
+    "@parallel/economy": "workspace:*",
+    "@parallel/world-generator": "workspace:*",
+    "@parallel/game-engine": "workspace:*"
   }
 }
