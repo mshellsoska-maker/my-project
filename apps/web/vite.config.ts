@@ -4,7 +4,7 @@ import tailwindcss from '@tailwindcss/vite';
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  server: { port: 5173, host: true, proxy: { '/api': 'http://localhost:8787' } },
+  server: { port: 5173, host: true, proxy: { '/api': { target: 'http://localhost:8787', ws: true } } },
   build: {
     target: 'es2022',
     chunkSizeWarningLimit: 1600,

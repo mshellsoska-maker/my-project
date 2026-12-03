@@ -26,6 +26,7 @@ import { MINT, SINK, Tx } from '../lib/tx';
 import { getBuildingRow, type BuildingRow } from '../lib/world';
 import { canOperate } from './construction';
 import { relation } from './social';
+import type { RtRole } from '../realtime/ticket';
 
 /**
  * Homes and interiors. Every building has its own interior (planInterior, seeded by building and unit). Players buy
@@ -70,15 +71,18 @@ function homeOwnerId(b: BuildingRow, unit: number, row: InteriorRow | null): num
   return null;
 }
 
-homes.get('/buildings/:id/interior', async (c) => {
-  const id = intParam(c, 'id');
+/**
+ * Who may see a building's interior, as whom, and which of its rooms they may walk into. Used by the interior
+ * view and by the real-time ticket, so the room server enforces exactly what the API decided.
+ */
+export async function interiorAccess(c: Context<AppEnv>, id: number, unitQuery: string | undefined) {
   const db = c.var.db;
   const now = c.var.now;
   const b = assertFound(await getBuildingRow(db, id), 'building');
   const offer = homeOfferFor(b.type);
   const p = c.var.user ? await loadPlayer(c).catch(() => null) : null;
   // an apartment block without a unit: your own flat if you have one there, else the show flat
-  let unit = Number(c.req.query('unit') ?? NaN);
+  let unit = Number(unitQuery ?? NaN);
   if (!Number.isInteger(unit) || unit < 0) {
     unit = 0;
     if (p && offer?.kind === 'apartment') {
@@ -86,6 +90,7 @@ homes.get('/buildings/:id/interior', async (c) => {
       if (mine) unit = mine.unit;
     }
   }
+  if (offer && unit > offer.units) fail(ErrorCode.NOT_FOUND, 'No such apartment');
   const row = await interiorRow(c, id, unit);
   const ownerId = homeOwnerId(b, unit, row);
   const home = isHomeType(b.type);
@@ -94,9 +99,25 @@ homes.get('/buildings/:id/interior', async (c) => {
     const rel = await relation(db, p?.user.id ?? null, ownerId);
     if (!(vis === 'public' || (vis === 'friends' && rel === 'friends'))) fail(ErrorCode.FORBIDDEN, 'This home is private');
   }
-  const plan = planInterior({ type: b.type, seed: interiorSeed(id, unit), level: row?.level ?? 1, renovation: row?.renovation ?? 0, decor: json(row?.decor, {}) });
+  const planInput = { type: b.type, seed: interiorSeed(id, unit), level: row?.level ?? 1, renovation: row?.renovation ?? 0, decor: json<Record<string, string>>(row?.decor, {}) };
+  const plan = planInterior(planInput);
+  const editor = p && plan ? await editorOf(c, p, b, unit, row) : null;
+  const working = p
+    ? !!(await db.prepare("SELECT 1 AS x FROM job_shifts WHERE user_id = ? AND building_id = ? AND status = 'active' AND expires_at >= ?").bind(p.user.id, id, now).first())
+    : false;
+  const role: RtRole = editor ? 'owner' : working ? 'worker' : 'visitor';
+  // public halls are open to everyone; staff rooms to people on a shift here and the owner; offices and vaults
+  // to the owner (and managers acting for an owning organization)
+  const rooms = (plan?.rooms ?? []).filter((r) => r.access === 'public' || r.access === 'private' || (r.access === 'staff' && role !== 'visitor') || role === 'owner').map((r) => r.id);
+  return { b, offer, p, unit, row, ownerId, home, plan, planInput, editor, role, rooms };
+}
+
+homes.get('/buildings/:id/interior', async (c) => {
+  const id = intParam(c, 'id');
+  const db = c.var.db;
+  const now = c.var.now;
+  const { b, offer, p, unit, row, ownerId, home, plan, editor, role, rooms } = await interiorAccess(c, id, c.req.query('unit'));
   if (!plan) return c.json({ interior: null });
-  const editor = p ? await editorOf(c, p, b, unit, row) : null;
   // real players inside: whoever is at this building now; people on a shift here are shown at work
   const occ = await db
     .prepare(
@@ -127,6 +148,9 @@ homes.get('/buildings/:id/interior', async (c) => {
     owner,
     editor,
     occupants: people,
+    // decided by the server; the client only greys out the chips
+    role,
+    rooms,
     // a home for sale by the city (house) or free apartments in a block
     offer: null as unknown,
   };

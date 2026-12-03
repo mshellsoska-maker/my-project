@@ -37,3 +37,9 @@
 17. **One interior plan for server and client** (2026-12-03). Interiors are generated from a seed by shared code, so
     the server can check access, slots and decor against exactly what the player sees, and no layout is stored per
     building. Only what players change (level, finish, decor, visibility) is stored.
+18. **Real-time rooms on Durable Objects, one per building** (2026-12-03). Only interiors are real-time; the city
+    stays asynchronous. A SQLite-backed DO (the only kind on Workers Free) with hibernatable WebSockets holds a
+    building's live state in socket attachments; nothing per step is persisted. Access comes from a signed ticket
+    the API issues after the normal access check, so the room server never queries D1. Rooms talk with a fixed
+    list of quick messages until moderation and age rules for free text exist.
+

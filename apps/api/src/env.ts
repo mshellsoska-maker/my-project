@@ -19,6 +19,8 @@ export interface Env {
   DEV_AUTH?: string;
   WEBAPP_URL?: string;
   ASSETS?: { fetch(req: Request): Promise<Response> };
+  /** Real-time room servers (Durable Objects, one per building / apartment). */
+  ROOMS?: DurableObjectNamespace;
 }
 
 export interface UserRow {

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { openSqlite } from '@parallel/database/node';
 import { createApp } from './app';
 import type { Env } from './env';
+import { attachRealtime } from './realtime/node';
 import { runCron } from './services/cron';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '../../..');
@@ -33,6 +34,7 @@ const env: Env = {
 
 const app = createApp();
 const port = Number(process.env.PORT ?? 8787);
-serve({ fetch: (req) => app.fetch(req, env), port });
+const server = serve({ fetch: (req) => app.fetch(req, env), port });
+attachRealtime(server, env.SESSION_SECRET!);
 setInterval(() => void runCron(env, Date.now()).catch((e) => console.error('cron', e)), 60_000);
 console.info(`PARALLEL dev API on http://localhost:${port}/api/v1 (db: ${dbPath})`);

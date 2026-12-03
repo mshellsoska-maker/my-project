@@ -1,10 +1,12 @@
 /**
  * Interior renderer: one room of a building at a time, cut-away isometric view (back walls north and west, the
- * camera sits south-east). Everything is procedural (see ASSET_LICENSES.md). Players inside are real players
- * reported by the server; the local player walks with taps (cosmetic; the server only knows the building).
+ * camera sits south-east). Everything is procedural (see ASSET_LICENSES.md). Players inside are real players.
+ * Live mode: the room server (WebSocket) is the authority — it sends everyone's paths, poses, quick messages and
+ * emotes; the local player's taps are shown at once and sent to the server, which validates them.
+ * Without a connection the view falls back to the players the API reports (no movement shared).
  */
 import * as THREE from 'three';
-import { roomGrid, type Appearance, type DecorSlot, type InteriorPlan, type ObjDef, type RoomDef, getItem } from '@parallel/shared';
+import { roomGrid, type Appearance, type DecorSlot, type Emote, type InteriorPlan, type ObjAction, type ObjDef, type Pose, type RoomDef, type RtMember, getItem } from '@parallel/shared';
 import { Builder, col, tone } from './three/geo';
 import { makeCharacter, pose, type Character } from './three/character';
 import { resolveQuality } from './quality';
@@ -18,8 +20,14 @@ export interface InteriorPerson {
 }
 
 export interface InteriorEvents {
-  /** Walked through a door into another room. */
-  onDoor(to: string, door: string): void;
+  /** Walked through a door into another room (`id` = the door used). */
+  onDoor(to: string, door: string, id: string): void;
+  /** Live mode: the local player starts walking to a cell. */
+  onWalk?(x: number, y: number): void;
+  /** Live mode: the local player arrived at an object and uses it. */
+  onUse?(ob: ObjDef, action: ObjAction): void;
+  /** Tapped another player. */
+  onPerson?(id: string): void;
   onExit(): void;
   onSlot?(slot: DecorSlot): void;
   onObject?(ob: ObjDef): void;
@@ -290,7 +298,11 @@ function model(m: M, ob: ObjDef, lw: number, ld: number, accent: string, seed: n
 // ------------------------------------------------------------------ the view
 
 interface Walker {
+  id?: string;
   ch: Character;
+  bubble?: { sp: THREE.Sprite; until: number };
+  emote?: { e: Emote; t0: number; until: number };
+  pose?: Pose;
   label: THREE.Sprite;
   x: number;
   z: number;
@@ -301,7 +313,54 @@ interface Walker {
   then?: () => void;
 }
 
-function labelSprite(text: string, color: string): THREE.Sprite {
+/** Body language for emotes (arms and body; the emoji shows above the head). */
+function animateEmote(w: Walker, s: number) {
+  const ch = w.ch;
+  const e = w.emote!.e;
+  const wob = Math.sin(s * 12);
+  switch (e) {
+    case 'wave':
+    case 'cheer':
+      ch.armR.rotation.x = -2.8;
+      ch.armR.rotation.z = 0.25 + wob * 0.35;
+      if (e === 'cheer') ch.armL.rotation.x = -2.8;
+      break;
+    case 'clap': {
+      const k = Math.abs(Math.sin(s * 9));
+      ch.armL.rotation.x = ch.armR.rotation.x = -1.3;
+      ch.armL.rotation.z = -0.5 * k;
+      ch.armR.rotation.z = 0.5 * k;
+      break;
+    }
+    case 'dance':
+      ch.root.rotation.y += 0.08;
+      ch.root.position.y = Math.abs(Math.sin(s * 7)) * 0.06;
+      ch.armL.rotation.x = -1.6 + wob * 0.6;
+      ch.armR.rotation.x = -1.6 - wob * 0.6;
+      break;
+    case 'nod':
+    case 'think':
+    case 'phone':
+      ch.armR.rotation.x = -2.1;
+      ch.body.position.y = Math.sin(s * 8) * 0.01;
+      ch.body.updateMatrix();
+      break;
+    case 'shake':
+      ch.root.rotation.y += Math.sin(s * 14) * 0.04;
+      break;
+    case 'point':
+      ch.armR.rotation.x = -1.6;
+      break;
+    case 'handshake':
+      ch.armR.rotation.x = -1.2 + Math.sin(s * 10) * 0.15;
+      break;
+    case 'highfive':
+      ch.armR.rotation.x = -2.9;
+      break;
+  }
+}
+
+function labelSprite(text: string, color: string, bg = 'rgba(10,13,20,0.72)'): THREE.Sprite {
   const c = document.createElement('canvas');
   const fs = 34;
   const ctx = c.getContext('2d')!;
@@ -310,7 +369,7 @@ function labelSprite(text: string, color: string): THREE.Sprite {
   c.width = w;
   c.height = fs + 18;
   ctx.font = `700 ${fs}px system-ui, sans-serif`;
-  ctx.fillStyle = 'rgba(10,13,20,0.72)';
+  ctx.fillStyle = bg;
   ctx.beginPath();
   ctx.roundRect(0, 0, w, c.height, 14);
   ctx.fill();
@@ -342,6 +401,8 @@ export class Interior3D {
   private slotsOn = false;
   private ro: ResizeObserver;
   private down: { x: number; y: number } | null = null;
+  private liveMode = false;
+  private meId: string | null = null;
 
   constructor(
     private canvas: HTMLCanvasElement,
@@ -451,6 +512,116 @@ export class Interior3D {
     this.buildRoom(room, plan);
     this.fit();
     this.placePeople(room, plan, fromDoor, people, myLook);
+  }
+
+  // ---------------------------------------------------------------- live mode (room server)
+
+  /** Enter a room as the room server describes it: everyone (me included) where the server says they are. */
+  live(plan: InteriorPlan, roomId: string, members: RtMember[], meId: string, slots: boolean) {
+    this.liveMode = true;
+    this.meId = meId;
+    this.plan = plan;
+    this.slotsOn = slots;
+    const room = plan.rooms.find((r) => r.id === roomId) ?? plan.rooms[0]!;
+    this.room = room;
+    this.grid = roomGrid(room);
+    this.clear(this.roomGroup);
+    this.buildRoom(room, plan);
+    this.fit();
+    this.clear(this.people);
+    this.walkers = [];
+    this.me = null;
+    for (const m of members) this.join(m);
+  }
+
+  join(m: RtMember) {
+    if (!this.liveMode || !this.room || m.room !== this.room.id || this.byId(m.id)) return;
+    const first = m.path[0] ?? [0, 0];
+    const mine = m.id === this.meId;
+    const w = this.walker(m.look, mine ? '★' : m.name, mine ? '#ffd36b' : m.status === 'meeting' ? '#a5b4fc' : '#ffffff', first[0] + 0.5, first[1] + 0.5);
+    if (!w) return;
+    w.id = m.id;
+    if (mine) this.me = w;
+    w.path = m.path.slice(1).map(([x, y]) => [x, y]);
+    this.applyPose(w, m.pose, m.obj);
+  }
+
+  leave(id: string) {
+    const w = this.byId(id);
+    if (!w) return;
+    this.people.remove(w.ch.root);
+    this.walkers = this.walkers.filter((x) => x !== w);
+    if (this.me === w) this.me = null;
+  }
+
+  /** A path from the server. Mine is already being walked locally unless the server chose another goal. */
+  move(id: string, path: [number, number][]) {
+    const w = this.byId(id);
+    if (!w) return;
+    const goal = path[path.length - 1];
+    if (w === this.me) {
+      const mine = w.path[w.path.length - 1];
+      if (goal && mine && mine[0] === goal[0] && mine[1] === goal[1]) return;
+    }
+    w.sit = false;
+    w.pose = 'stand';
+    w.path = path.map(([x, y]) => [x, y]);
+  }
+
+  update(id: string, pose: Pose, obj: string | null, path: [number, number][]) {
+    const w = this.byId(id);
+    if (!w) return;
+    if (w !== this.me || pose !== 'stand') w.path = path.slice(1).map(([x, y]) => [x, y]);
+    this.applyPose(w, pose, obj);
+  }
+
+  private applyPose(w: Walker, pose: Pose, obj: string | null) {
+    w.pose = pose;
+    w.sit = false;
+    const ob = obj ? this.room?.objects.find((o) => o.id === obj) : undefined;
+    if (!ob) return;
+    const face = [0, Math.PI / 2, Math.PI, -Math.PI / 2][ob.rot]!;
+    if (pose === 'sit' || pose === 'sleep') {
+      // on the seat itself
+      w.path = [];
+      w.x = ob.x + 0.5;
+      w.z = ob.y + 0.5;
+      w.sit = true;
+      w.facing = face;
+    } else if (pose === 'work') w.facing = Math.atan2(ob.x + ob.w / 2 - w.x, ob.y + ob.d / 2 - w.z);
+  }
+
+  /** A short message above someone's head for a few seconds. */
+  say(id: string, text: string) {
+    const w = this.byId(id);
+    if (!w) return;
+    if (w.bubble) w.ch.root.remove(w.bubble.sp);
+    const sp = labelSprite(text, '#0b1220', '#ffffff');
+    sp.position.set(0, 1.0, 0);
+    sp.scale.multiplyScalar(1.15 / CHAR_SCALE);
+    w.ch.root.add(sp);
+    w.bubble = { sp, until: performance.now() + 4500 };
+  }
+
+  emote(id: string, e: Emote, icon: string) {
+    const w = this.byId(id);
+    if (!w) return;
+    const now = performance.now();
+    w.emote = { e, t0: now, until: now + (e === 'dance' ? 4000 : 2200) };
+    this.say(id, icon);
+  }
+
+  /** Walk to a door of the current room and go through (used by the room chips). */
+  useDoor(id: string): boolean {
+    const room = this.room;
+    const d = room?.doors.find((x) => x.id === id);
+    if (!room || !d) return false;
+    this.tapCell(room, d.x, d.y);
+    return true;
+  }
+
+  private byId(id: string): Walker | undefined {
+    return this.walkers.find((w) => w.id === id);
   }
 
   setSlots(on: boolean) {
@@ -750,6 +921,15 @@ export class Interior3D {
     const ndc = new THREE.Vector2(((e.clientX - rect.left) / rect.width) * 2 - 1, -((e.clientY - rect.top) / rect.height) * 2 + 1);
     const ray = new THREE.Raycaster();
     ray.setFromCamera(ndc, this.cam);
+    // another player?
+    if (this.ev.onPerson)
+      for (const h of ray.intersectObjects(this.people.children, true)) {
+        let o: THREE.Object3D | null = h.object;
+        while (o && o.parent !== this.people) o = o.parent;
+        const w = this.walkers.find((x) => x.ch.root === o);
+        if (w?.id && w !== this.me) return this.ev.onPerson(w.id);
+        if (w) break;
+      }
     // hit an object first (anything above the floor), then the floor
     const hits = ray.intersectObjects(this.roomGroup.children, false);
     let cell: [number, number] | null = null;
@@ -788,7 +968,13 @@ export class Interior3D {
     }
     const door = room.doors.find((d) => d.x === x && d.y === y);
     if (door) {
-      const go = () => (door.kind === 'exit' ? this.ev.onExit() : this.ev.onDoor(door.to, door.toDoor));
+      const go = () => (door.kind === 'exit' ? this.ev.onExit() : this.ev.onDoor(door.to, door.toDoor, door.id));
+      if (this.liveMode && door.kind !== 'exit') {
+        // the server checks you are at the door and allowed through; walk to the cell in front of it
+        const [sx, sy] = this.stepInside(room, x, y);
+        if (!this.liveWalk(sx, sy, go)) go();
+        return;
+      }
       if (!this.walkTo(x, y, go)) go();
       return;
     }
@@ -799,6 +985,17 @@ export class Interior3D {
       for (let yy = ob.y - 1; yy <= ob.y + ob.d; yy++) for (let xx = ob.x - 1; xx <= ob.x + ob.w; xx++) if (xx >= 0 && yy >= 0 && xx < room.w && yy < room.d && !this.grid[yy * room.w + xx] && ((xx >= ob.x && xx < ob.x + ob.w) || (yy >= ob.y && yy < ob.y + ob.d))) cells.push([xx, yy]);
       const me = this.me;
       cells.sort((a, b) => (me ? Math.hypot(a[0] + 0.5 - me.x, a[1] + 0.5 - me.z) - Math.hypot(b[0] + 0.5 - me.x, b[1] + 0.5 - me.z) : 0));
+      if (this.liveMode) {
+        // walk next to it; the server decides whether you may sit / use it (seats can be taken)
+        const near = cells[0];
+        const action = ob.actions[0];
+        const fire = () => {
+          if (action) this.ev.onUse?.(ob, action);
+          this.ev.onObject?.(ob);
+        };
+        if (near && !this.liveWalk(near[0], near[1], fire)) fire();
+        return;
+      }
       const target = seat ? ([ob.x, ob.y] as [number, number]) : cells[0];
       if (target)
         this.walkTo(target[0], target[1], () => {
@@ -810,7 +1007,21 @@ export class Interior3D {
         });
       return;
     }
-    if (!this.grid[y * room.w + x]) this.walkTo(x, y);
+    if (!this.grid[y * room.w + x]) {
+      if (this.liveMode) this.liveWalk(x, y);
+      else this.walkTo(x, y);
+    }
+  }
+
+  /** Walk at once on screen and tell the server (it validates and broadcasts the same path). */
+  private liveWalk(x: number, y: number, then?: () => void): boolean {
+    if (this.me) {
+      this.me.sit = false;
+      this.me.pose = 'stand';
+    }
+    const ok = this.walkTo(x, y, then);
+    if (ok) this.ev.onWalk?.(x, y);
+    return ok;
   }
 
   // ---------------------------------------------------------------- loop
@@ -851,6 +1062,23 @@ export class Interior3D {
       w.ch.root.rotation.y += ((((w.facing - w.ch.root.rotation.y + Math.PI) % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2) - Math.PI) * Math.min(1, dt * 12);
       if (w.sit) {
         w.ch.legL.rotation.x = w.ch.legR.rotation.x = -1.4;
+        if (w.pose === 'sleep') w.ch.root.rotation.x = -Math.PI / 2.4;
+      } else w.ch.root.rotation.x = 0;
+      const now = performance.now();
+      if (!moving && w.pose === 'work') {
+        // typing / working with the hands
+        const k = Math.sin(t / 110);
+        w.ch.armL.rotation.x = -1.1 + k * 0.15;
+        w.ch.armR.rotation.x = -1.1 - k * 0.15;
+      }
+      if (w.emote) {
+        if (now > w.emote.until) w.emote = undefined;
+        else animateEmote(w, (now - w.emote.t0) / 1000);
+      }
+      if (w.bubble && now > w.bubble.until) {
+        w.ch.root.remove(w.bubble.sp);
+        (w.bubble.sp.material as THREE.SpriteMaterial).map?.dispose();
+        w.bubble = undefined;
       }
     }
     this.r.render(this.scene, this.cam);

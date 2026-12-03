@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowLeft, Eye, Hammer, Home, Paintbrush, Sofa, Users, X } from 'lucide-react';
-import { fitsSlot, planInterior, type Appearance, type DecorSlot, type InteriorPlan, type RoomDef } from '@parallel/shared';
+import { ArrowLeft, Eye, Hammer, Home, MessageCircle, Paintbrush, Smile, Sofa, Users, X } from 'lucide-react';
+import { EMOTES, PAIRED_EMOTES, QUICK_MESSAGES, fitsSlot, planInterior, type Appearance, type DecorSlot, type Emote, type InteriorPlan, type PublicProfileDTO, type RoomDef, type RtMember, type ServerMsg } from '@parallel/shared';
 import { Interior3D, type InteriorPerson } from '../game/Interior3D';
 import { useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
+import { RtClient, type RtState } from '../lib/rt';
 import { useStore } from '../lib/store';
-import { Btn, ItemIcon, Spinner, fmt } from '../ui/kit';
+import { Avatar, Btn, ItemIcon, Spinner, fmt } from '../ui/kit';
+import { ShopPanel } from './market';
+import { BankScreen } from './more';
 
 type Cost = { pc: number; items: Record<string, number> };
 export interface InteriorDTO {
@@ -27,16 +30,51 @@ export interface InteriorDTO {
   costs?: { upgrade: Cost | null; renovate: Cost | null };
   regenPct?: number;
   sellBack?: number | null;
+  role?: 'owner' | 'worker' | 'visitor';
+  rooms?: string[];
 }
 
 const human = (s: string) => s.replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
-/** Who may walk into a room: public rooms for all; staff rooms for people working here and the owner. */
+const EMOTE_ICON: Record<Emote, string> = { wave: '👋', clap: '👏', dance: '💃', nod: '👍', shake: '👎', point: '👉', think: '🤔', phone: '📱', cheer: '🎉', handshake: '🤝', highfive: '🙌' };
+const SOLO_EMOTES = EMOTES.filter((e) => !PAIRED_EMOTES.includes(e));
+
+/** Fallback without a live connection: public rooms for all; staff rooms per the server's list. */
 function canEnter(room: RoomDef, d: InteriorDTO): boolean {
-  if (room.access === 'public' || room.access === 'private') return true;
-  if (d.editor) return true;
-  if (room.access === 'staff') return d.occupants.some((o) => o.me && o.role === 'worker');
-  return false;
+  return d.rooms ? d.rooms.includes(room.id) : room.access === 'public' || room.access === 'private';
+}
+
+/** Next door to take from room `from` towards room `to` (rooms form a small graph). */
+function routeDoor(plan: InteriorPlan, from: string, to: string): string | null {
+  const prev = new Map<string, [string, string]>();
+  const q = [from];
+  const seen = new Set([from]);
+  while (q.length) {
+    const r = q.shift()!;
+    if (r === to) break;
+    for (const d of plan.rooms.find((x) => x.id === r)?.doors ?? [])
+      if (d.kind !== 'exit' && !seen.has(d.to)) {
+        seen.add(d.to);
+        prev.set(d.to, [r, d.id]);
+        q.push(d.to);
+      }
+  }
+  let cur = to;
+  let door: string | null = null;
+  while (prev.has(cur)) {
+    const [r, d] = prev.get(cur)!;
+    door = d;
+    if (r === from) return door;
+    cur = r;
+  }
+  return null;
+}
+
+interface LiveState {
+  room: string;
+  you: string;
+  members: RtMember[];
+  presence: Record<string, number>;
 }
 
 export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
@@ -46,7 +84,7 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   const toast = useStore((s) => s.toast);
   const me = useStore((s) => s.me);
   const path = `/buildings/${id}/interior${unit !== undefined ? `?unit=${unit}` : ''}`;
-  const q = useApi<{ interior: InteriorDTO | null }>(path, { refetchInterval: 15_000 });
+  const q = useApi<{ interior: InteriorDTO | null }>(path, { refetchInterval: 30_000 });
   const d = q.data?.interior ?? null;
   // rebuild the plan only when what shapes it changes (the poll returns a new object every time)
   const planKey = d ? JSON.stringify([d.type, d.seed, d.level, d.renovation, d.decor]) : '';
@@ -59,10 +97,20 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   const [edit, setEdit] = useState(false);
   const [slot, setSlot] = useState<DecorSlot | null>(null);
   const [panel, setPanel] = useState(false);
+  const [rtState, setRtState] = useState<RtState>('connecting');
+  const [liveSt, setLiveSt] = useState<LiveState | null>(null);
+  const [tray, setTray] = useState<'say' | 'emote' | null>(null);
+  const [person, setPerson] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ from: string; name: string; e: Emote } | null>(null);
+  const [use, setUse] = useState<{ action: string } | null>(null);
+  // the last few room messages as text too: easy to miss a bubble, and screen readers can't see one
+  const [log, setLog] = useState<{ k: number; name: string; text: string }[]>([]);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<Interior3D | null>(null);
-  const live = useRef({ d, plan, edit });
-  live.current = { d, plan, edit };
+  const rt = useRef<RtClient | null>(null);
+  const goal = useRef<string | null>(null);
+  const live = useRef({ d, plan, edit, liveSt });
+  live.current = { d, plan, edit, liveSt };
   const leave = () => (useStore.getState().sheet?.kind === 'interior' ? open({ kind: 'building', id }) : close());
 
   const handlers = useRef({ leave, toast, t });
@@ -70,8 +118,9 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   useEffect(() => {
     if (!canvas.current) return;
     const v = new Interior3D(canvas.current, {
-      onDoor: (to, door) => {
-        const { d: dd, plan: pp } = live.current;
+      onDoor: (to, door, doorId) => {
+        const { d: dd, plan: pp, liveSt: ls } = live.current;
+        if (ls && rt.current) return rt.current.send({ t: 'door', id: doorId });
         const target = pp?.rooms.find((r) => r.id === to);
         if (!target || !dd) return;
         if (!canEnter(target, dd)) return handlers.current.toast(handlers.current.t('interior.staffOnly'), 'info');
@@ -79,6 +128,9 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
       },
       onExit: () => handlers.current.leave(),
       onSlot: (s) => setSlot(s),
+      onWalk: (x, y) => rt.current?.send({ t: 'move', to: [x, y] }),
+      onUse: (ob, action) => rt.current?.send({ t: 'interact', obj: ob.id, action }),
+      onPerson: (pid) => setPerson(pid),
     });
     view.current = v;
     return () => {
@@ -87,17 +139,95 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
     };
   }, []);
 
-  const roomId = room?.id ?? plan?.entry.room ?? '';
+  // the live room server: everyone inside sees everyone else move, talk and react
+  useEffect(() => {
+    const c = new RtClient(id, unit, (m) => onServer(m), setRtState);
+    rt.current = c;
+    return () => {
+      c.stop();
+      rt.current = null;
+    };
+  }, [id, unit]);
+
+  const onServer = (m: ServerMsg) => {
+    const v = view.current;
+    const { t: tt, toast: say } = handlers.current;
+    switch (m.t) {
+      case 'welcome':
+        return setLiveSt({ room: m.room, you: m.you, members: m.members, presence: m.presence });
+      case 'room_enter': {
+        setLiveSt((s) => (s ? { ...s, room: m.room, members: m.members } : s));
+        // walking somewhere through several rooms (room chips): keep going
+        const pp = live.current.plan;
+        if (goal.current && pp) {
+          if (goal.current === m.room) goal.current = null;
+          else setTimeout(() => {
+            const next = goal.current && routeDoor(pp, m.room, goal.current);
+            if (next) view.current?.useDoor(next);
+          }, 350);
+        }
+        return;
+      }
+      case 'player_join':
+        v?.join(m.m);
+        return setLiveSt((s) => (s ? { ...s, members: [...s.members.filter((x) => x.id !== m.m.id), m.m] } : s));
+      case 'player_leave':
+        v?.leave(m.id);
+        return setLiveSt((s) => (s ? { ...s, members: s.members.filter((x) => x.id !== m.id) } : s));
+      case 'player_move':
+        return v?.move(m.id, m.path);
+      case 'player_update':
+        return v?.update(m.id, m.pose, m.obj, m.path);
+      case 'chat_message': {
+        const text = tt(`rt.quick.${m.q}`);
+        v?.say(m.id, text);
+        const k = m.at + Math.random();
+        setLog((l) => [...l.slice(-2), { k, name: m.name, text }]);
+        setTimeout(() => setLog((l) => l.filter((x) => x.k !== k)), 9000);
+        return;
+      }
+      case 'player_emote':
+        return v?.emote(m.id, m.e, EMOTE_ICON[m.e]);
+      case 'emote_request':
+        return setAsk({ from: m.from, name: m.name, e: m.e });
+      case 'emote_declined':
+        return say(tt('rt.declined'), 'info');
+      case 'presence_update':
+        return setLiveSt((s) => (s ? { ...s, presence: m.rooms } : s));
+      case 'open':
+        return setUse({ action: m.action });
+      case 'exit':
+        return handlers.current.leave();
+      case 'error':
+        if (m.code === 'no_access') {
+          goal.current = null;
+          return say(tt('interior.staffOnly'), 'info');
+        }
+        if (m.code === 'busy') return say(tt('rt.busy'), 'info');
+        return;
+      case 'kick':
+        if (m.reason === 'replaced') say(tt('rt.replaced'), 'info');
+        return;
+    }
+  };
+
+  const roomId = liveSt?.room ?? room?.id ?? plan?.entry.room ?? '';
   const from = room?.from ?? null;
   const look = (me?.profile?.appearance as Appearance | undefined) ?? null;
-  // redraw on a room change, a new plan or when people come and go — not on every poll
+  // offline view: redraw on a room change, a new plan or when people come and go — not on every poll
   const peopleKey = d ? d.occupants.map((o) => `${o.publicId}:${o.role}`).join(',') : '';
   useEffect(() => {
-    const { d: dd, plan: pp, edit: ed } = live.current;
+    const { d: dd, plan: pp, edit: ed, liveSt: ls } = live.current;
     if (!pp || !dd || !view.current) return;
-    view.current.show(pp, roomId, from ?? pp.entry.door, dd.occupants, look, ed);
-  }, [plan, roomId, from, peopleKey, look]);
+    if (ls) view.current.live(pp, ls.room, ls.members, ls.you, ed);
+    else view.current.show(pp, roomId, from ?? pp.entry.door, dd.occupants, look, ed);
+    // members join/leave incrementally in live mode; a full redraw only on a new room or plan
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [plan, roomId, from, liveSt ? 'live' : peopleKey, look, !!liveSt]);
   useEffect(() => view.current?.setSlots(edit), [edit]);
+  useEffect(() => {
+    if (rtState === 'offline') setLiveSt(null);
+  }, [rtState]);
 
   if (q.error) {
     return (
@@ -114,9 +244,20 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   }
   const current = plan?.rooms.find((r) => r.id === roomId);
   const title = d ? (d.name ?? nameOf(d.type)) : '…';
+  const inside = liveSt ? Object.values(liveSt.presence).reduce((a, b) => a + b, 0) : (d?.occupants.length ?? 0);
+  const goRoom = (rid: string) => {
+    if (!liveSt || !plan) return setRoom({ id: rid, from: null });
+    if (rid === liveSt.room) return;
+    const next = routeDoor(plan, liveSt.room, rid);
+    if (!next) return;
+    goal.current = rid;
+    view.current?.useDoor(next);
+  };
+  const others = liveSt?.members.filter((m) => m.id !== liveSt.you) ?? [];
+  const target = person ? liveSt?.members.find((m) => m.id === person) : undefined;
   return (
     <Overlay>
-      <canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" aria-label={t('interior.view')} />
+      <canvas ref={canvas} className="absolute inset-0 h-full w-full touch-none" aria-label={t('interior.view')} data-people={liveSt ? liveSt.members.length : undefined} />
       {!d && (
         <div className="absolute inset-0 flex items-center justify-center">
           <Spinner />
@@ -127,9 +268,12 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
           <ArrowLeft size={20} />
         </button>
         <div className="min-w-0 flex-1 rounded-[14px] bg-surface/85 px-3 py-1.5 backdrop-blur">
-          <div className="truncate text-sm font-extrabold">
-            {title}
-            {d?.unit ? ` · ${t('interior.apt', { n: d.unit })}` : ''}
+          <div className="flex items-center gap-1.5 truncate text-sm font-extrabold">
+            <span className="truncate">
+              {title}
+              {d?.unit ? ` · ${t('interior.apt', { n: d.unit })}` : ''}
+            </span>
+            <span className={`ml-auto h-2 w-2 shrink-0 rounded-full ${liveSt ? 'bg-success' : rtState === 'connecting' ? 'bg-reward' : 'bg-white/25'}`} title={t(`rt.state.${liveSt ? 'live' : rtState}`)} aria-label={t(`rt.state.${liveSt ? 'live' : rtState}`)} />
           </div>
           <div className="flex items-center gap-2 truncate text-[11.5px] text-muted">
             <span>
@@ -137,33 +281,82 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
               {current && plan?.rooms.some((r) => r.floor !== current.floor) ? ` · ${t('interior.floorN', { n: current.floor })}` : ''}
             </span>
             {d?.owner && <span>· {t('interior.ownerOf', { name: d.owner.name })}</span>}
-            {!!d?.occupants.length && (
+            {inside > 0 && (
               <span className="flex items-center gap-0.5">
-                · <Users size={11} /> {d.occupants.length}
+                · <Users size={11} /> {inside}
               </span>
             )}
           </div>
         </div>
       </div>
+      <div className="pointer-events-none absolute top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+68px)] left-3 flex max-w-[70%] flex-col gap-1" aria-live="polite" aria-label={t('rt.sayTitle')}>
+        {log.map((l) => (
+          <div key={l.k} className="w-fit truncate rounded-[10px] bg-surface/75 px-2 py-1 text-[12px] backdrop-blur">
+            <b className="text-cyan">{l.name}:</b> {l.text}
+          </div>
+        ))}
+      </div>
+      {ask && (
+        <div className="absolute inset-x-3 top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+70px)] z-50 rounded-[16px] border border-white/10 bg-surface/95 p-3 backdrop-blur">
+          <div className="mb-2 text-sm font-bold">
+            {EMOTE_ICON[ask.e]} {t('rt.ask', { name: ask.name, what: t(`rt.emote.${ask.e}`) })}
+          </div>
+          <div className="flex gap-2">
+            <Btn small tone="mint" className="flex-1" onClick={() => (rt.current?.send({ t: 'emote_reply', from: ask.from, e: ask.e, accept: true }), setAsk(null))}>
+              {t('rt.accept')}
+            </Btn>
+            <Btn small tone="ghost" className="flex-1" onClick={() => (rt.current?.send({ t: 'emote_reply', from: ask.from, e: ask.e, accept: false }), setAsk(null))}>
+              {t('rt.decline')}
+            </Btn>
+          </div>
+        </div>
+      )}
       {plan && d && (
         <div className="safe-bottom absolute inset-x-0 bottom-0 p-3">
+          {tray && liveSt && (
+            <div className="mb-2 grid grid-cols-3 gap-1.5 rounded-[16px] bg-surface/95 p-2 backdrop-blur">
+              {tray === 'say'
+                ? QUICK_MESSAGES.map((qm) => (
+                    <button key={qm} className="rounded-[11px] bg-white/[0.07] px-2 py-2 text-[12px] font-semibold active:bg-white/15" onClick={() => (rt.current?.send({ t: 'say', q: qm }), setTray(null))}>
+                      {t(`rt.quick.${qm}`)}
+                    </button>
+                  ))
+                : SOLO_EMOTES.map((e) => (
+                    <button key={e} className="flex items-center justify-center gap-1 rounded-[11px] bg-white/[0.07] px-2 py-2 text-[12px] font-semibold active:bg-white/15" onClick={() => (rt.current?.send({ t: 'emote', e }), setTray(null))}>
+                      <span>{EMOTE_ICON[e]}</span> {t(`rt.emote.${e}`)}
+                    </button>
+                  ))}
+            </div>
+          )}
           <div className="mb-2 flex gap-1.5 overflow-x-auto pb-1">
             {plan.rooms.map((r) => {
               const ok = canEnter(r, d);
+              const n = liveSt?.presence[r.id] ?? 0;
               return (
                 <button
                   key={r.id}
                   disabled={!ok}
-                  onClick={() => setRoom({ id: r.id, from: null })}
+                  onClick={() => goRoom(r.id)}
                   className={`shrink-0 rounded-full px-3 py-1.5 text-[12px] font-bold ${r.id === roomId ? 'bg-cyan text-[#06222b]' : ok ? 'bg-surface/90 text-text' : 'bg-surface/60 text-white/30'}`}
                 >
                   {t(`interior.room.${r.name}`, { defaultValue: human(r.name) })}
                   {!ok && ' 🔒'}
+                  {n > 0 && <span className="ml-1 opacity-70">· {n}</span>}
                 </button>
               );
             })}
           </div>
           <div className="flex gap-2">
+            {liveSt && (
+              <>
+                <button className={`flex h-9 w-11 shrink-0 items-center justify-center rounded-[13px] ${tray === 'say' ? 'bg-cyan text-[#06222b]' : 'bg-surface/90'}`} onClick={() => setTray(tray === 'say' ? null : 'say')} aria-label={t('rt.sayTitle')}>
+                  <MessageCircle size={18} />
+                </button>
+                <button className={`flex h-9 w-11 shrink-0 items-center justify-center rounded-[13px] ${tray === 'emote' ? 'bg-cyan text-[#06222b]' : 'bg-surface/90'}`} onClick={() => setTray(tray === 'emote' ? null : 'emote')} aria-label={t('rt.emoteTitle')}>
+                  <Smile size={18} />
+                </button>
+              </>
+            )}
             {d.editor === 'home' && (
               <Btn small tone={edit ? 'mint' : 'ghost'} className="flex-1 bg-surface/90" onClick={() => setEdit(!edit)}>
                 <Sofa size={15} /> {edit ? t('interior.done') : t('interior.furnish')}
@@ -182,13 +375,105 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
                 )}
               </Btn>
             )}
+            {!d.editor && !d.offer && others.length > 0 && <div className="flex-1 self-center truncate text-right text-[11.5px] text-white/60">{t('rt.tapPerson')}</div>}
           </div>
           {edit && <p className="mt-1.5 rounded-lg bg-surface/85 px-2 py-1 text-center text-[11.5px] text-cyan">{t('interior.furnishHint')}</p>}
         </div>
       )}
       {slot && d && <SlotPicker d={d} slot={slot} onClose={() => setSlot(null)} />}
       {panel && d && <ManagePanel d={d} onClose={() => setPanel(false)} />}
+      {target && <PersonMenu m={target} onClose={() => setPerson(null)} onEmote={(e) => (rt.current?.send({ t: 'emote', e, to: target.id }), setPerson(null))} />}
+      {use && d && <UsePanel action={use.action} d={d} onClose={() => setUse(null)} />}
     </Overlay>
+  );
+}
+
+/** Tapped another player: who they are and what you can do together. Every offer needs their consent. */
+function PersonMenu({ m, onClose, onEmote }: { m: RtMember; onClose: () => void; onEmote: (e: Emote) => void }) {
+  const { t } = useTranslation();
+  const open = useStore((s) => s.open);
+  const q = useApi<{ profile: PublicProfileDTO }>(`/players/${m.id}`);
+  const p = q.data?.profile;
+  const add = useAction('POST', '/friends/request', { invalidate: [[`/players/${m.id}`]], ok: t('rt.sent') });
+  const block = useAction('POST', `/friends/${m.id}/block`, { invalidate: [[`/players/${m.id}`]], ok: t('rt.blocked') });
+  return (
+    <Drawer title={m.name} onClose={onClose}>
+      <div className="mb-3 flex items-center gap-3">
+        <div className="rounded-[16px] bg-gradient-to-b from-primary/35 to-transparent px-1.5 pt-1">
+          <Avatar look={m.look} size={64} />
+        </div>
+        <div className="min-w-0 text-[13px]">
+          {p ? (
+            <>
+              <div className="text-white/70">{t('common.lv', { n: p.level })}{p.profession ? ` · ${nameOf(p.profession)}` : ''}</div>
+              {m.title && <div className="text-white/70">{m.title}</div>}
+              {p.org && <div className="truncate text-white/60">🏢 {p.org.name}</div>}
+            </>
+          ) : (
+            <Spinner />
+          )}
+        </div>
+      </div>
+      <div className="mb-2 text-[11px] font-bold tracking-wider text-muted uppercase">{t('rt.together')}</div>
+      <div className="mb-3 grid grid-cols-3 gap-1.5">
+        {(['wave', 'handshake', 'highfive'] as Emote[]).map((e) => (
+          <button key={e} className="flex flex-col items-center gap-0.5 rounded-[12px] bg-white/[0.07] py-2 text-[12px] font-semibold active:bg-white/15" onClick={() => onEmote(e)}>
+            <span className="text-lg">{EMOTE_ICON[e]}</span>
+            {t(`rt.emote.${e}`)}
+          </button>
+        ))}
+      </div>
+      <p className="mb-3 text-[11.5px] leading-snug text-white/50">{t('rt.consent')}</p>
+      <div className="grid grid-cols-2 gap-2">
+        <Btn small tone="ghost" onClick={() => open({ kind: 'player', publicId: m.id })}>
+          {t('rt.profile')}
+        </Btn>
+        {p && (p.friendship === 'none' || p.friendship === 'pending_in') ? (
+          <Btn small onClick={() => add.mutate({ player: m.id } as never)}>
+            {p.friendship === 'pending_in' ? t('friends.accept') : t('friends.add')}
+          </Btn>
+        ) : (
+          <Btn small tone="ghost" disabled>
+            {p?.friendship === 'friends' ? `✓ ${t('rt.friends')}` : '…'}
+          </Btn>
+        )}
+        <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'trades', param: m.id })}>
+          {t('trade.offer')}
+        </Btn>
+        <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'report', param: `player:${m.id}` })}>
+          ⚑ {t('report.title')}
+        </Btn>
+        <Btn small tone="ghost" className="col-span-2" onClick={() => block.mutate({} as never, { onSuccess: onClose })}>
+          {t('friends.block')}
+        </Btn>
+      </div>
+    </Drawer>
+  );
+}
+
+/** Using things inside: the ATM opens the bank, a till or a shelf the shop, a computer the job. */
+function UsePanel({ action, d, onClose }: { action: string; d: InteriorDTO; onClose: () => void }) {
+  const { t } = useTranslation();
+  const setTab = useStore((s) => s.setTab);
+  const close = useStore((s) => s.close);
+  const title = t(`rt.use.${action}`, { defaultValue: t('rt.use.info') });
+  let body: React.ReactNode;
+  if (action === 'atm' || action === 'bank') body = <BankScreen />;
+  else if (action === 'shop') body = <ShopPanel buildingId={d.buildingId} />;
+  else if (action === 'work')
+    body = (
+      <>
+        <p className="mb-3 text-sm text-white/70">{t('rt.workHint')}</p>
+        <Btn className="w-full" onClick={() => (close(), setTab('work'))}>
+          {t('rt.openWork')}
+        </Btn>
+      </>
+    );
+  else body = <p className="text-sm text-white/70">{t(`rt.useHint.${action}`, { defaultValue: t('rt.useHint.info') })}</p>;
+  return (
+    <Drawer title={title} onClose={onClose}>
+      {body}
+    </Drawer>
   );
 }
 

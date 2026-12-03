@@ -38,6 +38,10 @@ VITE_BOT_USERNAME=<bot> VITE_MINIAPP_SHORT_NAME=play pnpm build:site
 cd apps/api && npx wrangler deploy
 ```
 
+### Durable Objects
+`wrangler.toml` binds `ROOMS` → class `BuildingRooms` with migration tag `v1` (`new_sqlite_classes`). The first
+deploy creates the class; no manual step. Free plan: SQLite-backed DOs only.
+
 ## 3. Webhook
 Automatic (see above). Manual equivalent:
 ```bash

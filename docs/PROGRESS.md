@@ -7,7 +7,7 @@ _Last updated: 2026-12-03_
 - Web client (apps/web): 3D Three.js world (low-poly, day/night, shadows) + all main React screens, ru/en; checked visually (day, sunset,
   night) with Playwright screenshots.
 - Admin panel (apps/admin) with role-scoped sections; checked visually.
-- Tests: 64 Vitest + 4 Playwright E2E — all passing; typecheck and lint clean;
+- Tests: 88 Vitest + 9 Playwright E2E — all passing; typecheck and lint clean;
   `pnpm deploy:dry` bundles the Worker (~220 KB gzip) without deploying.
 - CI workflow (.github/workflows/ci.yml), deploy workflow (.github/workflows/deploy.yml), full docs set.
 - **Deployed** (free tier, owner-approved): https://parallel.mshellsoska.workers.dev — D1 migrated, health OK,
@@ -23,11 +23,15 @@ _Last updated: 2026-12-03_
   every functional building, unique per building, stairs and lifts between floors; business premises renovation.
   Tests: homes.test.ts, interiorPlan.test.ts, E2E "buys a flat and walks its rooms".
 
+- World ×4 (8×8 blocks, migration 0007), minimap and city map. E2E covers the map.
+- Real-time rooms inside buildings (MULTIPLAYER.md): Durable Object `BuildingRooms`, signed tickets, quick
+  messages, emotes, paired emotes with consent, person menu, objects (ATM/bank/shop/work), server-checked room
+  access. Tests: realtime.test.ts (6), E2E "two players inside the same building see each other".
+
 ## In progress
-- World ×4 (8×8 blocks, migration 0007) and minimap / city map — done; next the interactive-world spec (§30–48): real-time presence inside
-  buildings, player context menu, quick messages, emotes, interactive objects, room access by role.
-- Expansion update: real-time rooms (Durable Objects), career/job board, B2B contracts. Interiors exist (polling
-  presence); the real-time server is not built yet.
+- Interactive-world spec §30–48, still open: building info card (hours, services), request access to locked rooms,
+  channels beyond the room (building/org/city), meetings, rentals, joint tasks from the person menu.
+- Career/job board, B2B contracts.
 
 ## Next
 - Owner: add `BOT_TOKEN` as a Worker secret in the Cloudflare dashboard; within 10 min the cron wires the bot.

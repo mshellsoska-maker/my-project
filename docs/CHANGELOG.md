@@ -22,6 +22,10 @@
 - Nova City is four times larger (8×8 street blocks, 201 new system buildings: homes, shops, offices, banks,
   factories, farms, parks, a second bus station, 63 new plots). Minimap and a full city map with pan, zoom and
   tap-to-look.
+- Real-time inside buildings: everyone in the same building or apartment sees each other walk, sit, work, react
+  and talk (Durable Object per building on Cloudflare, `ws` hub locally). Quick messages only (no free text),
+  emotes, handshake / high five with consent, tap a person for profile / friend / trade / block / report, use ATMs,
+  tills and desks, room access checked on the server by role. See MULTIPLAYER.md.
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),

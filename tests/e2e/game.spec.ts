@@ -152,3 +152,27 @@ test('store stays closed while monetization is off (default)', async ({ page }) 
   const r = await page.request.post('/api/v1/premium/orders', { data: { productId: 'starter_pack' } });
   expect(r.status()).toBeGreaterThanOrEqual(400);
 });
+
+test('two players inside the same building see each other and talk with quick messages', async ({ browser }) => {
+  const a = await (await browser.newContext()).newPage();
+  const b = await (await browser.newContext()).newPage();
+  const errA = await enter(a, `Ana${Date.now() % 100000}`);
+  const errB = await enter(b, `Ben${Date.now() % 100000}`);
+  for (const p of [a, b]) {
+    await nav(p, 'More');
+    await p.getByText('Homes', { exact: true }).click();
+    await p.getByText(/\d+ apartments free/).first().click();
+    await expect(p.getByLabel('Live: you see everyone inside')).toBeVisible({ timeout: 15_000 });
+  }
+  // both are in the room server: each sees two people (themselves and the other)
+  await expect(a.getByLabel('Interior')).toHaveAttribute('data-people', '2');
+  await expect(b.getByLabel('Interior')).toHaveAttribute('data-people', '2');
+  // Ana says hello; Ben gets it in real time
+  await a.getByRole('button', { name: 'Quick messages' }).click();
+  await a.getByRole('button', { name: 'Hello!' }).click();
+  await expect(b.getByText('Hello!')).toBeVisible();
+  // Ben leaves: Ana sees one person again
+  await b.getByRole('button', { name: 'Back' }).click();
+  await expect(a.getByLabel('Interior')).toHaveAttribute('data-people', '1');
+  expect([...errA, ...errB]).toEqual([]);
+});

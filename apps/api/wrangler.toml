@@ -23,6 +23,15 @@ database_name = "parallel"
 database_id = "735ae718-3073-4128-8d59-76494e03b469"
 migrations_dir = "../../migrations"
 
+# Real-time rooms inside buildings: one SQLite-backed Durable Object per building / apartment (Workers Free plan).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "BuildingRooms"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BuildingRooms"]
+
 [triggers]
 # Housekeeping: finish projects, close periods/championships, deliver bot notifications.
 crons = ["*/10 * * * *"]
