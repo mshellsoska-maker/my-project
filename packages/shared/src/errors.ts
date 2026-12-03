@@ -28,6 +28,8 @@ export const ErrorCode = {
   NOT_OWNER: 'not_owner',
   NO_PERMISSION: 'no_permission',
   RESTRICTED: 'restricted',
+  /** Public text refused by the safety filter; details.reason = link | contact | profanity | spam. */
+  TEXT_REJECTED: 'text_rejected',
 } as const;
 export type ErrorCodeT = (typeof ErrorCode)[keyof typeof ErrorCode];
 

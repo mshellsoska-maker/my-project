@@ -139,12 +139,25 @@ export const LogoSchema = z.object({
   color: z.number().int().min(0).max(13),
   symbol: z.number().int().min(0).max(11),
 });
+/** Public profile limits: a one-line pitch and a longer "about us" shown to job seekers and visitors. */
+export const ORG_TAGLINE_MAX = 80;
+export const ORG_ABOUT_MAX = 1000;
+export const ORG_HIRING_MAX = 6;
 export const CreateOrgSchema = z.object({
   name: PlayerNameSchema,
   type: OrgTypeSchema,
-  description: z.string().trim().max(280).default(''),
+  tagline: z.string().max(ORG_TAGLINE_MAX * 2).default(''),
+  description: z.string().max(ORG_ABOUT_MAX * 2).default(''),
   logo: LogoSchema,
 });
+export const OrgProfileSchema = z.object({
+  tagline: z.string().max(ORG_TAGLINE_MAX * 2).optional(),
+  description: z.string().max(ORG_ABOUT_MAX * 2).optional(),
+  recruiting: z.boolean().optional(),
+  hiring: z.array(z.string().regex(/^[a-z_]{2,24}$/)).max(ORG_HIRING_MAX).optional(),
+  logo: LogoSchema.optional(),
+});
+export type OrgProfileInput = z.infer<typeof OrgProfileSchema>;
 export const ORG_PERMISSIONS = [
   'manage_org',
   'manage_members',

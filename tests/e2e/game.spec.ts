@@ -63,7 +63,11 @@ test('store stays closed while monetization is off (default)', async ({ page }) 
   await enter(page, `Pay${Date.now() % 100000}`);
   await nav(page, 'More');
   await page.getByText('Premium store', { exact: true }).click();
-  await expect(page.getByText('The store is not open yet.')).toBeVisible();
+  await expect(page.getByText(/The store is closed for now/)).toBeVisible();
+  // the catalog is visible for information, but every buy button is disabled
+  const buyButtons = page.getByRole('button', { name: /Buy for/ });
+  await expect(buyButtons.first()).toBeVisible();
+  for (const b of await buyButtons.all()) await expect(b).toBeDisabled();
   const r = await page.request.post('/api/v1/premium/orders', { data: { productId: 'starter_pack' } });
   expect(r.status()).toBeGreaterThanOrEqual(400);
 });

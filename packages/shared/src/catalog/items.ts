@@ -33,6 +33,8 @@ export interface ItemDef {
   wear?: { slot: WearSlot; style: string };
   /** Consumable food: restores energy. */
   energy?: number;
+  /** Premium consumable: refills energy to max (no daily food cap) or speeds up construction/production. */
+  use?: 'energy_full' | 'speedup';
   /** Furniture footprint for interiors. */
   furniture?: { w: number; d: number; style: string };
   vehicle?: VehicleKind;
@@ -149,6 +151,9 @@ export const ITEMS: ItemDef[] = [
   { id: 'badge_monthly_top100', category: 'collectible', rarity: 'uncommon', value: 0, tradable: false, npcSellable: false, color: '#5ab4e6' },
   { id: 'badge_monthly_top10', category: 'collectible', rarity: 'rare', value: 0, tradable: false, npcSellable: false, color: '#4ce0b3' },
   { id: 'badge_supporter', category: 'collectible', rarity: 'rare', value: 0, tradable: false, npcSellable: false, color: '#ff6fae' },
+  // Premium consumables (bought with Stars, not tradable so they cannot be resold for real money)
+  { id: 'energy_cell', category: 'tool', rarity: 'rare', value: 0, tradable: false, npcSellable: false, use: 'energy_full', color: '#34d399' },
+  { id: 'token_speedup', category: 'tool', rarity: 'rare', value: 0, tradable: false, npcSellable: false, use: 'speedup', color: '#22d3ee' },
   { id: 'collectible_snow_globe', category: 'seasonal', rarity: 'rare', value: 800, tradable: true, npcSellable: false, color: '#bfe6ff', season: 'winter-city' },
   { id: 'collectible_lantern', category: 'seasonal', rarity: 'uncommon', value: 400, tradable: true, npcSellable: false, color: '#ffb347', season: 'winter-city' },
   { id: 'seasonal_scarf_winter', category: 'seasonal', rarity: 'uncommon', value: 300, tradable: true, npcSellable: false, wear: { slot: 'accessory', style: 'winter_scarf' }, color: '#e04848', season: 'winter-city' },

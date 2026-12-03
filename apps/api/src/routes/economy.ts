@@ -21,12 +21,13 @@ import {
   npcBuyPrice,
   shopPrice,
   utcDay,
+  withBonus,
   type LedgerRowDTO,
   type ShiftTaskDTO,
   type TaskKind,
 } from '@parallel/shared';
 import type { AppEnv } from '../env';
-import { energyNow, idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive, requireAt, requireUser } from '../lib/context';
+import { energyNow, idempotencyKey, intParam, loadPlayer, parseBody, perksOf, rateLimit, requireActive, requireAt, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
 import { awardPoints, cityWallet, counters, grantXp, isBlocked, profileByPublicId, propagateTaint, userWallet, walletBalance } from '../lib/game';
 import { MINT, SINK, Tx } from '../lib/tx';
@@ -138,7 +139,7 @@ jobs.post('/shift/start', async (c) => {
   const tx = new Tx(db, now);
   tx.sql(
     'UPDATE player_profiles SET energy = ?, energy_updated_at = ?, updated_at = ? WHERE user_id = ? AND energy = ? AND energy_updated_at = ?',
-    e.energy - cfg.shiftEnergyCost, e.energy >= cfg.energyMax ? now : e.updatedAt, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
+    e.energy - cfg.shiftEnergyCost, e.energy >= e.max ? now : e.updatedAt, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
   ).assertChanged();
   tx.sql(
     "INSERT INTO job_shifts (user_id, profession, building_id, task_kind, seed, difficulty, started_at, min_complete_at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
@@ -172,9 +173,11 @@ jobs.post('/shift/complete', async (c) => {
   ]);
   const lvl = professionLevel(prof?.xp ?? 0);
   // Workplace owner (player/org) gets nothing extra here; pay is minted by the city economy.
-  const pay = shiftPay(def.basePay, lvl, score);
+  // Paid perks (VIP, pay/XP boosts) raise pay and character XP; ranking points stay capped as before.
+  const perks = perksOf(c, p);
+  const pay = withBonus(shiftPay(def.basePay, lvl, score), perks.payPct);
   const dimPm = diminishingFactorPm((cnt.shift ?? 0) + 1);
-  const xp = Math.floor((shiftXp(score) * dimPm) / 1000);
+  const xp = withBonus(Math.floor((shiftXp(score) * dimPm) / 1000), perks.xpPct);
   const tx = new Tx(db, now);
   tx.sql("UPDATE job_shifts SET status = 'completed', score_pm = ?, pay = ?, completed_at = ? WHERE id = ? AND status = 'active'", Math.round(score * 1000), pay, now, s.id).assertChanged();
   tx.transfer({ from: MINT, to: userWallet(p.user.id), amount: pay, type: 'shift_pay', key: `shift:${s.id}`, initiator: p.user.id, ref: ['shift', s.id], memo: def.id });
@@ -329,21 +332,32 @@ inventory.post('/use', async (c) => {
   requireActive(c);
   const { itemId } = await parseBody(c, UseItemSchema);
   const item = getItem(itemId);
-  if (!item?.energy) return fail(ErrorCode.BAD_REQUEST, 'This item cannot be used');
+  if (!item?.energy && item?.use !== 'energy_full') return fail(ErrorCode.BAD_REQUEST, 'This item cannot be used');
   const p = await loadPlayer(c);
   const cfg = c.var.cfg;
   const now = c.var.now;
   const day = utcDay(now);
+  const e = energyNow(c, p);
+  if (e.energy >= e.max) fail(ErrorCode.INVALID_STATE, 'Energy is already full');
+  if (item.use === 'energy_full') {
+    // Premium energy cell: refills to max, outside the daily food cap.
+    const tx = new Tx(c.var.db, now);
+    tx.removeItem({ type: 'user', id: p.user.id }, itemId, 1);
+    tx.sql(
+      'UPDATE player_profiles SET energy = ?, energy_updated_at = ?, updated_at = ? WHERE user_id = ? AND energy = ? AND energy_updated_at = ?',
+      e.max, now, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
+    ).assertChanged();
+    await tx.commit({ onAssert: ErrorCode.INSUFFICIENT_ITEMS, message: 'No energy cells (or energy changed)' });
+    return c.json({ energy: e.max, gained: e.max - e.energy });
+  }
   const used = p.profile.food_day === day ? p.profile.food_energy : 0;
   if (used >= cfg.foodEnergyDailyCap) fail(ErrorCode.LIMIT_REACHED, 'You are full for today');
-  const e = energyNow(c, p);
-  if (e.energy >= cfg.energyMax) fail(ErrorCode.INVALID_STATE, 'Energy is already full');
-  const gain = Math.min(item.energy, cfg.energyMax - e.energy, cfg.foodEnergyDailyCap - used);
+  const gain = Math.min(item.energy!, e.max - e.energy, cfg.foodEnergyDailyCap - used);
   const tx = new Tx(c.var.db, now);
   tx.removeItem({ type: 'user', id: p.user.id }, itemId, 1);
   tx.sql(
     'UPDATE player_profiles SET energy = ?, energy_updated_at = ?, food_day = ?, food_energy = ?, updated_at = ? WHERE user_id = ? AND energy = ? AND energy_updated_at = ?',
-    e.energy + gain, e.energy + gain >= cfg.energyMax ? now : e.updatedAt, day, used + gain, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
+    e.energy + gain, e.energy + gain >= e.max ? now : e.updatedAt, day, used + gain, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
   ).assertChanged();
   await tx.commit({ onAssert: ErrorCode.CONFLICT });
   return c.json({ energy: e.energy + gain, gained: gain });

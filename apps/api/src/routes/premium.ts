@@ -13,7 +13,7 @@ export const premium = new Hono<AppEnv>();
 
 premium.get('/products', async (c) => {
   const rows = await c.var.db.prepare('SELECT id, category, price_stars, contents, limits, refundable FROM shop_products WHERE active = 1 ORDER BY sort').all<{ contents: string; limits: string }>();
-  return c.json({ enabled: c.var.flags.monetization, items: rows.results.map((r) => ({ ...r, contents: json(r.contents, {}), limits: json(r.limits, {}) })) });
+  return c.json({ enabled: c.var.flags.monetization, dailyCap: c.var.cfg.starsDailyCap, items: rows.results.map((r) => ({ ...r, contents: json(r.contents, {}), limits: json(r.limits, {}) })) });
 });
 
 premium.get('/orders', async (c) => {
@@ -30,6 +30,13 @@ premium.post('/orders', async (c) => {
   const { productId } = await parseBody(c, ShopOrderSchema);
   const db = c.var.db;
   const p = assertFound(await db.prepare('SELECT id, category, price_stars, limits FROM shop_products WHERE id = ? AND active = 1').bind(productId).first<{ id: string; category: string; price_stars: number; limits: string }>(), 'product');
+  // Spending protection: at most `starsDailyCap` Stars per rolling 24 hours (paid, plus invoices opened in the
+  // last 15 minutes that may still be paid).
+  const spent = await db
+    .prepare("SELECT COALESCE(SUM(price_stars), 0) AS s FROM shop_orders WHERE user_id = ? AND ((status = 'fulfilled' AND created_at > ?) OR (status = 'created' AND created_at > ?))")
+    .bind(u.id, c.var.now - 86400_000, c.var.now - 15 * 60_000)
+    .first<{ s: number }>();
+  if ((spent?.s ?? 0) + p.price_stars > c.var.cfg.starsDailyCap) fail(ErrorCode.LIMIT_REACHED, `Daily limit of ${c.var.cfg.starsDailyCap} Stars reached`);
   const lim = json<{ perUser?: number }>(p.limits, {});
   if (lim.perUser) {
     const n = await db.prepare("SELECT COUNT(*) AS n FROM shop_orders WHERE user_id = ? AND product_id = ? AND status = 'fulfilled'").bind(u.id, p.id).first<{ n: number }>();

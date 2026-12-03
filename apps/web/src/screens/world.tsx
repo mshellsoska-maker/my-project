@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bike, Building2, Bus, Car, Footprints, Hammer, Car as Taxi } from 'lucide-react';
+import { Bike, Building2, Bus, Car, FastForward, Footprints, Hammer, Sparkles, Car as Taxi } from 'lucide-react';
 import { BUILDINGS, RECIPES, getBuilding, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
 import { serverNow } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
@@ -21,9 +21,29 @@ const MODES = [
 function TravelButtons({ buildingId, plotId }: { buildingId?: number; plotId?: number }) {
   const { t } = useTranslation();
   const close = useStore((s) => s.close);
-  const go = useAction<{ trip: { arriveAt: number } }, { mode: string }>('POST', '/travel', {});
-  const inv = useApi<{ items: { itemId: string }[] }>('/inventory');
+  const go = useAction<{ trip: { arriveAt: number } | null }, { mode: string }>('POST', '/travel', {});
+  const teleport = useStore((s) => s.me?.teleport ?? true);
+  const inv = useApi<{ items: { itemId: string }[] }>(teleport ? null : '/inventory');
   const owned = new Set(inv.data?.items.map((i) => i.itemId));
+  if (teleport)
+    return (
+      <Btn
+        className="w-full"
+        disabled={go.isPending}
+        onClick={() =>
+          go.mutate({ mode: 'walk', ...(buildingId ? { buildingId } : { plotId }) } as never, {
+            onSuccess: () => {
+              close();
+              bus.dispatchEvent(new CustomEvent('follow'));
+            },
+          })
+        }
+      >
+        <span className="flex items-center justify-center gap-1.5">
+          <Sparkles size={16} /> {t('building.teleport')}
+        </span>
+      </Btn>
+    );
   return (
     <div className="grid grid-cols-3 gap-2">
       {MODES.filter((m) => !('item' in m) || owned.has(m.item) || (m.id === 'car' && [...owned].some((i) => i.startsWith('vehicle_') && i.includes('car')))).map((m) => (
@@ -59,6 +79,8 @@ function ProjectPanel({ projectId }: { projectId: number }) {
   const inv = useApi<{ items: { itemId: string; qty: number }[] }>('/inventory');
   const [pc, setPc] = useState(0);
   const give = useAction('POST', `/projects/${projectId}/contribute`, { invalidate: [[`/projects/${projectId}`], ['/inventory']], ok: '✓', idempotent: true });
+  const speed = useAction('POST', `/projects/${projectId}/speedup`, { invalidate: [[`/projects/${projectId}`], ['/inventory']], ok: '⏩' });
+  const tokens = inv.data?.items.find((i) => i.itemId === 'token_speedup')?.qty ?? 0;
   const p = q.data?.project;
   if (!p) return <Spinner />;
   const now = serverNow();
@@ -70,7 +92,14 @@ function ProjectPanel({ projectId }: { projectId: number }) {
       {p.status === 'building' && p.completeAt && (
         <>
           <Bar value={p.buildSeconds * 1000 - (p.completeAt - now)} max={p.buildSeconds * 1000} color="#fbbf24" />
-          <div className="mt-1 text-xs text-white/60">{duration(p.completeAt - now)}</div>
+          <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/60">
+            <span>{duration(p.completeAt - now)}</span>
+            {tokens > 0 && p.completeAt > now && (
+              <Btn small tone="gold" disabled={speed.isPending} onClick={() => speed.mutate({} as never)}>
+                <FastForward size={14} /> {t('premium.speedup', { n: tokens })}
+              </Btn>
+            )}
+          </div>
         </>
       )}
       {p.status === 'funding' &&
@@ -124,6 +153,9 @@ function ProductionPanel({ b, batch }: { b: BuildingDTO; batch: { recipeId: stri
   const [cycles, setCycles] = useState(5);
   const start = useAction('POST', `/buildings/${b.id}/production`, { invalidate: [[`/world/buildings/${b.id}`], ['/inventory']], ok: '✓' });
   const collect = useAction('POST', `/buildings/${b.id}/production/collect`, { invalidate: [[`/world/buildings/${b.id}`], ['/inventory']], ok: '✓' });
+  const speed = useAction('POST', `/buildings/${b.id}/production/speedup`, { invalidate: [[`/world/buildings/${b.id}`], ['/inventory']], ok: '⏩' });
+  const inv = useApi<{ items: { itemId: string; qty: number }[] }>('/inventory');
+  const tokens = inv.data?.items.find((i) => i.itemId === 'token_speedup')?.qty ?? 0;
   if (!def?.recipes?.length) return null;
   const now = serverNow();
   const r = RECIPES.find((x) => x.id === recipe);
@@ -141,7 +173,14 @@ function ProductionPanel({ b, batch }: { b: BuildingDTO; batch: { recipeId: stri
               {t('common.collect')}
             </Btn>
           ) : (
-            <div className="mt-1 text-xs text-white/60">{duration(batch.completeAt - now)}</div>
+            <div className="mt-1 flex items-center justify-between gap-2 text-xs text-white/60">
+              <span>{duration(batch.completeAt - now)}</span>
+              {tokens > 0 && (
+                <Btn small tone="gold" disabled={speed.isPending} onClick={() => speed.mutate({} as never)}>
+                  <FastForward size={14} /> {t('premium.speedup', { n: tokens })}
+                </Btn>
+              )}
+            </div>
           )}
         </>
       ) : (
@@ -181,6 +220,7 @@ interface BuildingDetail {
   incomeReady?: number;
   batch?: { recipeId: string; cycles: number; completeAt: number; outputs: Record<string, number> } | null;
   entrance?: { x: number; y: number };
+  org?: { id: number; name: string; tagline: string; recruiting: boolean; hiring: string[] };
 }
 
 export function BuildingSheet({ id }: { id: number }) {
@@ -218,6 +258,16 @@ export function BuildingSheet({ id }: { id: number }) {
               {t('common.owner')}: <span className="text-text">{b.owner.name ?? 'PARALLEL'}</span>
             </span>
           </div>
+          {q.data?.org && (
+            <button onClick={() => open({ kind: 'screen', screen: 'org', param: q.data!.org!.id })} className="mb-2.5 block w-full rounded-[14px] border border-primary/25 bg-primary/10 px-3 py-2 text-left">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-bold">{q.data.org.name}</span>
+                {q.data.org.recruiting && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10.5px] font-bold text-success">{t('org.recruitingBadge')}</span>}
+              </div>
+              {q.data.org.tagline && <div className="mt-0.5 text-[12.5px] text-cyan">{q.data.org.tagline}</div>}
+              <div className="mt-0.5 text-[11px] text-muted">{t('org.openOrg')} →</div>
+            </button>
+          )}
           {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} />}
           {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
           {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}

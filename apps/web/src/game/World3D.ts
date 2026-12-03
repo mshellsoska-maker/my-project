@@ -62,7 +62,18 @@ interface PlayerView {
   y: number;
   heading: number;
   phase: number;
+  /** Time the character materialized after a teleport (scale-in animation). */
+  appearAt?: number;
 }
+
+/** A teleport flash: light column + expanding ground ring, fading out. */
+interface TeleportFx {
+  group: THREE.Group;
+  t0: number;
+}
+const TP_MS = 750;
+/** Characters further than this from their last known spot are treated as teleported. */
+const TP_JUMP = 1.6;
 
 const lerp = THREE.MathUtils.lerp;
 const smooth = (t: number) => t * t * (3 - 2 * t);
@@ -133,6 +144,8 @@ export class World3D {
   private movers: Mover[] = [];
   private players = new Map<string, PlayerView>();
   private me: PlayerView | null = null;
+  private tpFx: TeleportFx[] = [];
+  private tpMats: { beam: THREE.MeshBasicMaterial; ring: THREE.MeshBasicMaterial; beamGeo: THREE.CylinderGeometry; ringGeo: THREE.RingGeometry } | null = null;
   private selection: THREE.Mesh;
   private selT = 0;
   private weather: Weather | null = null;
@@ -642,6 +655,54 @@ export class World3D {
     return pv;
   }
 
+  /** Spawns the teleport flash at a tile position. */
+  private teleportFx(x: number, y: number) {
+    if (!this.tpMats) {
+      const beam = new THREE.MeshBasicMaterial({ color: '#7dd3fc', transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      const ring = new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      this.tpMats = { beam, ring, beamGeo: new THREE.CylinderGeometry(0.32, 0.42, 2.6, 16, 1, true), ringGeo: new THREE.RingGeometry(0.3, 0.42, 32) };
+    }
+    const g = new THREE.Group();
+    const col = new THREE.Mesh(this.tpMats.beamGeo, this.tpMats.beam.clone());
+    col.position.y = 1.3;
+    const ring = new THREE.Mesh(this.tpMats.ringGeo, this.tpMats.ring.clone());
+    ring.rotation.x = -Math.PI / 2;
+    ring.position.y = 0.09;
+    g.add(col, ring);
+    g.position.set(x, 0, y);
+    this.scene.add(g);
+    this.tpFx.push({ group: g, t0: performance.now() });
+  }
+
+  private updateTeleportFx(t: number) {
+    this.tpFx = this.tpFx.filter((f) => {
+      const k = (t - f.t0) / TP_MS;
+      const [col, ring] = f.group.children as THREE.Mesh[];
+      if (k >= 1) {
+        this.scene.remove(f.group);
+        (col!.material as THREE.Material).dispose();
+        (ring!.material as THREE.Material).dispose();
+        return false;
+      }
+      (col!.material as THREE.MeshBasicMaterial).opacity = 0.85 * (1 - k) * Math.min(1, k * 6);
+      col!.scale.set(1 - k * 0.6, 0.4 + k * 0.9, 1 - k * 0.6);
+      ring!.scale.setScalar(1 + k * 3.2);
+      (ring!.material as THREE.MeshBasicMaterial).opacity = 0.9 * (1 - k);
+      return true;
+    });
+  }
+
+  /** Moves a player view to a new spot; a jump plays the teleport effect at both ends. */
+  private jumpTo(pv: PlayerView, x: number, y: number, fx: boolean) {
+    if (fx && Math.hypot(pv.x - x, pv.y - y) > TP_JUMP && (pv.x !== 0 || pv.y !== 0)) {
+      this.teleportFx(pv.x, pv.y);
+      this.teleportFx(x, y);
+      pv.appearAt = performance.now();
+    }
+    pv.x = x;
+    pv.y = y;
+  }
+
   private placePlayer(pv: PlayerView, now: number, dt: number) {
     let x = pv.x;
     let y = pv.y;
@@ -666,6 +727,13 @@ export class World3D {
     pv.phase += dt * (moving ? 9 : 0);
     const r = pv.ch.root;
     r.position.set(x, 0.07, y);
+    if (pv.appearAt !== undefined) {
+      // materialize: grow from a thin sliver after a teleport
+      const k = Math.min(1, (performance.now() - pv.appearAt) / 420);
+      const e = 1 - (1 - k) * (1 - k);
+      r.scale.set(1.12 * e, 1.12 * (0.2 + 0.8 * e), 1.12 * e);
+      if (k >= 1) pv.appearAt = undefined;
+    }
     r.rotation.y += (((pv.heading - r.rotation.y + Math.PI * 3) % (Math.PI * 2)) - Math.PI) * Math.min(1, dt * 10);
     pose(pv.ch, pv.phase, moving ? 1 : 0);
     return { x, y };
@@ -686,9 +754,9 @@ export class World3D {
       const seen = new Set<string>();
       for (const p of r.players) {
         seen.add(p.publicId);
+        const known = this.players.has(p.publicId);
         const pv = this.ensurePlayer(p.publicId, p.name, p.appearance ?? DEFAULT_APPEARANCE, false);
-        pv.x = p.x + 0.5;
-        pv.y = p.y + 0.5;
+        this.jumpTo(pv, p.x + 0.5, p.y + 0.5, known && !p.trip);
         pv.trip = p.trip;
       }
       for (const [id, pv] of this.players)
@@ -927,8 +995,15 @@ export class World3D {
       if (me.trip?.id !== pv.trip?.id || !pv.trip) {
         pv.trip = me.trip && me.trip.arriveAt > now ? me.trip : null;
         if (!pv.trip) {
-          pv.x = me.profile.location.x + 0.5;
-          pv.y = me.profile.location.y + 0.5;
+          const nx = me.profile.location.x + 0.5;
+          const ny = me.profile.location.y + 0.5;
+          if (Math.hypot(pv.x - nx, pv.y - ny) > TP_JUMP && (pv.x !== 0 || pv.y !== 0)) {
+            this.jumpTo(pv, nx, ny, true);
+            if (this.followMe) this.centerOn(nx - 0.5, ny - 0.5, true);
+          } else {
+            pv.x = nx;
+            pv.y = ny;
+          }
         }
       }
       const pos = this.placePlayer(pv, now, dt);
@@ -939,6 +1014,7 @@ export class World3D {
       }
     }
     for (const pv of this.players.values()) this.placePlayer(pv, now, dt);
+    if (this.tpFx.length) this.updateTeleportFx(t);
 
     this.renderer.render(this.scene, this.camera);
     const w = this.host.clientWidth;

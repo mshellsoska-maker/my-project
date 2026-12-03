@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Moon, Sun, Wind, Zap } from 'lucide-react';
+import { Bell, Cloud, CloudFog, CloudLightning, CloudRain, CloudSnow, Crown, Moon, Rocket, Sun, Wind, Zap } from 'lucide-react';
+import type { BoostKind } from '@parallel/shared';
 import { serverNow } from '../lib/api';
 import { bus, useStore } from '../lib/store';
 import { Avatar, duration, fmt } from './kit';
@@ -36,6 +37,7 @@ export function Hud() {
   const night = clock.phase === 'night';
   const hh = String(Math.floor(clock.hour)).padStart(2, '0');
   const mm = String(clock.minute).padStart(2, '0');
+  const boosts = (Object.entries(p.boosts ?? {}) as [BoostKind, number][]).filter(([, until]) => until > now);
   const xpP = p.xpForNext > p.xpForCurrent ? (p.xp - p.xpForCurrent) / (p.xpForNext - p.xpForCurrent) : 1;
   return (
     <div className="safe-top pointer-events-none absolute inset-x-0 top-0 z-20 px-2.5 pt-2">
@@ -50,6 +52,7 @@ export function Hud() {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-[13px] leading-4 font-extrabold">{p.name}</span>
+              {(p.vipUntil ?? 0) > now && <Crown size={12} className="shrink-0 text-reward" aria-label="VIP" />}
             </div>
             <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/8">
               <div className="h-full rounded-full bg-gradient-to-r from-primary to-cyan" style={{ width: `${Math.round(xpP * 100)}%` }} />
@@ -79,6 +82,16 @@ export function Hud() {
           {me.unreadNotifications > 0 && <span className="num absolute right-1 top-1 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-bold">{Math.min(99, me.unreadNotifications)}</span>}
         </button>
       </div>
+      {boosts.length > 0 && (
+        <button className="glass pointer-events-auto mx-auto mt-2 flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-bold" onClick={() => open({ kind: 'screen', screen: 'premium' })}>
+          <Rocket size={12} className="text-cyan" />
+          {boosts.map(([k, until]) => (
+            <span key={k} className="num">
+              {t(`premium.boostShort.${k}`)} · {duration(until - now)}
+            </span>
+          ))}
+        </button>
+      )}
       {me.trip && me.trip.arriveAt > now && (
         <div className="glass toast-in pointer-events-auto mx-auto mt-2 w-fit rounded-full px-3 py-1 text-xs font-bold">
           <span className="text-cyan">●</span> {t('hud.arrive', { t: duration(me.trip.arriveAt - now) })}

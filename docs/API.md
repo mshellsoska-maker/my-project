@@ -27,6 +27,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `GET /api/v1/admin/players`
 - `GET /api/v1/admin/players/:publicId`
 - `POST /api/v1/admin/players/:publicId/moderate`
+- `POST /api/v1/admin/orgs/:id/about` — hide / restore an organization's public profile (moderation, audited)
 - `GET /api/v1/admin/reports`
 - `POST /api/v1/admin/reports/:id/resolve`
 - `GET /api/v1/admin/appeals`
@@ -83,6 +84,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `GET /api/v1/projects/:id`
 - `POST /api/v1/projects/:id/contribute`
 - `POST /api/v1/projects/:id/cancel`
+- `POST /api/v1/projects/:id/speedup` — spends one `token_speedup`: −1 h of construction (anyone may help)
 - `POST /api/v1/expansion`
 - `GET /api/v1/expansion/quote`
 - `POST /api/v1/buildings/:id/collect`
@@ -92,6 +94,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `POST /api/v1/buildings/:id/transfer`
 - `POST /api/v1/buildings/:id/production`
 - `POST /api/v1/buildings/:id/production/collect`
+- `POST /api/v1/buildings/:id/production/speedup` — spends one `token_speedup`: −1 h of production (manager only)
 - `GET /api/v1/properties`
 
 ### jobs
@@ -143,7 +146,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `GET /api/v1/orgs/mine`
 - `GET /api/v1/orgs/:id`
 - `POST /api/v1/orgs`
-- `PUT /api/v1/orgs/:id`
+- `PUT /api/v1/orgs/:id` — public profile: tagline, description, recruiting, wanted professions (`manage_org`; text filtered)
 - `POST /api/v1/orgs/:id/roles`
 - `PUT /api/v1/orgs/:id/roles/:roleId`
 - `DELETE /api/v1/orgs/:id/roles/:roleId`
@@ -161,9 +164,9 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 
 ### premium
 
-- `GET /api/v1/premium/products`
+- `GET /api/v1/premium/products` — `{ enabled, dailyCap, items }`
 - `GET /api/v1/premium/orders`
-- `POST /api/v1/premium/orders`
+- `POST /api/v1/premium/orders` — refused above `starsDailyCap` Stars per 24 h (unpaid invoices count 15 min) and over a product's `perUser` limit
 - `POST /api/v1/premium/orders/:id/dev-complete`
 
 ### rankings

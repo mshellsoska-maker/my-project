@@ -11,6 +11,7 @@ import {
   PlayerNameSchema,
   SettingsSchema,
   getItem,
+  perksFor,
   type Appearance,
   type MeDTO,
   type PlayerSettings,
@@ -21,7 +22,7 @@ import {
 import type { Db } from '@parallel/database';
 import type { AppEnv } from '../env';
 import { publicId } from '../lib/auth';
-import { energyNow, loadPlayer, parseBody, requireActive, requireUser, type Player, type TripRow } from '../lib/context';
+import { energyNow, loadPlayer, parseBody, perksOf, requireActive, requireUser, type Player, type TripRow } from '../lib/context';
 import { fail } from '../lib/errors';
 import { json, userWallet } from '../lib/game';
 import { MINT, Tx } from '../lib/tx';
@@ -89,8 +90,8 @@ export async function profileDTO(c: Context<AppEnv>, p: Player): Promise<Profile
     xpForCurrent: xpForLevel(level),
     xpForNext: xpForLevel(level + 1),
     energy: e.energy,
-    energyMax: c.var.cfg.energyMax,
-    energyFullAt: energyFullAt({ energy: e.energy, updatedAt: e.updatedAt }, c.var.cfg.energyMax, e.regen),
+    energyMax: e.max,
+    energyFullAt: energyFullAt({ energy: e.energy, updatedAt: e.updatedAt }, e.max, e.regen),
     profession: p.profile.profession,
     professionLevel: professionLevel(((prof!.results[0] as { xp?: number } | undefined)?.xp ?? 0)),
     cityId: p.profile.city_id,
@@ -101,6 +102,8 @@ export async function profileDTO(c: Context<AppEnv>, p: Player): Promise<Profile
     homeBuildingId: p.profile.home_building_id,
     onboardingStep: p.profile.onboarding_step,
     vipUntil: p.profile.vip_until,
+    boosts: perksOf(c, p).boosts,
+    founderCredits: p.profile.founder_credits ?? 0,
     supporter: p.profile.supporter === 1,
     createdAt: p.profile.created_at,
   };
@@ -132,6 +135,7 @@ me.get('/', async (c) => {
     settings: { ...DEFAULT_SETTINGS, ...json<PlayerSettings>((settingsRow!.results[0] as { data?: string } | undefined)?.data, {}) },
     trip,
     flags: c.var.flags,
+    teleport: c.var.cfg.teleportTravel === 1,
     serverTime: c.var.now,
     unreadNotifications: (unread!.results[0] as { n: number }).n,
     pendingRewards: (pending!.results[0] as { n: number }).n,
@@ -241,9 +245,10 @@ characters.post('/outfits', async (c) => {
   const db = c.var.db;
   const [count, vip] = await db.batch([
     db.prepare('SELECT COUNT(*) AS n FROM saved_outfits WHERE user_id = ?').bind(user.id),
-    db.prepare('SELECT vip_until FROM player_profiles WHERE user_id = ?').bind(user.id),
+    db.prepare('SELECT vip_until, boosts FROM player_profiles WHERE user_id = ?').bind(user.id),
   ]);
-  const limit = ((vip!.results[0] as { vip_until: number | null } | undefined)?.vip_until ?? 0) > c.var.now ? 12 : 4;
+  const pr = vip!.results[0] as { vip_until: number | null; boosts: string } | undefined;
+  const limit = perksFor(pr?.vip_until, json(pr?.boosts, {}), c.var.now).outfitSlots;
   if ((count!.results[0] as { n: number }).n >= limit) fail(ErrorCode.LIMIT_REACHED, `Up to ${limit} outfits`);
   await db.prepare('INSERT INTO saved_outfits (user_id, name, data, created_at) VALUES (?, ?, ?, ?)').bind(user.id, body.name, JSON.stringify(body.appearance), c.var.now).run();
   return c.json({ ok: true }, 201);

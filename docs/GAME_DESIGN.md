@@ -23,7 +23,7 @@ Nova City: a 64×64 starting city with a 16-tile street grid (sidewalk, two-lane
 bank, job center, market, construction center, bus station, shops, café, factory, warehouses, greenhouse, homes).
 Beyond it: deterministic biomes (plains, forest, hills, mountains, desert, snow, snowy pine forest, coast, lakes). Wild chunks become districts
 through funded expansion projects; cities can be founded at least 3 chunks away from others.
-Travel: walk/bicycle/bus/taxi/car with real durations computed by the server (A* on the tile map).
+Travel: teleport — instant and free, the server moves the character to the building entrance (owner decision; DECISIONS #15). With config `teleportTravel=0` the older modes return: walk/bicycle/bus/taxi/car with real durations computed by the server (A* on the tile map).
 Day lasts 2 real hours by default; weather is deterministic per region and time.
 
 ## Buildings & production

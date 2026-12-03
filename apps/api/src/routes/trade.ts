@@ -15,7 +15,7 @@ import {
 } from '@parallel/shared';
 import type { Db } from '@parallel/database';
 import type { AppEnv } from '../env';
-import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive, requireFlag, requireUser } from '../lib/context';
+import { idempotencyKey, intParam, loadPlayer, parseBody, perksOf, rateLimit, requireActive, requireFlag, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
 import { isBlocked, orgWallet, profileByPublicId, propagateTaint, userWallet, walletBalance } from '../lib/game';
 import { ESCROW, SINK, Tx, type Cond, type Provenance } from '../lib/tx';
@@ -129,7 +129,8 @@ market.post('/listings', async (c) => {
     guard = permGuard(p.user.id, m.orgId, 'manage_assets');
   }
   const active = await db.prepare("SELECT COUNT(*) AS n FROM market_listings WHERE seller_user_id = ? AND status = 'active'").bind(p.user.id).first<{ n: number }>();
-  if ((active?.n ?? 0) >= cfg.marketMaxActiveListings) fail(ErrorCode.LIMIT_REACHED, `Up to ${cfg.marketMaxActiveListings} active listings`);
+  const maxListings = cfg.marketMaxActiveListings + perksOf(c, p).listingsBonus;
+  if ((active?.n ?? 0) >= maxListings) fail(ErrorCode.LIMIT_REACHED, `Up to ${maxListings} active listings`);
   const prov = await db.prepare('SELECT provenance FROM inventory WHERE owner_type = ? AND owner_id = ? AND item_id = ?').bind(seller.type, seller.id, body.itemId).first<{ provenance: string }>();
   const now = c.var.now;
   const tx = new Tx(db, now);

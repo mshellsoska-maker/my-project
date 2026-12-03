@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase } from 'lucide-react';
-import { LanguageSchema, type LedgerRowDTO, type NotificationDTO, type PlayerSettings, type ProjectDTO } from '@parallel/shared';
+import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Rocket, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase } from 'lucide-react';
+import { BOOST_PCT, FOUNDER_CAPITAL, LanguageSchema, VIP_PERKS, type BoostKind, type LedgerRowDTO, type NotificationDTO, type PlayerSettings, type ProductContents, type ProjectDTO } from '@parallel/shared';
 import { post } from '../lib/api';
-import { useAction, useApi } from '../lib/hooks';
+import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { setLanguage } from '../lib/i18n';
 import { nameOf } from '../lib/names';
 import { bus, useStore } from '../lib/store';
@@ -259,11 +259,107 @@ export function NotificationsScreen() {
 
 // ---------------- Premium (Telegram Stars) ----------------
 
+interface ProductRow {
+  id: string;
+  category: string;
+  price_stars: number;
+  contents: ProductContents;
+  limits: { perUser?: number };
+}
+const STORE_TABS = ['all', 'vip', 'boost', 'founder', 'currency', 'items', 'style'] as const;
+type StoreTab = (typeof STORE_TABS)[number];
+const TAB_OF: Record<string, StoreTab> = { currency: 'currency', vip: 'vip', boost: 'boost', founder: 'founder', energy: 'items', speedup: 'items', resources: 'items', clothing: 'style', decorations: 'style', support: 'style' };
+
+/** What a product gives, in plain words (every effect is fixed and shown before buying). */
+function ProductLines({ c }: { c: ProductContents }) {
+  const { t } = useTranslation();
+  const lines: string[] = [];
+  if (c.pc) lines.push(`${fmt(c.pc)} PC`);
+  if (c.founder) lines.push(t('premium.founderLine', { pc: fmt(FOUNDER_CAPITAL) }));
+  if (c.vipDays) lines.push(t('premium.vipDays', { n: c.vipDays }));
+  for (const [k, h] of Object.entries(c.boosts ?? {})) lines.push(t('premium.boostLine', { what: t(`premium.boost.${k}`, { pct: BOOST_PCT[k as BoostKind] }), h }));
+  const items = Object.entries(c.items ?? {})
+    .map(([id, n]) => `${nameOf(id)} ×${n}`)
+    .join(', ');
+  if (items) lines.push(items);
+  if (c.supporter) lines.push(t('premium.supporterLine'));
+  return (
+    <div className="text-xs leading-snug text-white/55">
+      {lines.map((l) => (
+        <div key={l}>{l}</div>
+      ))}
+    </div>
+  );
+}
+
+function MyPerks() {
+  const { t } = useTranslation();
+  const me = useStore((s) => s.me);
+  const open = useStore((s) => s.open);
+  const p = me?.profile;
+  if (!p) return null;
+  const now = serverNow();
+  const vip = (p.vipUntil ?? 0) > now;
+  const boosts = (Object.entries(p.boosts ?? {}) as [BoostKind, number][]).filter(([, until]) => until > now);
+  if (!vip && !boosts.length && !p.founderCredits) return null;
+  return (
+    <Card className="mb-3">
+      <div className="mb-1 font-bold">{t('premium.yours')}</div>
+      {vip && (
+        <Row
+          label={
+            <span className="flex items-center gap-1.5">
+              <Crown size={14} className="text-gold" /> VIP
+            </span>
+          }
+          value={t('premium.until', { d: when(p.vipUntil!) })}
+        />
+      )}
+      {boosts.map(([k, until]) => (
+        <Row key={k} label={t(`premium.boost.${k}`, { pct: BOOST_PCT[k] })} value={duration(until - now)} />
+      ))}
+      {p.founderCredits > 0 && (
+        <div className="mt-2 flex items-center justify-between gap-2 text-sm">
+          <span>{t('premium.founderCredits', { n: p.founderCredits })}</span>
+          <Btn small onClick={() => open({ kind: 'screen', screen: 'org' })}>
+            {t('premium.foundOrg')}
+          </Btn>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+function VipPerks() {
+  const { t } = useTranslation();
+  const rows: [string, string][] = [
+    [t('premium.perk.xp'), `+${VIP_PERKS.xpPct}%`],
+    [t('premium.perk.pay'), `+${VIP_PERKS.payPct}%`],
+    [t('premium.perk.energy'), `+${VIP_PERKS.energyMaxBonus}`],
+    [t('premium.perk.regen'), `+${VIP_PERKS.regenPct}%`],
+    [t('premium.perk.build'), `−${VIP_PERKS.buildPct}%`],
+    [t('premium.perk.listings'), `+${VIP_PERKS.listingsBonus}`],
+    [t('premium.perk.outfits'), String(VIP_PERKS.outfitSlots)],
+  ];
+  return (
+    <Card className="mb-3">
+      <div className="mb-1 flex items-center gap-1.5 font-bold">
+        <Crown size={16} className="text-gold" /> {t('premium.vipTitle')}
+      </div>
+      {rows.map(([k, v]) => (
+        <Row key={k} label={k} value={v} />
+      ))}
+      <div className="mt-1 text-[11px] text-white/45">{t('premium.vipNote')}</div>
+    </Card>
+  );
+}
+
 export function PremiumScreen() {
   const { t } = useTranslation();
   const toast = useStore((s) => s.toast);
-  const q = useApi<{ enabled: boolean; items: { id: string; category: string; price_stars: number; contents: { pc?: number; items?: Record<string, number> } }[] }>('/premium/products');
+  const q = useApi<{ enabled: boolean; dailyCap: number; items: ProductRow[] }>('/premium/products');
   const orders = useApi<{ items: { id: string; product_id: string; status: string; created_at: number }[] }>('/premium/orders');
+  const [tab, setTab] = useState<StoreTab>('all');
   const [busy, setBusy] = useState(false);
   if (!q.data) return <Spinner />;
   const buy = async (productId: string) => {
@@ -272,38 +368,44 @@ export function PremiumScreen() {
       const r = await post<{ orderId: string; invoiceLink: string }>('/premium/orders', { productId });
       const status = await openInvoice(r.invoiceLink);
       // Fulfilment happens only on the server after Telegram's successful_payment; the UI just waits for it.
-      toast(status === 'paid' ? '⭐ …' : status, status === 'paid' ? 'ok' : 'info');
-      setTimeout(() => void orders.refetch(), 2500);
+      toast(status === 'paid' ? t('premium.paid') : status, status === 'paid' ? 'ok' : 'info');
+      setTimeout(() => {
+        void orders.refetch();
+        void refreshMe().catch(() => undefined);
+      }, 2500);
     } catch (e) {
       toast((e as Error).message, 'err');
     } finally {
       setBusy(false);
     }
   };
+  const shown = q.data.items.filter((p) => tab === 'all' || TAB_OF[p.category] === tab);
   return (
     <>
-      <Card className="mb-3 text-xs text-white/60">{t('premium.note')}</Card>
+      <MyPerks />
+      <Card className="mb-3 text-xs text-white/60">
+        {t('premium.note')} {t('premium.cap', { n: q.data.dailyCap })}
+      </Card>
       {!q.data.enabled && <Empty>{t('premium.disabled')}</Empty>}
-      {q.data.enabled &&
-        q.data.items.map((p) => (
-          <Card key={p.id} className="mb-2 flex items-center gap-3">
-            <Crown className="text-gold" />
-            <div className="flex-1">
-              <div className="font-semibold">{human(p.id)}</div>
-              <div className="text-xs text-white/50">
-                {p.contents.pc ? `${fmt(p.contents.pc)} PC ` : ''}
-                {Object.entries(p.contents.items ?? {})
-                  .map(([id, n]) => `${nameOf(id)}×${n}`)
-                  .join(', ')}
-              </div>
-            </div>
-            <Btn small tone="gold" disabled={busy} onClick={() => void buy(p.id)}>
-              {t('premium.buyStars', { n: p.price_stars })}
-            </Btn>
-          </Card>
-        ))}
+      <Tabs value={tab} onChange={setTab} options={STORE_TABS.map((id) => ({ id, label: t(`premium.tab.${id}`) }))} />
+      {(tab === 'all' || tab === 'vip') && <VipPerks />}
+      {shown.map((p) => (
+        <Card key={p.id} className="mb-2 flex items-center gap-3">
+          {p.category === 'vip' || p.category === 'founder' ? <Crown className="shrink-0 text-gold" /> : p.category === 'boost' ? <Rocket className="shrink-0 text-cyan" /> : <Gem className="shrink-0 text-accent" />}
+          <div className="min-w-0 flex-1">
+            <div className="font-semibold">{t(`premium.p.${p.id}`, { defaultValue: human(p.id) })}</div>
+            <ProductLines c={p.contents} />
+            {p.limits.perUser && <div className="mt-0.5 text-[11px] text-white/40">{t('premium.limit', { n: p.limits.perUser })}</div>}
+          </div>
+          <Btn small tone="gold" disabled={busy || !q.data.enabled} onClick={() => void buy(p.id)}>
+            {t('premium.buyStars', { n: p.price_stars })}
+          </Btn>
+        </Card>
+      ))}
       {(orders.data?.items.length ?? 0) > 0 && <h3 className="mb-2 mt-4 font-bold">{t('bank.history')}</h3>}
-      {orders.data?.items.map((o) => <Row key={o.id} label={`${human(o.product_id)} · ${when(o.created_at)}`} value={o.status} />)}
+      {orders.data?.items.map((o) => (
+        <Row key={o.id} label={`${t(`premium.p.${o.product_id}`, { defaultValue: human(o.product_id) })} · ${when(o.created_at)}`} value={t(`premium.status.${o.status}`, { defaultValue: o.status })} />
+      ))}
     </>
   );
 }

@@ -1,15 +1,10 @@
 /** Telegram Stars payments: fulfilment is driven ONLY by Telegram's successful_payment update. */
 import type { Db } from '@parallel/database';
-import { periodFor } from '@parallel/shared';
+import { periodFor, type BoostKind, type ProductContents } from '@parallel/shared';
 import { json, userWallet } from '../lib/game';
 import { MINT, Tx } from '../lib/tx';
 
-export interface ProductContents {
-  pc?: number;
-  items?: Record<string, number>;
-  vipDays?: number;
-  supporter?: boolean;
-}
+export type { ProductContents };
 
 export interface SuccessfulPayment {
   currency: string;
@@ -47,6 +42,22 @@ export async function fulfilPayment(db: Db, now: number, updateId: number, teleg
     tx.sql('UPDATE player_profiles SET vip_until = MAX(COALESCE(vip_until, 0), ?) + ? WHERE user_id = ?', now, c.vipDays * 86400_000, uid);
     tx.sql("INSERT INTO premium_entitlements (user_id, kind, starts_at, ends_at, source_order_id, created_at) SELECT ?, 'vip', ?, vip_until, ?, ? FROM player_profiles WHERE user_id = ?", uid, now, order.id, now, uid);
   }
+  for (const [kind, hours] of Object.entries(c.boosts ?? {}) as [BoostKind, number][]) {
+    // Boosts stack by extending the end time from max(now, current end).
+    const path = `$.${kind}`;
+    tx.sql(
+      'UPDATE player_profiles SET boosts = json_set(boosts, ?, MAX(COALESCE(json_extract(boosts, ?), 0), ?) + ?) WHERE user_id = ?',
+      path, path, now, hours * 3600_000, uid,
+    );
+    tx.sql(
+      'INSERT INTO premium_entitlements (user_id, kind, starts_at, ends_at, source_order_id, created_at) SELECT ?, ?, ?, json_extract(boosts, ?), ?, ? FROM player_profiles WHERE user_id = ?',
+      uid, `boost_${kind}`, now, path, order.id, now, uid,
+    );
+  }
+  if (c.founder) {
+    tx.sql('UPDATE player_profiles SET founder_credits = founder_credits + ? WHERE user_id = ?', c.founder, uid);
+    tx.sql("INSERT INTO premium_entitlements (user_id, kind, starts_at, source_order_id, created_at) VALUES (?, 'founder', ?, ?, ?)", uid, now, order.id, now);
+  }
   if (c.supporter) {
     tx.sql('UPDATE player_profiles SET supporter = 1 WHERE user_id = ?', uid);
     tx.sql("INSERT INTO premium_entitlements (user_id, kind, starts_at, source_order_id, created_at) VALUES (?, 'supporter', ?, ?, ?)", uid, now, order.id, now);
@@ -81,6 +92,11 @@ export async function revokeOrder(db: Db, now: number, orderId: string, adminId:
     tx.sql("UPDATE inventory SET qty = MAX(0, qty - ?), updated_at = ? WHERE owner_type = 'user' AND owner_id = ? AND item_id = ?", qty, now, o.user_id, itemId);
   tx.sql('UPDATE premium_entitlements SET revoked_at = ? WHERE source_order_id = ? AND revoked_at IS NULL', now, o.id);
   if (c.vipDays) tx.sql('UPDATE player_profiles SET vip_until = CASE WHEN vip_until - ? < ? THEN NULL ELSE vip_until - ? END WHERE user_id = ?', c.vipDays * 86400_000, now, c.vipDays * 86400_000, o.user_id);
+  for (const [kind, hours] of Object.entries(c.boosts ?? {}) as [BoostKind, number][])
+    tx.sql('UPDATE player_profiles SET boosts = json_set(boosts, ?, MAX(0, COALESCE(json_extract(boosts, ?), 0) - ?)) WHERE user_id = ?', `$.${kind}`, `$.${kind}`, hours * 3600_000, o.user_id);
+  // An unused founder credit is taken back; an organization already founded with it stays (its capital is
+  // clawed back only as far as the treasury allows, by the admin, case by case).
+  if (c.founder) tx.sql('UPDATE player_profiles SET founder_credits = MAX(0, founder_credits - ?) WHERE user_id = ?', c.founder, o.user_id);
   tx.audit(adminId, 'payment.refunded', 'order', o.id, { reason, clawedBackPc: back });
   await tx.commit();
   return true;

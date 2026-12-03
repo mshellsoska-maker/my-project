@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Crown, Medal } from 'lucide-react';
-import { CHUNK_SIZE, DEFAULT_CONFIG, OrgTypeSchema, SEASON_TRACK, getItem, type Appearance, type OrgDTO, type ProjectDTO, type SeasonWindow, type TaskKind, type TradeDTO } from '@parallel/shared';
+import { CHUNK_SIZE, DEFAULT_CONFIG, ORG_ABOUT_MAX, ORG_HIRING_MAX, ORG_TAGLINE_MAX, OrgTypeSchema, PROFESSIONS, SEASON_TRACK, getItem, type Appearance, type OrgDTO, type ProjectDTO, type SeasonWindow, type TaskKind, type TradeDTO } from '@parallel/shared';
 import { serverNow } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
@@ -456,18 +456,19 @@ function OrgView({ id }: { id: number }) {
   const can = (p: string) => !!priv && (priv.me.isOwner || priv.me.permissions.includes(p));
   return (
     <>
-      <Card className="mb-3 bg-gradient-to-br from-accent/30 to-transparent">
-        <div className="text-lg font-black">{d.org.name}</div>
-        <div className="text-xs text-white/60">
+      <Card className="mb-3 bg-gradient-to-br from-primary/25 to-transparent">
+        <div className="font-display text-lg font-bold">{d.org.name}</div>
+        <div className="text-xs text-muted">
           {human(d.org.type)} · {t('common.owner')}: {d.org.ownerName} · 👥 {d.org.members}
         </div>
-        {d.org.description && <p className="mt-1 text-sm text-white/70">{d.org.description}</p>}
+        <OrgAbout org={d.org} full />
       </Card>
       {!priv && !me?.profile?.orgId && (
-        <Btn className="mb-3 w-full" onClick={() => apply.mutate({} as never)}>
-          {t('org.apply')}
+        <Btn className="mb-3 w-full" disabled={!d.org.recruiting} onClick={() => apply.mutate({} as never)}>
+          {d.org.recruiting ? t('org.wantJoin') : t('org.closedBadge')}
         </Btn>
       )}
+      {priv && can('manage_org') && <OrgProfileEditor org={d.org} />}
       {priv && (
         <>
           <Card className="mb-3">
@@ -542,10 +543,97 @@ function OrgView({ id }: { id: number }) {
   );
 }
 
+/** Public pitch: tagline, hiring status and wanted professions; `full` adds the "about us" text. */
+export function OrgAbout({ org, full }: { org: Pick<OrgDTO, 'tagline' | 'description' | 'recruiting' | 'hiring' | 'aboutHidden'>; full?: boolean }) {
+  const { t } = useTranslation();
+  return (
+    <>
+      {org.tagline && <div className="mt-1.5 text-[13.5px] font-semibold text-cyan">{org.tagline}</div>}
+      {full && (org.description ? <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed text-text/85">{org.description}</p> : !org.tagline && <p className="mt-1.5 text-xs text-muted">{t('org.noAbout')}</p>)}
+      {org.recruiting && org.hiring.length > 0 && (
+        <div className="mt-2 flex flex-wrap items-center gap-1">
+          <span className="text-[11px] text-muted">{t('org.hiring')}:</span>
+          {org.hiring.map((h) => (
+            <span key={h} className="rounded-full bg-primary/18 px-2 py-0.5 text-[11px] font-semibold text-[#c7c8ff]">
+              {nameOf(h)}
+            </span>
+          ))}
+        </div>
+      )}
+      {full && !org.recruiting && <div className="mt-2 text-[11px] font-semibold text-muted">{t('org.closedBadge')}</div>}
+    </>
+  );
+}
+
+/** Owner's editor for the public profile ("визитка"), with live counters and the publishing rules. */
+function OrgProfileEditor({ org }: { org: OrgDTO }) {
+  const { t } = useTranslation();
+  const [tagline, setTagline] = useState(org.tagline);
+  const [about, setAbout] = useState(org.description);
+  const [recruiting, setRecruiting] = useState(org.recruiting);
+  const [hiring, setHiring] = useState<string[]>(org.hiring);
+  const save = useAction('PUT', `/orgs/${org.id}`, { invalidate: [[`/orgs/${org.id}`], ['/orgs']], ok: t('org.saved') });
+  const toggle = (id: string) => setHiring((h) => (h.includes(id) ? h.filter((x) => x !== id) : h.length < ORG_HIRING_MAX ? [...h, id] : h));
+  const dirty = tagline !== org.tagline || about !== org.description || recruiting !== org.recruiting || hiring.join() !== org.hiring.join();
+  return (
+    <Card className="mb-3">
+      <div className="font-display font-bold">{t('org.profile')}</div>
+      <div className="mb-2 text-xs text-muted">{t('org.profileHint')}</div>
+      {org.aboutHidden && <div className="mb-2 rounded-[10px] bg-danger/15 px-2.5 py-1.5 text-xs text-danger">{t('org.hidden')}</div>}
+      <label className="mb-1 flex justify-between text-xs text-muted">
+        <span>{t('org.tagline')}</span>
+        <span className="num">
+          {tagline.length}/{ORG_TAGLINE_MAX}
+        </span>
+      </label>
+      <Input value={tagline} maxLength={ORG_TAGLINE_MAX} onChange={(e) => setTagline(e.target.value)} placeholder={t('org.taglinePh')} />
+      <label className="mb-1 mt-2.5 flex justify-between text-xs text-muted">
+        <span>{t('org.about')}</span>
+        <span className="num">
+          {about.length}/{ORG_ABOUT_MAX}
+        </span>
+      </label>
+      <textarea
+        value={about}
+        maxLength={ORG_ABOUT_MAX}
+        rows={6}
+        onChange={(e) => setAbout(e.target.value)}
+        placeholder={t('org.aboutPh')}
+        className="w-full resize-none rounded-[12px] border border-white/8 bg-bg/60 px-3 py-2 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/40"
+      />
+      <label className="mt-2 flex items-center gap-2 text-sm">
+        <input type="checkbox" checked={recruiting} onChange={(e) => setRecruiting(e.target.checked)} className="h-4 w-4 accent-[#6366f1]" />
+        {t('org.recruiting')}
+      </label>
+      {recruiting && (
+        <>
+          <div className="mb-1 mt-2 text-xs text-muted">
+            {t('org.hiring')} · {t('org.hiringHint')}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {PROFESSIONS.map((p) => (
+              <button key={p.id} onClick={() => toggle(p.id)} className={`rounded-full px-2.5 py-1 text-xs ${hiring.includes(p.id) ? 'bg-primary text-white' : 'bg-white/8 text-muted'}`}>
+                {nameOf(p.id)}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      <div className="mt-2.5 text-[11px] text-muted">{t('org.rules')}</div>
+      <Btn small className="mt-2 w-full" disabled={!dirty || save.isPending} onClick={() => save.mutate({ tagline, description: about, recruiting, hiring } as never)}>
+        {t('org.save')}
+      </Btn>
+    </Card>
+  );
+}
+
 export function OrgScreen({ param }: { param?: string | number }) {
   const { t } = useTranslation();
   const mine = useApi<{ membership: { orgId: number } | null; invites: { id: number; org_id: number; name: string }[] }>('/orgs/mine');
-  const list = useApi<{ items: OrgDTO[] }>('/orgs');
+  const me = useStore((s) => s.me);
+  const myProf = me?.profile?.profession ?? null;
+  const [filter, setFilter] = useState<'all' | 'recruiting' | 'mine'>('all');
+  const list = useApi<{ items: OrgDTO[] }>(filter === 'all' ? '/orgs' : filter === 'recruiting' ? '/orgs?recruiting=1' : `/orgs?hiring=${myProf}`);
   const [view, setView] = useState<number | null>(param ? Number(param) : null);
   const [name, setName] = useState('');
   const [type, setType] = useState<string>('company');
@@ -592,12 +680,23 @@ export function OrgScreen({ param }: { param?: string | number }) {
           {t('org.create')} · {t('org.fee', { n: fmt(DEFAULT_CONFIG.orgFoundFee) })}
         </Btn>
       </Card>
+      <div className="mb-2 flex gap-1.5">
+        {(myProf ? (['all', 'recruiting', 'mine'] as const) : (['all', 'recruiting'] as const)).map((f) => (
+          <button key={f} onClick={() => setFilter(f)} className={`rounded-full px-3 py-1 text-xs font-semibold ${filter === f ? 'bg-primary text-white' : 'bg-white/8 text-muted'}`}>
+            {f === 'all' ? t('org.all') : f === 'recruiting' ? t('org.recruitingBadge') : t('org.forMyProfession')}
+          </button>
+        ))}
+      </div>
       {list.data?.items.map((o) => (
         <Card key={o.id} className="mb-2" onClick={() => setView(o.id)}>
-          <div className="font-semibold">{o.name}</div>
-          <div className="text-xs text-white/50">
+          <div className="flex items-center gap-2">
+            <div className="min-w-0 flex-1 truncate font-semibold">{o.name}</div>
+            {o.recruiting && <span className="rounded-full bg-success/15 px-2 py-0.5 text-[10.5px] font-bold text-success">{t('org.recruitingBadge')}</span>}
+          </div>
+          <div className="text-xs text-muted">
             {human(o.type)} · 👥 {o.members} · ★ {o.reputation}
           </div>
+          <OrgAbout org={o} />
         </Card>
       ))}
     </>

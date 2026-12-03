@@ -43,7 +43,7 @@ function Inventory() {
                 {nameOf(`cat_${def.category}`)} · {t(`inventory.provenance.${cur.provenance}`, { defaultValue: cur.provenance })} · ~{fmt(def.value)} PC
               </div>
             </div>
-            {def.category === 'food' && (
+            {(def.category === 'food' || def.use === 'energy_full') && (
               <Btn small tone="mint" onClick={() => use.mutate({ itemId: cur.itemId })}>
                 {t('inventory.use')}
               </Btn>

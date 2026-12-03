@@ -21,3 +21,12 @@
     Space Grotesk self-hosted (OFL). Graphics quality tiers with an auto mode that measures fps and steps down.
 11. **Monetization OFF by default**, owner-only flags; purchases exclude from F2P board and never give points.
 12. **Node dev server on `node:sqlite`** mirroring D1 semantics, so local dev and tests need no Cloudflare account.
+14. **Paid advantages are allowed** (owner decision 2026-12-03, supersedes the "cosmetic/convenience only" part of
+    #11). Stars buy VIP (XP/pay/energy/build bonuses), 24 h boosts, energy cells, speed-up tokens, materials, PC
+    and a founder pack. Guard rails kept: every effect is fixed and shown before buying (no random paid rewards,
+    no countdown pressure), a daily Stars cap, purchases still never give ranking points and remove the buyer from
+    the F2P board for the month, championships with real prizes give everyone the same task so paid perks do not
+    apply there, and the `monetization` flag stays OFF until the owner turns it on.
+15. **Teleport instead of walking through streets** (owner decision 2026-12-03). Travel to a building or plot is
+    instant and free; the client plays a beam effect. Walking/vehicles remain behind the `teleportTravel` config
+    (set 0 to restore). Interiors will keep walking (room-scale movement is part of the multiplayer feel).

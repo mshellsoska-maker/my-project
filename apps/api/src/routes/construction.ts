@@ -14,14 +14,16 @@ import {
   buildingOriginInLot,
   getBuilding,
   getItem,
+  SPEEDUP_MS,
   maxCycles,
   utcDay,
+  withTimeCut,
   type ProjectDTO,
 } from '@parallel/shared';
 import { chunkBiome, isNovaChunk } from '@parallel/world-generator';
 import type { Db } from '@parallel/database';
 import type { AppEnv } from '../env';
-import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActive, requireFlag, type Player } from '../lib/context';
+import { idempotencyKey, intParam, loadPlayer, parseBody, perksOf, rateLimit, requireActive, requireFlag, type Player } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
 import { awardPoints, cityWallet, counters, grantXp, json, orgWallet, userWallet, walletBalance } from '../lib/game';
 import { permGuard, requireOrgPerm } from '../lib/orgs';
@@ -118,7 +120,9 @@ construction.post('/construction', async (c) => {
   tx.sql(
     `INSERT INTO construction_projects (kind, status, title, owner_type, owner_id, created_by, building_type, city_id, build_seconds, created_at, updated_at)
      VALUES (?, 'funding', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    actor.type === 'city' ? 'city_project' : 'building', title, actor.type, actor.id, p.user.id, def.id, plot.city_id, def.buildSeconds, now, now,
+    actor.type === 'city' ? 'city_project' : 'building', title, actor.type, actor.id, p.user.id, def.id, plot.city_id,
+    // VIP / build boost of the player who starts the project shortens its build time
+    Math.max(10, Math.round(withTimeCut(def.buildSeconds * 1000, perksOf(c, p).buildPct) / 1000)), now, now,
   );
   const projectId = '(SELECT id FROM construction_projects WHERE created_by = ? ORDER BY id DESC LIMIT 1)';
   tx.sql(
@@ -251,6 +255,26 @@ construction.post('/projects/:id/contribute', async (c) => {
   await tx.commit({ onCheck: ErrorCode.CONFLICT, onAssert: ErrorCode.INSUFFICIENT_ITEMS, message: 'Contribution could not be applied (not enough resources or requirement already met)' });
   const updated = (await db.prepare('SELECT * FROM construction_projects WHERE id = ?').bind(id).first<ProjectRow>())!;
   return c.json({ project: await projectDTO(db, updated, p.user.id), contributed: value });
+});
+
+/** Premium speed-up token: anyone may spend one on a project that is being built (helping a friend counts). */
+construction.post('/projects/:id/speedup', async (c) => {
+  requireActive(c);
+  const id = intParam(c, 'id');
+  const db = c.var.db;
+  const now = c.var.now;
+  const p = await loadPlayer(c);
+  const pr = assertFound(await db.prepare('SELECT * FROM construction_projects WHERE id = ?').bind(id).first<ProjectRow>(), 'project');
+  if (pr.status !== 'building' || pr.complete_at === null || pr.complete_at <= now) return fail(ErrorCode.INVALID_STATE, 'Only a project under construction can be sped up');
+  const next = Math.max(now, pr.complete_at - SPEEDUP_MS);
+  const tx = new Tx(db, now);
+  tx.removeItem({ type: 'user', id: p.user.id }, 'token_speedup', 1);
+  tx.sql("UPDATE construction_projects SET complete_at = ?, updated_at = ? WHERE id = ? AND status = 'building' AND complete_at = ?", next, now, id, pr.complete_at).assertChanged();
+  if (pr.building_id) tx.sql('UPDATE buildings SET build_complete_at = ? WHERE id = ?', next, pr.building_id);
+  tx.audit(p.user.id, 'project.speedup', 'project', id, { from: pr.complete_at, to: next });
+  await tx.commit({ onAssert: ErrorCode.INSUFFICIENT_ITEMS, message: 'No speed-up tokens (or the timer changed)' });
+  if (next <= now) await finalizeDueProjects(db, now, 3);
+  return c.json({ completeAt: next });
 });
 
 construction.post('/projects/:id/cancel', async (c) => {
@@ -453,10 +477,25 @@ construction.post('/buildings/:id/production', async (c) => {
   tx.sql(
     `INSERT INTO production_batches (building_id, recipe_id, cycles, outputs, owner_type, owner_id, started_by, started_at, complete_at, status)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'running')`,
-    id, body.recipeId, body.cycles, JSON.stringify(plan.outputs), actor.type, actor.id, p.user.id, now, now + plan.durationMs,
+    id, body.recipeId, body.cycles, JSON.stringify(plan.outputs), actor.type, actor.id, p.user.id, now, now + withTimeCut(plan.durationMs, perksOf(c, p).buildPct),
   );
   await tx.commit({ onAssert: ErrorCode.INSUFFICIENT_ITEMS, onUnique: ErrorCode.BUSY, message: 'Missing inputs or production already running' });
-  return c.json({ completeAt: now + plan.durationMs, outputs: plan.outputs, fee: plan.fee }, 201);
+  return c.json({ completeAt: now + withTimeCut(plan.durationMs, perksOf(c, p).buildPct), outputs: plan.outputs, fee: plan.fee }, 201);
+});
+
+/** Premium speed-up token: removes one hour from a running production batch (manager of the building only). */
+construction.post('/buildings/:id/production/speedup', async (c) => {
+  requireActive(c);
+  const id = intParam(c, 'id');
+  const { p } = await operableBuilding(c, id, 'manage_assets');
+  const now = c.var.now;
+  const batch = await c.var.db.prepare("SELECT id, complete_at FROM production_batches WHERE building_id = ? AND status = 'running'").bind(id).first<{ id: number; complete_at: number }>();
+  if (!batch || batch.complete_at <= now) return fail(ErrorCode.INVALID_STATE, 'Nothing to speed up');
+  const tx = new Tx(c.var.db, now);
+  tx.removeItem({ type: 'user', id: p.user.id }, 'token_speedup', 1);
+  tx.sql("UPDATE production_batches SET complete_at = MAX(?, complete_at - ?) WHERE id = ? AND status = 'running' AND complete_at = ?", now, SPEEDUP_MS, batch.id, batch.complete_at).assertChanged();
+  await tx.commit({ onAssert: ErrorCode.INSUFFICIENT_ITEMS, message: 'No speed-up tokens (or the timer changed)' });
+  return c.json({ completeAt: Math.max(now, batch.complete_at - SPEEDUP_MS) });
 });
 
 construction.post('/buildings/:id/production/collect', async (c) => {

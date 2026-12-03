@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+### Added
+- Organization public profile: tagline, description, recruiting switch and wanted professions; job seekers filter
+  organizations "hiring my profession"; the building card shows the owner's pitch; text filter (links, contacts,
+  abuse, shouting) and moderator hide/restore with audit.
+- Paid advantages for Stars (flag still OFF): VIP perks, 24 h boosts, energy cells, speed-up tokens, founder pack,
+  material kits; daily Stars cap; store with categories, VIP perk list and "your bonuses"; HUD boost pill; speed-up
+  buttons on construction and production.
+### Changed
+- Travel is a teleport (instant, free) with a beam effect; walking/vehicles stay behind config `teleportTravel=0`.
+
 ## 0.1.0 — 2026-12-03 (deployed to the free tier)
 ### Changed
 - Art direction "Modern Isometric Life": design system (docs/DESIGN_SYSTEM.md) with Dark Glass UI, new

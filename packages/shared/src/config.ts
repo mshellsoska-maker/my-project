@@ -17,6 +17,8 @@ export interface GameConfig {
   /** Marketplace fee charged to the seller, basis points. */
   marketFeeBp: number;
   marketMaxActiveListings: number;
+  /** Most Telegram Stars one player can spend in 24 hours (protects against accidental overspending). */
+  starsDailyCap: number;
   marketListingDays: number;
   /** Listings must be within [value/band, value*band]. */
   marketPriceBand: number;
@@ -33,6 +35,8 @@ export interface GameConfig {
   cityMaxTaxBp: number;
   orgFoundFee: number;
   orgMaxMembers: number;
+  /** 1 = players teleport instantly to buildings and plots (owner decision); 0 = walk/ride along the streets. */
+  teleportTravel: number;
   /** Real minutes per game day. */
   dayLengthMinutes: number;
   /** Savings account interest per game day, basis points (capped). */
@@ -58,6 +62,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   foodEnergyDailyCap: 60,
   marketFeeBp: 300,
   marketMaxActiveListings: 20,
+  starsDailyCap: 2500,
   marketListingDays: 7,
   marketPriceBand: 5,
   transferFeeBp: 100,
@@ -71,6 +76,7 @@ export const DEFAULT_CONFIG: GameConfig = {
   cityMaxTaxBp: 1000,
   orgFoundFee: 2000,
   orgMaxMembers: 50,
+  teleportTravel: 1,
   dayLengthMinutes: 120,
   savingsInterestBpPerDay: 20,
   savingsInterestCapPerDay: 500,

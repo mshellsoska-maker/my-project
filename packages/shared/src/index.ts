@@ -11,3 +11,7 @@ export * from './catalog/recipes';
 export * from './catalog/shops';
 export * from './catalog/rankings';
 export * from './catalog/seasons';
+export * from './catalog/premium';
+export * from './text';
+export * from './interiors';
+export * from './realtime';

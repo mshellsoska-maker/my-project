@@ -1,10 +1,11 @@
 import type { Context, MiddlewareHandler } from 'hono';
 import type { Db } from '@parallel/database';
 import { currentEnergy, levelForXp, regenSeconds } from '@parallel/economy';
-import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, type FeatureFlag, type GameConfig } from '@parallel/shared';
+import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, perksFor, type BoostKind, type FeatureFlag, type GameConfig, type Perks } from '@parallel/shared';
 import type { AppEnv, UserRow } from '../env';
 import { ApiError, fail } from './errors';
 import { verifySession } from './auth';
+import { json } from './game';
 
 // ---------- Config & feature flags (cached per isolate to save D1 reads) ----------
 
@@ -109,6 +110,9 @@ export interface ProfileRow {
   pos_y: number;
   location_building_id: number | null;
   vip_until: number | null;
+  /** Paid boosts: kind → end time (ms). */
+  boosts: string;
+  founder_credits: number;
   supporter: number;
   tainted_period: string | null;
   last_active_at: number;
@@ -170,10 +174,19 @@ export async function loadPlayer(c: Context<AppEnv>): Promise<Player> {
   return { user, profile, trip, ownsHome: (home!.results.length ?? 0) > 0 };
 }
 
+/** Paid perks active right now (VIP, boosts). */
+export function perksOf(c: Context<AppEnv>, p: Player): Perks {
+  return perksFor(p.profile.vip_until, json<Partial<Record<BoostKind, number>>>(p.profile.boosts, {}), c.var.now);
+}
+
+/** Current energy with the player's max and regen speed (homes and VIP regenerate faster, VIP holds more). */
 export function energyNow(c: Context<AppEnv>, p: Player) {
   const cfg = c.var.cfg;
-  const regen = regenSeconds(cfg, p.ownsHome);
-  return { ...currentEnergy({ energy: p.profile.energy, updatedAt: p.profile.energy_updated_at }, c.var.now, cfg.energyMax, regen), regen };
+  const perks = perksOf(c, p);
+  const max = cfg.energyMax + perks.energyMaxBonus;
+  const base = regenSeconds(cfg, p.ownsHome);
+  const regen = perks.regenPct > 0 ? Math.max(5, Math.floor((base * 100) / (100 + perks.regenPct))) : base;
+  return { ...currentEnergy({ energy: p.profile.energy, updatedAt: p.profile.energy_updated_at }, c.var.now, max, regen), regen, max };
 }
 
 export function requireNotTraveling(p: Player) {

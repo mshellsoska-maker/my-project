@@ -3,13 +3,20 @@ import { z } from 'zod';
 import {
   CreateOrgSchema,
   ErrorCode,
-  LogoSchema,
   OrgFundsSchema,
   OrgInviteSchema,
   OrgItemsSchema,
   OrgMemberRoleSchema,
   OrgRoleSchema,
+  OrgProfileSchema,
+  ORG_ABOUT_MAX,
+  ORG_TAGLINE_MAX,
+  FOUNDER_CAPITAL,
+  FOUNDER_ITEMS,
   getItem,
+  getProfession,
+  normalizePublicText,
+  publicTextIssue,
   type OrgDTO,
   type OrgPermission,
 } from '@parallel/shared';
@@ -18,7 +25,7 @@ import { idempotencyKey, intParam, loadPlayer, parseBody, rateLimit, requireActi
 import { assertFound, fail } from '../lib/errors';
 import { json, orgWallet, profileByPublicId, userWallet } from '../lib/game';
 import { SYSTEM_ROLES, membership, permGuard, requireOrgPerm } from '../lib/orgs';
-import { SINK, Tx } from '../lib/tx';
+import { MINT, SINK, Tx } from '../lib/tx';
 
 export const orgs = new Hono<AppEnv>();
 
@@ -27,6 +34,10 @@ interface OrgRow {
   name: string;
   type: string;
   description: string;
+  tagline: string;
+  recruiting: number;
+  hiring: string;
+  about_hidden: number;
   logo: string;
   owner_user_id: number;
   city_id: number | null;
@@ -45,7 +56,11 @@ function orgDTO(r: OrgRow): OrgDTO {
     id: r.id,
     name: r.name,
     type: r.type,
-    description: r.description,
+    tagline: r.about_hidden ? '' : r.tagline,
+    description: r.about_hidden ? '' : r.description,
+    recruiting: r.recruiting === 1,
+    hiring: json<string[]>(r.hiring, []),
+    aboutHidden: r.about_hidden === 1,
     logo: json(r.logo, { shape: 0, color: 0, symbol: 0 }),
     ownerName: r.owner_name ?? '?',
     members: r.members ?? 0,
@@ -65,12 +80,35 @@ async function loadOrg(c: Context<AppEnv>) {
 }
 
 orgs.get('/', async (c) => {
-  const q = (c.req.query('q') ?? '').trim().toLowerCase().slice(0, 24);
-  const rows = q
-    ? await c.var.db.prepare(`${ORG_SELECT} WHERE o.status = 'active' AND o.name_lower LIKE ? ORDER BY o.reputation DESC LIMIT 30`).bind(`%${q.replace(/[%_]/g, '')}%`).all<OrgRow>()
-    : await c.var.db.prepare(`${ORG_SELECT} WHERE o.status = 'active' ORDER BY o.reputation DESC, o.id LIMIT 30`).all<OrgRow>();
+  const q = (c.req.query('q') ?? '').trim().toLowerCase().slice(0, 24).replace(/[%_]/g, '');
+  const hiring = (c.req.query('hiring') ?? '').trim();
+  const recruiting = c.req.query('recruiting') === '1';
+  const where = ["o.status = 'active'"];
+  const params: unknown[] = [];
+  if (q) {
+    where.push('(o.name_lower LIKE ? OR (o.about_hidden = 0 AND lower(o.tagline) LIKE ?))');
+    params.push(`%${q}%`, `%${q}%`);
+  }
+  if (hiring && getProfession(hiring)) {
+    where.push('o.recruiting = 1 AND EXISTS (SELECT 1 FROM json_each(o.hiring) WHERE value = ?)');
+    params.push(hiring);
+  } else if (recruiting) where.push('o.recruiting = 1');
+  const rows = await c.var.db
+    .prepare(`${ORG_SELECT} WHERE ${where.join(' AND ')} ORDER BY o.recruiting DESC, o.reputation DESC, o.id LIMIT 30`)
+    .bind(...params)
+    .all<OrgRow>();
   return c.json({ items: rows.results.map(orgDTO) });
 });
+
+/** Validates and normalizes a public profile text; fails with a reason the client can show. */
+function cleanAbout(raw: string | undefined, max: number, lines: number): string | undefined {
+  if (raw === undefined) return undefined;
+  const v = normalizePublicText(raw, lines);
+  if (v.length > max) fail(ErrorCode.BAD_REQUEST, `Up to ${max} characters`, { field: max === ORG_TAGLINE_MAX ? 'tagline' : 'description', reason: 'too_long' });
+  const issue = publicTextIssue(v);
+  if (issue) fail(ErrorCode.TEXT_REJECTED, 'This text cannot be published', { field: max === ORG_TAGLINE_MAX ? 'tagline' : 'description', reason: issue });
+  return v;
+}
 
 orgs.get('/mine', async (c) => {
   const u = requireUser(c);
@@ -123,19 +161,28 @@ orgs.post('/', async (c) => {
   requireActive(c);
   rateLimit(`org:${c.var.user!.id}`, 5, c.var.now);
   const body = await parseBody(c, CreateOrgSchema);
+  if (publicTextIssue(body.name)) fail(ErrorCode.INVALID_NAME, 'This name cannot be used');
+  const tagline = cleanAbout(body.tagline, ORG_TAGLINE_MAX, 1) ?? '';
+  const about = cleanAbout(body.description, ORG_ABOUT_MAX, 12) ?? '';
   const db = c.var.db;
   const now = c.var.now;
   const cfg = c.var.cfg;
   const p = await loadPlayer(c);
-  if (p.profile.level < 2) fail(ErrorCode.LEVEL_TOO_LOW, 'Requires level 2');
+  // A founder credit (Founder pack) skips the level requirement and the fee and brings starting capital.
+  const founder = (p.profile.founder_credits ?? 0) > 0;
+  if (!founder && p.profile.level < 2) fail(ErrorCode.LEVEL_TOO_LOW, 'Requires level 2');
   if (await membership(db, p.user.id)) fail(ErrorCode.INVALID_STATE, 'Leave your current organization first');
   const key = idempotencyKey(c, 'org_found');
   const orgId = '(SELECT id FROM organizations WHERE owner_user_id = ? ORDER BY id DESC LIMIT 1)';
+  // Explicit id so the founder capital can be addressed in the same batch; a concurrent founding that took the
+  // same id makes this batch fail as a whole (409, try again).
+  const newId = ((await db.prepare('SELECT COALESCE(MAX(id), 0) + 1 AS id FROM organizations').first<{ id: number }>())?.id ?? 1) as number;
   const tx = new Tx(db, now);
-  tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: cfg.orgFoundFee, type: 'org_fee', key, initiator: p.user.id, memo: body.name });
+  if (founder) tx.sql('UPDATE player_profiles SET founder_credits = founder_credits - 1 WHERE user_id = ? AND founder_credits > 0', p.user.id).assertChanged();
+  else tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: cfg.orgFoundFee, type: 'org_fee', key, initiator: p.user.id, memo: body.name });
   tx.sql(
-    'INSERT INTO organizations (name, name_lower, type, description, logo, owner_user_id, city_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    body.name, body.name.toLowerCase(), body.type, body.description, JSON.stringify(body.logo), p.user.id, p.profile.city_id, now,
+    'INSERT INTO organizations (id, name, name_lower, type, tagline, description, logo, owner_user_id, city_id, created_at, about_updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    newId, body.name, body.name.toLowerCase(), body.type, tagline, about, JSON.stringify(body.logo), p.user.id, p.profile.city_id, now, tagline || about ? now : null,
   );
   tx.sql(`INSERT INTO wallets (owner_type, owner_id, kind, balance, created_at) VALUES ('org', ${orgId}, 'main', 0, ?)`, p.user.id, now);
   tx.sql(
@@ -144,23 +191,47 @@ orgs.post('/', async (c) => {
   );
   tx.sql(`INSERT INTO organization_members (user_id, org_id, role_id, joined_at) VALUES (?, ${orgId}, (SELECT id FROM organization_roles WHERE org_id = ${orgId} AND rank = 100), ?)`, p.user.id, p.user.id, p.user.id, now);
   tx.sql(`UPDATE player_profiles SET org_id = ${orgId}, updated_at = ? WHERE user_id = ?`, p.user.id, now, p.user.id);
-  tx.sql(`INSERT INTO organization_log (org_id, actor_user_id, action, data, created_at) VALUES (${orgId}, ?, 'founded', '{}', ?)`, p.user.id, p.user.id, now);
+  tx.sql(`INSERT INTO organization_log (org_id, actor_user_id, action, data, created_at) VALUES (${orgId}, ?, 'founded', ?, ?)`, p.user.id, p.user.id, JSON.stringify({ founder }), now);
+  if (founder) {
+    tx.transfer({ from: MINT, to: orgWallet(newId), amount: FOUNDER_CAPITAL, type: 'founder_capital', key: `founder:${newId}`, initiator: p.user.id, provenance: 'purchased', ref: ['org', newId] });
+    for (const [item, qty] of Object.entries(FOUNDER_ITEMS)) tx.addItem({ type: 'org', id: newId }, item, qty, 'purchased');
+  }
   await tx.commit({ onCheck: ErrorCode.INSUFFICIENT_FUNDS, onUnique: ErrorCode.NAME_TAKEN, message: `Not enough PC (fee ${cfg.orgFoundFee}) or name taken` });
   const o = await db.prepare(`${ORG_SELECT} WHERE o.owner_user_id = ? ORDER BY o.id DESC LIMIT 1`).bind(p.user.id).first<OrgRow>();
   return c.json({ org: orgDTO(o!) }, 201);
 });
 
+/**
+ * Public profile ("визитка"): pitch, about text, recruiting switch and wanted professions. Owner, or a member the
+ * owner granted `manage_org`. Text is normalized and filtered (links, contacts, abuse); moderators can hide it.
+ */
 orgs.put('/:id', async (c) => {
   requireActive(c);
-  const body = await parseBody(c, z.object({ description: z.string().trim().max(280).optional(), logo: LogoSchema.optional() }));
+  const body = await parseBody(c, OrgProfileSchema);
   const o = await loadOrg(c);
   const u = requireUser(c);
-  await requireOrgPerm(c.var.db, u.id, 'manage_org', o.id);
+  const m = await requireOrgPerm(c.var.db, u.id, 'manage_org', o.id);
+  // per editor, after the permission check, so outsiders cannot use up the owner's quota
+  rateLimit(`orgprofile:${u.id}`, 6, c.var.now);
+  const tagline = cleanAbout(body.tagline, ORG_TAGLINE_MAX, 1);
+  const about = cleanAbout(body.description, ORG_ABOUT_MAX, 12);
+  const hiring = body.hiring ? [...new Set(body.hiring)] : undefined;
+  if (hiring?.some((h) => !getProfession(h))) fail(ErrorCode.BAD_REQUEST, 'Unknown profession');
+  const textChanged = tagline !== undefined || about !== undefined;
   const tx = new Tx(c.var.db, c.var.now);
-  tx.sql('UPDATE organizations SET description = COALESCE(?, description), logo = COALESCE(?, logo) WHERE id = ?', body.description ?? null, body.logo ? JSON.stringify(body.logo) : null, o.id);
-  orgLog(tx, o.id, u.id, 'profile_updated');
+  tx.sql(
+    `UPDATE organizations SET tagline = COALESCE(?, tagline), description = COALESCE(?, description), recruiting = COALESCE(?, recruiting),
+       hiring = COALESCE(?, hiring), logo = COALESCE(?, logo), about_hidden = CASE WHEN ? THEN 0 ELSE about_hidden END,
+       about_updated_at = CASE WHEN ? THEN ? ELSE about_updated_at END WHERE id = ? AND status = 'active'`,
+    tagline ?? null, about ?? null, body.recruiting === undefined ? null : body.recruiting ? 1 : 0, hiring ? JSON.stringify(hiring) : null,
+    body.logo ? JSON.stringify(body.logo) : null, textChanged ? 1 : 0, textChanged ? 1 : 0, c.var.now, o.id,
+  );
+  tx.assertChanged();
+  tx.assert(permGuard(u.id, o.id, 'manage_org').sql, ...permGuard(u.id, o.id, 'manage_org').params);
+  orgLog(tx, o.id, u.id, 'profile_updated', { text: textChanged, recruiting: body.recruiting ?? null, hiring: hiring ?? null, by: m.roleName });
   await tx.commit();
-  return c.json({ ok: true });
+  const r = await c.var.db.prepare(`${ORG_SELECT} WHERE o.id = ?`).bind(o.id).first<OrgRow>();
+  return c.json({ org: orgDTO(r!) });
 });
 
 // ---------- Roles ----------

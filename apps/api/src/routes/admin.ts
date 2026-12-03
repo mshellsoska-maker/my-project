@@ -154,6 +154,22 @@ admin.post('/players/:publicId/moderate', async (c) => {
   return c.json({ ok: true });
 });
 
+/** Hide or restore an organization's public profile (pitch + about). The owner is notified; audited. */
+admin.post('/orgs/:id/about', async (c) => {
+  const actor = requireArea(c, 'moderation');
+  const body = await parseBody(c, z.object({ action: z.enum(['hide', 'restore']), reason: z.string().trim().min(3).max(300) }));
+  const db = c.var.db;
+  const o = assertFound(await db.prepare('SELECT id, owner_user_id, name FROM organizations WHERE id = ?').bind(intParam(c, 'id')).first<{ id: number; owner_user_id: number; name: string }>(), 'organization');
+  const hide = body.action === 'hide';
+  const tx = new Tx(db, c.var.now);
+  tx.sql('UPDATE organizations SET about_hidden = ? WHERE id = ?', hide ? 1 : 0, o.id);
+  tx.sql('INSERT INTO organization_log (org_id, actor_user_id, action, data, created_at) VALUES (?, NULL, ?, ?, ?)', o.id, hide ? 'about_hidden' : 'about_restored', JSON.stringify({ reason: body.reason }), c.var.now);
+  tx.notify(o.owner_user_id, 'moderation', { action: hide ? 'org_about_hidden' : 'org_about_restored', org: o.name, reason: body.reason });
+  tx.audit(actor, `moderation.org_about_${body.action}`, 'organization', o.id, { reason: body.reason });
+  await tx.commit();
+  return c.json({ ok: true });
+});
+
 admin.get('/reports', async (c) => {
   requireArea(c, 'moderation');
   const rows = await c.var.db

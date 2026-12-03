@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_APPEARANCE } from '@parallel/shared';
 import { makeWorld } from './helpers';
+import { invalidateSettings } from '../src/lib/context';
 
 describe('auth & character', () => {
   it('rejects unauthenticated and creates a character with starting grant', async () => {
@@ -55,9 +56,12 @@ describe('world', () => {
 });
 
 describe('travel, jobs, shops', () => {
-  it('walks to the job center, works a shift, buys food', async () => {
+  it('walks when the owner turns teleport travel off', async () => {
     const w = makeWorld();
+    w.db.raw.prepare("INSERT INTO game_config (key, value, updated_at) VALUES ('teleportTravel', '0', 0)").run();
+    invalidateSettings();
     const a = await w.player(1001, 'Alice');
+    expect((await w.req('GET', '/me', undefined, a.token)).body.teleport).toBe(false);
     const jc = w.one<{ id: number }>("SELECT id FROM buildings WHERE type = 'job_center'");
     const t = await w.req('POST', '/travel', { buildingId: jc.id, mode: 'walk' }, a.token);
     expect(t.status).toBe(200);
@@ -66,15 +70,30 @@ describe('travel, jobs, shops', () => {
     const early = await w.req('POST', '/jobs/profession', { profession: 'courier' }, a.token);
     expect(early.body.error.code).toBe('not_at_location');
     w.clock.now = t.body.trip.arriveAt + 1;
+    expect((await w.req('POST', '/jobs/profession', { profession: 'courier' }, a.token)).status).toBe(200);
+  });
+
+  it('teleports to the job center, works a shift, buys food', async () => {
+    const w = makeWorld();
+    const a = await w.player(1001, 'Alice');
+    expect((await w.req('GET', '/me', undefined, a.token)).body.teleport).toBe(true);
+    const jc = w.one<{ id: number }>("SELECT id FROM buildings WHERE type = 'job_center'");
+    const t = await w.req('POST', '/travel', { buildingId: jc.id, mode: 'walk' }, a.token);
+    expect(t.status).toBe(200);
+    // teleport: no trip, the player is there at once and nothing is charged
+    expect(t.body.trip).toBeNull();
+    expect(t.body.fare).toBe(0);
+    expect(t.body.teleport).toMatchObject({ buildingId: jc.id, at: w.clock.now });
+    const pos = w.one<{ pos_x: number; pos_y: number; location_building_id: number }>('SELECT pos_x, pos_y, location_building_id FROM player_profiles WHERE user_id = ?', a.userId);
+    expect([pos.pos_x, pos.pos_y]).toEqual(t.body.teleport.to);
+    expect(pos.location_building_id).toBe(jc.id);
+    expect((await w.req('POST', '/travel', { buildingId: jc.id, mode: 'walk' }, a.token)).body.error.code).toBe('bad_request');
     const prof = await w.req('POST', '/jobs/profession', { profession: 'courier' }, a.token);
     expect(prof.status).toBe(200);
     const jobs = await w.req('GET', '/jobs', undefined, a.token);
     expect(jobs.status).toBe(200);
     const workplace = w.one<{ id: number }>("SELECT id FROM buildings WHERE type IN ('warehouse','job_center') ORDER BY type = 'warehouse' DESC LIMIT 1");
-    if (workplace.id !== jc.id) {
-      const t2 = await w.req('POST', '/travel', { buildingId: workplace.id, mode: 'walk' }, a.token);
-      w.clock.now = t2.body.trip.arriveAt + 1;
-    }
+    if (workplace.id !== jc.id) expect((await w.req('POST', '/travel', { buildingId: workplace.id, mode: 'walk' }, a.token)).body.teleport.buildingId).toBe(workplace.id);
     const st = await w.req('POST', '/jobs/shift/start', { buildingId: workplace.id }, a.token);
     expect(st.status).toBe(201);
     // completing too early is refused

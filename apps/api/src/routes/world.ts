@@ -236,6 +236,14 @@ world.get('/buildings/:id', async (c) => {
   }
   const lookup = await statusLookup(db, row.cx - 1, row.cy - 1, row.cx + 1, row.cy + 1);
   extra.entrance = entranceOf(row, lookup);
+  if (r.owner_type === 'org') {
+    // The owner's public pitch, so visitors know who works here and whether they hire.
+    const o = await db
+      .prepare("SELECT id, name, tagline, recruiting, hiring, about_hidden FROM organizations WHERE id = ? AND status = 'active'")
+      .bind(r.owner_id)
+      .first<{ id: number; name: string; tagline: string; recruiting: number; hiring: string; about_hidden: number }>();
+    if (o) extra.org = { id: o.id, name: o.name, tagline: o.about_hidden ? '' : o.tagline, recruiting: o.recruiting === 1, hiring: json<string[]>(o.hiring, []) };
+  }
   if (r.owner_type === 'user') {
     const vis = await db.prepare('SELECT visibility FROM interiors WHERE owner_user_id = ? AND building_id = ?').bind(r.owner_id, id).first<{ visibility: string }>();
     extra.interiorVisibility = vis?.visibility ?? null;
@@ -269,6 +277,15 @@ travel.post('/', async (c) => {
     const pl = assertFound(await db.prepare('SELECT x, y FROM land_plots WHERE id = ?').bind(body.plotId).first<{ x: number; y: number }>(), 'plot');
     target = [pl.x + 1, pl.y + 4];
   } else return fail(ErrorCode.BAD_REQUEST, 'buildingId or plotId required');
+  if (cfg.teleportTravel) {
+    // Instant travel: the character disappears here and appears at the destination. Free, no vehicle needed.
+    const from: [number, number] = [p.profile.pos_x, p.profile.pos_y];
+    await db
+      .prepare('UPDATE player_profiles SET pos_x = ?, pos_y = ?, location_building_id = ?, last_active_at = ?, updated_at = ? WHERE user_id = ?')
+      .bind(target[0], target[1], buildingId, now, now, p.user.id)
+      .run();
+    return c.json({ trip: null, teleport: { from, to: target, buildingId, at: now }, fare: 0, fallback: false });
+  }
   const mode = body.mode;
   if (VEHICLE_ITEM[mode] && (await itemQty(db, 'user', p.user.id, VEHICLE_ITEM[mode]!)) < 1 && !(mode === 'car' && (await itemQty(db, 'user', p.user.id, 'reward_vehicle_gold_car')) > 0))
     fail(ErrorCode.INSUFFICIENT_ITEMS, 'You do not own this vehicle');

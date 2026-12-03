@@ -25,6 +25,8 @@ export interface MeDTO {
   settings: PlayerSettings;
   trip: TripDTO | null;
   flags: Record<FeatureFlag, boolean>;
+  /** Travel is instant (teleport) when true. */
+  teleport: boolean;
   serverTime: number;
   unreadNotifications: number;
   pendingRewards: number;
@@ -50,6 +52,10 @@ export interface ProfileDTO {
   homeBuildingId: number | null;
   onboardingStep: number;
   vipUntil: number | null;
+  /** Active paid boosts: kind → end time (server ms). */
+  boosts: Partial<Record<'xp' | 'pay' | 'build', number>>;
+  /** Unused founder credits (found an organization without the fee, with starting capital). */
+  founderCredits: number;
   supporter: boolean;
   createdAt: number;
 }
@@ -212,7 +218,16 @@ export interface OrgDTO {
   id: number;
   name: string;
   type: string;
+  /** One-line pitch shown in lists and on building cards. */
+  tagline: string;
+  /** "About us", up to 1000 characters, multi-line. Empty while hidden by moderation. */
   description: string;
+  /** Open to applications. */
+  recruiting: boolean;
+  /** Professions the organization is looking for. */
+  hiring: string[];
+  /** The profile was hidden by a moderator (visible to the organization only as a notice). */
+  aboutHidden: boolean;
   logo: { shape: number; color: number; symbol: number };
   ownerName: string;
   members: number;

@@ -18,6 +18,11 @@ Locally the same migrations run on `node:sqlite` through `SqliteD1`, which mirro
   and ranking snapshots, even by admins.
 - **Guards:** trigger `assert_tr` raises inside a batch when a `Tx.assert` condition fails, aborting the whole batch.
 
+## Recent columns
+- `organizations.tagline`, `recruiting`, `hiring` (JSON professions), `about_hidden`, `about_updated_at` (0003).
+- `player_profiles.boosts` (JSON kind → end ms), `founder_credits` (CHECK ≥ 0) (0004); 0004 also upserts the
+  premium catalog into `shop_products`.
+
 ## Migrations
 - Local: applied automatically by the dev server (`openSqlite` runs pending files in order).
 - Cloudflare: `pnpm --filter @parallel/api db:migrate:remote` (owner only, after `wrangler d1 create`).
