@@ -29,7 +29,7 @@ crons = ["*/10 * * * *"]
 ENVIRONMENT = "production"
 BOT_USERNAME = ""
 MINIAPP_SHORT_NAME = ""
-WEBAPP_URL = ""
+WEBAPP_URL = "https://parallel.mshellsoska.workers.dev/"
 
 [env.staging]
 name = "parallel-staging"
