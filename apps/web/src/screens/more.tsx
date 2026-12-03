@@ -7,7 +7,8 @@ import { post } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { setLanguage } from '../lib/i18n';
 import { nameOf } from '../lib/names';
-import { useStore } from '../lib/store';
+import { bus, useStore } from '../lib/store';
+import { getPref, perfOverlay, setPerfOverlay, setPref, type QualityPref } from '../game/quality';
 import { openInvoice } from '../lib/telegram';
 import { Bar, Btn, Card, Empty, Input, Num, Row, Sheet, Spinner, Tabs, duration, fmt } from '../ui/kit';
 import { serverNow } from '../lib/api';
@@ -215,7 +216,7 @@ export function ProjectsScreen() {
               <span className="text-xs text-white/50">{p.status === 'building' && p.completeAt ? duration(p.completeAt - serverNow()) : t(`common.status`) + ': ' + p.status}</span>
             </div>
             <div className="mb-1 text-xs text-white/50">{p.owner.name ?? '—'}</div>
-            <Bar value={got} max={req} color={p.status === 'building' ? '#ffcf5a' : '#8c6cff'} />
+            <Bar value={got} max={req} color={p.status === 'building' ? '#fbbf24' : '#6366f1'} />
           </Card>
         );
       })}
@@ -350,10 +351,9 @@ export function SettingsScreen() {
       <Card className="mb-3">
         <div className="mb-2 text-xs uppercase text-white/50">{t('settings.privacy')}</div>
         <Tabs value={s.privacy ?? 'public'} onChange={(v) => set({ privacy: v })} options={(['public', 'friends', 'private'] as const).map((id) => ({ id, label: t(`settings.${id}`) }))} />
-        <div className="mb-2 text-xs uppercase text-white/50">{t('settings.graphics')}</div>
-        <Tabs value={s.graphics ?? 'auto'} onChange={(v) => set({ graphics: v })} options={(['auto', 'low', 'medium', 'high'] as const).map((id) => ({ id, label: id }))} />
         <Toggle on={!!s.reducedMotion} onChange={(v) => set({ reducedMotion: v })} label={t('settings.reducedMotion')} />
       </Card>
+      <GraphicsSettings />
       <Card className="mb-3">
         <div className="mb-1 text-xs uppercase text-white/50">{t('settings.notifications')}</div>
         {(['construction', 'trades', 'organizations', 'rewards', 'seasons', 'production'] as const).map((k) => (
@@ -362,6 +362,38 @@ export function SettingsScreen() {
       </Card>
       <LogoutAll />
     </>
+  );
+}
+
+/** Per-device graphics quality (localStorage) + optional performance overlay. Remounts the 3D world on change. */
+function GraphicsSettings() {
+  const { t } = useTranslation();
+  const open = useStore((st) => st.open);
+  const [pref, setP] = useState<QualityPref>(getPref());
+  const [fps, setFps] = useState(perfOverlay());
+  const apply = (p: QualityPref) => {
+    setPref(p);
+    setP(p);
+    bus.dispatchEvent(new Event('gfx'));
+  };
+  return (
+    <Card className="mb-3">
+      <div className="mb-2 text-xs font-bold tracking-wide text-muted uppercase">{t('settings.graphics')}</div>
+      <Tabs value={pref} onChange={apply} options={(['auto', 'low', 'medium', 'high'] as const).map((id) => ({ id, label: t(`settings.gfx.${id}`) }))} />
+      <p className="mb-2 text-xs text-muted">{t(`settings.gfxHint.${pref}`)}</p>
+      <Toggle
+        on={fps}
+        onChange={(v) => {
+          setPerfOverlay(v);
+          setFps(v);
+          bus.dispatchEvent(new Event('gfx'));
+        }}
+        label={t('settings.showFps')}
+      />
+      <Btn small tone="ghost" className="mt-2 w-full" onClick={() => open({ kind: 'screen', screen: 'catalog' })}>
+        {t('catalog.open')}
+      </Btn>
+    </Card>
   );
 }
 

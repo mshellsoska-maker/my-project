@@ -2,7 +2,8 @@
 
 "Your Second World": Telegram Mini App, persistent async multiplayer world (life sim + city builder + economy).
 Read `docs/PROGRESS.md` first — it is the single source of truth for what is done and what is next.
-Other docs: ARCHITECTURE, API, DATABASE, SECURITY, ECONOMY, GAME_DESIGN, DEPLOYMENT, TESTING, COSTS, DECISIONS, KNOWN_ISSUES, TASKS, ROADMAP, CHANGELOG, MASTER_SPEC, ASSET_LICENSES (all in `docs/`).
+Other docs: ARCHITECTURE, API, DATABASE, SECURITY, ECONOMY, GAME_DESIGN, DEPLOYMENT, TESTING, COSTS, DECISIONS, KNOWN_ISSUES, TASKS, ROADMAP, CHANGELOG, MASTER_SPEC, ASSET_LICENSES, DESIGN_SYSTEM, ASSET_CATALOG, PERFORMANCE (all in `docs/`).
+UI/art changes must follow docs/DESIGN_SYSTEM.md; new 3D assets go into the in-app catalog.
 
 ## Layout
 - `packages/shared` — catalog (items, buildings, professions, recipes, shops, rankings, seasons), config & feature flags, zod schemas, DTOs.

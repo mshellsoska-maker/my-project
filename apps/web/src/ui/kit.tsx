@@ -5,17 +5,37 @@ import { getItem, type Appearance } from '@parallel/shared';
 import { AVATAR_H, AVATAR_W, drawAvatar } from '../game/avatar3d';
 import { nameOf } from '../lib/names';
 
-export function Sheet({ title, onClose, children, tall }: { title: ReactNode; onClose: () => void; children: ReactNode; tall?: boolean }) {
+/**
+ * Panels. `floating` = compact object card over the world (buildings, plots, players): the city stays visible
+ * and tappable around it. Otherwise a full bottom sheet for menus and screens.
+ */
+export function Sheet({ title, onClose, children, tall, floating, icon }: { title: ReactNode; onClose: () => void; children: ReactNode; tall?: boolean; floating?: boolean; icon?: ReactNode }) {
+  if (floating)
+    return (
+      <div className="!pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-2 pb-2">
+        <div className="glass card-in pointer-events-auto flex max-h-[52vh] w-full max-w-xl flex-col rounded-[var(--radius-panel)] px-3.5 pb-1 pt-3" onClick={(e) => e.stopPropagation()}>
+          <div className="mb-2 flex items-center gap-2.5">
+            {icon}
+            <h2 className="min-w-0 flex-1 truncate text-[17px] font-bold">{title}</h2>
+            <button aria-label="close" className="rounded-full bg-white/8 p-1.5 text-white/70 active:scale-95" onClick={onClose}>
+              <X size={16} />
+            </button>
+          </div>
+          <div className="scroll -mx-1 flex-1 px-1 pb-2">{children}</div>
+        </div>
+      </div>
+    );
   return (
-    <div className="absolute inset-0 z-30 flex flex-col justify-end" onClick={onClose}>
+    <div className="absolute inset-0 z-30 flex flex-col justify-end bg-[#10141e]/35" onClick={onClose}>
       <div
-        className={`glass sheet-in safe-bottom mx-auto w-full max-w-xl rounded-t-3xl px-4 pt-3 shadow-2xl ${tall ? 'h-[86%]' : 'max-h-[78%]'} flex flex-col`}
+        className={`glass-strong sheet-in mx-auto flex w-full max-w-xl flex-col rounded-t-[26px] px-4 pt-2.5 ${tall ? 'h-[88%]' : 'max-h-[78%]'}`}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-white/20" />
+        <div className="mx-auto mb-2.5 h-1 w-9 rounded-full bg-white/20" />
         <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="truncate text-lg font-bold">{title}</h2>
-          <button aria-label="close" className="rounded-full bg-white/10 p-1.5 active:scale-95" onClick={onClose}>
+          {icon}
+          <h2 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h2>
+          <button aria-label="close" className="rounded-full bg-white/8 p-1.5 text-white/70 active:scale-95" onClick={onClose}>
             <X size={18} />
           </button>
         </div>
@@ -27,17 +47,17 @@ export function Sheet({ title, onClose, children, tall }: { title: ReactNode; on
 
 export function Btn({ children, onClick, tone = 'primary', disabled, small, className = '' }: { children: ReactNode; onClick?: () => void; tone?: 'primary' | 'ghost' | 'gold' | 'danger' | 'mint'; disabled?: boolean; small?: boolean; className?: string }) {
   const tones = {
-    primary: 'bg-accent text-white shadow-[0_4px_0_#5b45c9]',
-    gold: 'bg-gold text-ink shadow-[0_4px_0_#c99b2c]',
-    mint: 'bg-mint text-ink shadow-[0_4px_0_#2a8f77]',
-    danger: 'bg-coral text-white shadow-[0_4px_0_#c44c4c]',
-    ghost: 'bg-white/10 text-white',
+    primary: 'bg-gradient-to-b from-[#7577f5] to-primary-deep text-white shadow-[var(--shadow-glow)]',
+    gold: 'bg-gradient-to-b from-[#fcd34d] to-[#f59e0b] text-[#1c1405] shadow-[0_6px_20px_-8px_rgba(251,191,36,0.8)]',
+    mint: 'bg-gradient-to-b from-[#5eead4] to-[#10b981] text-[#04140e] shadow-[0_6px_20px_-8px_rgba(52,211,153,0.8)]',
+    danger: 'bg-gradient-to-b from-[#fda4af] to-[#f43f5e] text-white',
+    ghost: 'bg-white/8 text-text border border-white/8',
   };
   return (
     <button
       disabled={disabled}
       onClick={onClick}
-      className={`${tones[tone]} ${small ? 'px-3 py-1.5 text-sm' : 'px-4 py-2.5'} rounded-2xl font-semibold transition active:translate-y-[2px] active:shadow-none disabled:opacity-40 ${className}`}
+      className={`${tones[tone]} ${small ? 'px-3 py-1.5 text-[13px]' : 'px-4 py-2.5 text-[15px]'} rounded-[14px] font-bold tracking-[-0.01em] transition duration-150 active:scale-[0.97] disabled:opacity-40 disabled:shadow-none ${className}`}
     >
       {children}
     </button>
@@ -46,7 +66,7 @@ export function Btn({ children, onClick, tone = 'primary', disabled, small, clas
 
 export function Card({ children, className = '', onClick }: { children: ReactNode; className?: string; onClick?: () => void }) {
   return (
-    <div onClick={onClick} className={`rounded-2xl bg-white/[0.06] p-3 ${onClick ? 'cursor-pointer active:bg-white/10' : ''} ${className}`}>
+    <div onClick={onClick} className={`rounded-[16px] border border-white/[0.06] bg-surface/70 p-3 ${onClick ? 'cursor-pointer transition active:scale-[0.99] active:bg-surface2' : ''} ${className}`}>
       {children}
     </div>
   );
@@ -55,26 +75,31 @@ export function Card({ children, className = '', onClick }: { children: ReactNod
 export function Row({ label, value }: { label: ReactNode; value: ReactNode }) {
   return (
     <div className="flex items-center justify-between py-1 text-sm">
-      <span className="text-white/60">{label}</span>
-      <span className="font-semibold">{value}</span>
+      <span className="text-muted">{label}</span>
+      <span className="num font-semibold">{value}</span>
     </div>
   );
 }
 
-export function Bar({ value, max, color = '#8c6cff' }: { value: number; max: number; color?: string }) {
+export function Bar({ value, max, color = '#6366f1' }: { value: number; max: number; color?: string }) {
   const p = max > 0 ? Math.max(0, Math.min(1, value / max)) : 0;
   return (
-    <div className="h-2 w-full overflow-hidden rounded-full bg-white/10">
-      <div className="h-full rounded-full transition-all" style={{ width: `${p * 100}%`, background: color }} />
+    <div className="h-2 w-full overflow-hidden rounded-full bg-white/8">
+      <div className="h-full rounded-full transition-all duration-500" style={{ width: `${p * 100}%`, background: `linear-gradient(90deg, ${color}aa, ${color})`, boxShadow: `0 0 10px ${color}66` }} />
     </div>
   );
 }
 
+/** Segmented control. */
 export function Tabs<T extends string>({ value, options, onChange }: { value: T; options: { id: T; label: ReactNode }[]; onChange: (v: T) => void }) {
   return (
-    <div className="scroll mb-3 flex gap-1.5 overflow-x-auto">
+    <div className="scroll mb-3 flex gap-1 overflow-x-auto rounded-[14px] bg-bg/60 p-1">
       {options.map((o) => (
-        <button key={o.id} onClick={() => onChange(o.id)} className={`shrink-0 rounded-full px-3 py-1.5 text-sm font-semibold ${o.id === value ? 'bg-accent text-white' : 'bg-white/10 text-white/70'}`}>
+        <button
+          key={o.id}
+          onClick={() => onChange(o.id)}
+          className={`shrink-0 flex-1 rounded-[10px] px-3 py-1.5 text-[13px] font-bold whitespace-nowrap transition ${o.id === value ? 'bg-primary text-white shadow-[var(--shadow-glow)]' : 'text-muted'}`}
+        >
           {o.label}
         </button>
       ))}
@@ -84,19 +109,23 @@ export function Tabs<T extends string>({ value, options, onChange }: { value: T;
 
 export function Empty({ children }: { children?: ReactNode }) {
   const { t } = useTranslation();
-  return <div className="py-8 text-center text-sm text-white/50">{children ?? t('common.empty')}</div>;
+  return <div className="py-8 text-center text-sm text-muted">{children ?? t('common.empty')}</div>;
 }
 
 export function Spinner() {
-  return <div className="mx-auto my-6 h-8 w-8 animate-spin rounded-full border-4 border-white/15 border-t-accent" />;
+  return <div className="mx-auto my-6 h-8 w-8 animate-spin rounded-full border-[3px] border-white/10 border-t-cyan" />;
 }
 
 export function ItemIcon({ id, size = 36 }: { id: string; size?: number }) {
   const def = getItem(id);
-  const color = def?.color ?? '#8c6cff';
+  const color = def?.color ?? '#6366f1';
   const glyph: Record<string, string> = { material: '◆', food: '●', clothing: '▲', vehicle: '■', furniture: '▣', decoration: '✦', collectible: '★', seasonal: '❄', accessory: '◈', tool: '⚒' };
   return (
-    <div className="flex shrink-0 items-center justify-center rounded-xl font-bold text-ink" style={{ width: size, height: size, background: color, fontSize: size * 0.45 }} title={nameOf(id)}>
+    <div
+      className="flex shrink-0 items-center justify-center rounded-[30%] font-bold text-ink"
+      style={{ width: size, height: size, background: `radial-gradient(circle at 30% 25%, #ffffff55, transparent 55%), ${color}`, boxShadow: `inset 0 -3px 0 #0000002a, 0 4px 10px -4px ${color}`, fontSize: size * 0.45 }}
+      title={nameOf(id)}
+    >
       {glyph[def?.category ?? ''] ?? '◆'}
     </div>
   );
@@ -125,23 +154,23 @@ export function duration(ms: number): string {
 export function Num({ value, onChange, min = 1, max = 9999 }: { value: number; onChange: (n: number) => void; min?: number; max?: number }) {
   return (
     <div className="flex items-center gap-1">
-      <button className="h-8 w-8 rounded-lg bg-white/10" onClick={() => onChange(Math.max(min, value - 1))}>
+      <button className="h-8 w-8 rounded-[10px] bg-white/8 font-bold" onClick={() => onChange(Math.max(min, value - 1))}>
         −
       </button>
       <input
         inputMode="numeric"
-        className="h-8 w-16 rounded-lg bg-white/10 text-center"
+        className="num h-8 w-16 rounded-[10px] bg-white/8 text-center font-semibold"
         value={value}
         onChange={(e) => {
           const n = Number(e.target.value.replace(/\D/g, ''));
           if (Number.isFinite(n)) onChange(Math.max(min, Math.min(max, n)));
         }}
       />
-      <button className="h-8 w-8 rounded-lg bg-white/10" onClick={() => onChange(Math.min(max, value + 1))}>
+      <button className="h-8 w-8 rounded-[10px] bg-white/8 font-bold" onClick={() => onChange(Math.min(max, value + 1))}>
         +
       </button>
     </div>
   );
 }
 
-export const Input = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={`w-full rounded-xl bg-white/10 px-3 py-2 outline-none focus:ring-2 focus:ring-accent ${p.className ?? ''}`} />;
+export const Input = (p: React.InputHTMLAttributes<HTMLInputElement>) => <input {...p} className={`w-full rounded-[12px] border border-white/8 bg-bg/60 px-3 py-2 outline-none focus:border-primary focus:ring-2 focus:ring-primary/40 ${p.className ?? ''}`} />;

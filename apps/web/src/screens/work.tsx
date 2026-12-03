@@ -8,7 +8,7 @@ import { nameOf } from '../lib/names';
 import { useStore } from '../lib/store';
 import { Bar, Btn, Card, Empty, ItemIcon, Sheet, Spinner, duration, fmt } from '../ui/kit';
 
-const BIN_COLORS = ['#ff6b6b', '#3ac0a0', '#ffcf5a', '#8c6cff'];
+const BIN_COLORS = ['#fb7185', '#34d399', '#fbbf24', '#6366f1'];
 const SHAPES = ['●', '■', '▲', '◆', '★', '⬟'];
 
 function SortTask({ p, onAnswer }: { p: SortPayload; onAnswer: (a: number[]) => void }) {
@@ -51,7 +51,7 @@ function RouteTask({ p, onAnswer }: { p: RoutePayload; onAnswer: (a: number[]) =
   return (
     <div className="relative mx-auto aspect-square w-full max-w-xs rounded-2xl bg-[#2f6b3a]" style={{ backgroundImage: 'linear-gradient(#ffffff14 1px, transparent 1px), linear-gradient(90deg, #ffffff14 1px, transparent 1px)', backgroundSize: `${cell}% ${cell}%` }}>
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 100 100">
-        <polyline fill="none" stroke="#ffcf5a" strokeWidth="1.5" points={pts.map(([x, y]) => `${(x + 0.5) * cell},${(y + 0.5) * cell}`).join(' ')} />
+        <polyline fill="none" stroke="#fbbf24" strokeWidth="1.5" points={pts.map(([x, y]) => `${(x + 0.5) * cell},${(y + 0.5) * cell}`).join(' ')} />
       </svg>
       <div className="absolute flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-lg bg-white text-sm" style={{ left: `${(p.depot[0] + 0.5) * cell}%`, top: `${(p.depot[1] + 0.5) * cell}%` }}>
         🏭

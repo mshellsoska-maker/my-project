@@ -27,7 +27,7 @@ export function CreateCharacter({ onDone }: { onDone: () => void }) {
     }
   };
   return (
-    <div className="scroll safe-top h-full bg-[radial-gradient(circle_at_50%_0%,#3e2f99,#1d1b3a_60%)] px-4 pb-10">
+    <div className="scroll safe-top h-full bg-[radial-gradient(circle_at_50%_0%,#3730a3,#10141e_60%)] px-4 pb-10">
       <div className="mx-auto max-w-md">
         <div className="pt-6 text-center text-3xl font-black tracking-[0.25em]">PARALLEL</div>
         <div className="mb-4 text-center text-sm text-gold">{t('app.slogan')}</div>

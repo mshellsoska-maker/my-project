@@ -92,7 +92,7 @@ function Profile() {
           {p.title && <div className="text-sm text-gold">{p.title}</div>}
           <div className="text-xs text-white/50">ID {p.publicId}</div>
           <div className="mt-2 text-sm">{t('common.lv', { n: p.level })}</div>
-          <Bar value={p.xp - p.xpForCurrent} max={p.xpForNext - p.xpForCurrent} color="#ffcf5a" />
+          <Bar value={p.xp - p.xpForCurrent} max={p.xpForNext - p.xpForCurrent} color="#fbbf24" />
           <div className="mt-1 text-[11px] text-white/50">
             {fmt(p.xp - p.xpForCurrent)} / {fmt(p.xpForNext - p.xpForCurrent)} XP
           </div>

@@ -133,7 +133,7 @@ export function SeasonScreen() {
             <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold ${claimed ? 'bg-mint text-ink' : pts >= tier.points ? 'bg-gold text-ink' : 'bg-white/10'}`}>{i + 1}</div>
             <div className="flex-1">
               <div className="text-sm font-semibold">{rewardText(tier.reward)}</div>
-              <Bar value={pts} max={tier.points} color={claimed ? '#3ac0a0' : '#ffcf5a'} />
+              <Bar value={pts} max={tier.points} color={claimed ? '#34d399' : '#fbbf24'} />
             </div>
             {claimed ? (
               <span className="text-xs text-mint">{t('season.claimed')}</span>

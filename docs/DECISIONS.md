@@ -16,5 +16,8 @@
     request for a better, non-pixel look.) Low-poly procedural geometry batched per chunk keeps draw calls low on
     phones, and Three.js is smaller than Phaser (~129 KB vs ~340 KB gzip). React + Tailwind for sheets/menus; a
     small event bus bridges them.
+13. **Modern Isometric Life art direction** (2026-12-03): orthographic true-isometric camera over the 3D scene
+    (reads as a classic iso city builder but with real light/shadows), Dark Glass UI with fixed tokens, Manrope +
+    Space Grotesk self-hosted (OFL). Graphics quality tiers with an auto mode that measures fps and steps down.
 11. **Monetization OFF by default**, owner-only flags; purchases exclude from F2P board and never give points.
 12. **Node dev server on `node:sqlite`** mirroring D1 semantics, so local dev and tests need no Cloudflare account.

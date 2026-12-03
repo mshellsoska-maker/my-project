@@ -227,7 +227,7 @@ function Exchange() {
         <>
           {hist.length > 1 && (
             <svg viewBox={`0 0 ${hist.length - 1} 40`} preserveAspectRatio="none" className="mb-3 h-16 w-full rounded-xl bg-white/5">
-              <polyline fill="none" stroke="#3ac0a0" strokeWidth="0.15" vectorEffect="non-scaling-stroke" style={{ strokeWidth: 2 }} points={hist.map((h, i) => `${i},${40 - (h.close / maxH) * 36}`).join(' ')} />
+              <polyline fill="none" stroke="#34d399" strokeWidth="0.15" vectorEffect="non-scaling-stroke" style={{ strokeWidth: 2 }} points={hist.map((h, i) => `${i},${40 - (h.close / maxH) * 36}`).join(' ')} />
             </svg>
           )}
           <div className="mb-3 grid grid-cols-2 gap-2 font-mono text-xs">

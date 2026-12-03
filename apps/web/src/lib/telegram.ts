@@ -33,8 +33,8 @@ export function initTelegram() {
   tg.expand();
   try {
     tg.disableVerticalSwipes?.();
-    tg.setHeaderColor?.('#1d1b3a');
-    tg.setBackgroundColor?.('#1d1b3a');
+    tg.setHeaderColor?.('#10141e');
+    tg.setBackgroundColor?.('#10141e');
   } catch {
     /* older clients */
   }

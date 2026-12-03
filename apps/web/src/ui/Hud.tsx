@@ -38,40 +38,50 @@ export function Hud() {
   const mm = String(clock.minute).padStart(2, '0');
   const xpP = p.xpForNext > p.xpForCurrent ? (p.xp - p.xpForCurrent) / (p.xpForNext - p.xpForCurrent) : 1;
   return (
-    <div className="safe-top pointer-events-none absolute inset-x-0 top-0 z-20 px-2 pt-2">
-      <div className="pointer-events-auto glass flex items-center gap-2 rounded-2xl px-2 py-1.5">
-        <button className="relative" onClick={() => setTab('character')}>
-          <div className="flex h-11 w-11 items-end justify-center overflow-hidden rounded-xl bg-accent/30">
-            <Avatar look={p.appearance} size={50} className="-mb-3" />
-          </div>
-          <span className="absolute -bottom-1 -right-1 rounded-md bg-gold px-1 text-[10px] font-black text-ink">{p.level}</span>
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-bold leading-tight">{p.name}</div>
-          <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
-            <div className="h-full rounded-full bg-gold" style={{ width: `${Math.round(xpP * 100)}%` }} />
-          </div>
-          <div className="mt-1 flex items-center gap-2 text-xs">
-            <span className="flex items-center gap-0.5 font-semibold text-gold">◎ {fmt(me.wallet?.balance ?? 0)}</span>
-            <span className="flex items-center gap-0.5 font-semibold text-mint">
-              <Zap size={12} /> {energy}/{p.energyMax}
-            </span>
+    <div className="safe-top pointer-events-none absolute inset-x-0 top-0 z-20 px-2.5 pt-2">
+      <div className="flex items-stretch gap-1.5">
+        <div className="glass pointer-events-auto flex min-w-0 flex-1 items-center gap-2 rounded-[18px] py-1 pl-1 pr-2">
+          <button className="relative shrink-0" onClick={() => setTab('character')} aria-label={t('nav.character')}>
+            <div className="flex h-10 w-10 items-end justify-center overflow-hidden rounded-[13px] bg-gradient-to-br from-primary/70 to-cyan/40">
+              <Avatar look={p.appearance} size={46} className="-mb-3" />
+            </div>
+            <span className="num absolute -bottom-1 -right-1 min-w-[18px] rounded-[7px] border border-[#10141e] bg-reward px-1 text-center text-[10px] leading-[15px] font-black text-[#1c1405]">{p.level}</span>
+          </button>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate text-[13px] leading-4 font-extrabold">{p.name}</span>
+            </div>
+            <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-white/8">
+              <div className="h-full rounded-full bg-gradient-to-r from-primary to-cyan" style={{ width: `${Math.round(xpP * 100)}%` }} />
+            </div>
+            <div className="mt-1 flex items-center gap-1.5">
+              <span className="chip text-reward">
+                <span className="chip-ico bg-reward/20">◎</span>
+                {fmt(me.wallet?.balance ?? 0)}
+              </span>
+              <span className="chip text-success">
+                <span className="chip-ico bg-success/20">
+                  <Zap size={10} />
+                </span>
+                {energy}/{p.energyMax}
+              </span>
+            </div>
           </div>
         </div>
-        <div className="flex flex-col items-end text-xs">
-          <span className="flex items-center gap-1 font-bold">
-            {night ? <Moon size={13} /> : <W size={13} />} {hh}:{mm}
+        <div className="glass pointer-events-auto flex shrink-0 flex-col items-center justify-center rounded-[18px] px-2.5">
+          <span className="num flex items-center gap-1 text-[13px] font-extrabold">
+            {night ? <Moon size={13} className="text-cyan" /> : <W size={13} className="text-reward" />} {hh}:{mm}
           </span>
-          <span className="text-white/60">{t(`weather.${clock.weather}`)}</span>
+          <span className="text-[10px] font-semibold text-muted">{t(`weather.${clock.weather}`)}</span>
         </div>
-        <button className="relative rounded-xl bg-white/10 p-2" onClick={() => open({ kind: 'screen', screen: 'notifications' })} aria-label="notifications">
+        <button className="glass pointer-events-auto relative flex w-11 shrink-0 items-center justify-center rounded-[18px]" onClick={() => open({ kind: 'screen', screen: 'notifications' })} aria-label="notifications">
           <Bell size={18} />
-          {me.unreadNotifications > 0 && <span className="absolute -right-1 -top-1 min-w-4 rounded-full bg-coral px-1 text-center text-[10px] font-bold">{Math.min(99, me.unreadNotifications)}</span>}
+          {me.unreadNotifications > 0 && <span className="num absolute right-1 top-1 min-w-4 rounded-full bg-danger px-1 text-center text-[10px] leading-4 font-bold">{Math.min(99, me.unreadNotifications)}</span>}
         </button>
       </div>
       {me.trip && me.trip.arriveAt > now && (
-        <div className="pointer-events-auto glass mx-auto mt-2 w-fit rounded-full px-3 py-1 text-xs font-semibold">
-          🚶 {t('hud.arrive', { t: duration(me.trip.arriveAt - now) })}
+        <div className="glass toast-in pointer-events-auto mx-auto mt-2 w-fit rounded-full px-3 py-1 text-xs font-bold">
+          <span className="text-cyan">●</span> {t('hud.arrive', { t: duration(me.trip.arriveAt - now) })}
         </div>
       )}
     </div>

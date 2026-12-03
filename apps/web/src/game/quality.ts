@@ -1,0 +1,80 @@
+/**
+ * Graphics quality presets. "auto" picks a level from the device (CPU cores, memory, GPU, screen) and then
+ * steps down once at runtime if the measured frame rate stays low. Saved per device in localStorage.
+ */
+export type QualityLevel = 'low' | 'medium' | 'high';
+export type QualityPref = 'auto' | QualityLevel;
+
+export interface Quality {
+  level: QualityLevel;
+  /** Renderer pixel ratio cap (1 = CSS pixels; 2 = sharp on retina). */
+  pixelRatio: number;
+  antialias: boolean;
+  shadows: boolean;
+  shadowMap: number;
+  softShadows: boolean;
+  /** Ambient population per developed chunk. */
+  cars: number;
+  walkers: number;
+  /** NPCs and cars cast shadows. */
+  crowdShadows: boolean;
+  /** Seasonal drift particles, glass blur in UI. */
+  effects: boolean;
+}
+
+const PRESETS: Record<QualityLevel, Omit<Quality, 'pixelRatio'> & { maxRatio: number }> = {
+  low: { level: 'low', maxRatio: 1, antialias: false, shadows: false, shadowMap: 512, softShadows: false, cars: 2, walkers: 2, crowdShadows: false, effects: false },
+  medium: { level: 'medium', maxRatio: 1.5, antialias: true, shadows: true, shadowMap: 1024, softShadows: false, cars: 3, walkers: 4, crowdShadows: false, effects: true },
+  high: { level: 'high', maxRatio: 2, antialias: true, shadows: true, shadowMap: 2048, softShadows: true, cars: 5, walkers: 6, crowdShadows: true, effects: true },
+};
+
+const PREF_KEY = 'parallel.gfx';
+const AUTO_KEY = 'parallel.gfx.auto';
+const PERF_KEY = 'parallel.perf';
+
+export const getPref = (): QualityPref => {
+  const v = localStorage.getItem(PREF_KEY);
+  return v === 'low' || v === 'medium' || v === 'high' ? v : 'auto';
+};
+export const setPref = (p: QualityPref) => {
+  localStorage.setItem(PREF_KEY, p);
+  if (p === 'auto') localStorage.removeItem(AUTO_KEY);
+};
+export const perfOverlay = () => localStorage.getItem(PERF_KEY) === '1' || new URLSearchParams(location.search).has('perf');
+export const setPerfOverlay = (on: boolean) => localStorage.setItem(PERF_KEY, on ? '1' : '0');
+
+/** Remembers a runtime downgrade so "auto" starts at the level that actually ran smoothly. */
+export const rememberAuto = (l: QualityLevel) => localStorage.setItem(AUTO_KEY, l);
+
+function gpuName(): string {
+  try {
+    const c = document.createElement('canvas');
+    const gl = c.getContext('webgl');
+    if (!gl) return '';
+    const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : String(gl.getParameter(gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return name;
+  } catch {
+    return '';
+  }
+}
+
+export function detectLevel(): QualityLevel {
+  const saved = localStorage.getItem(AUTO_KEY);
+  if (saved === 'low' || saved === 'medium' || saved === 'high') return saved;
+  const cores = navigator.hardwareConcurrency ?? 4;
+  const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 4;
+  const gpu = gpuName();
+  if (/SwiftShader|llvmpipe|Mali-[4T]|Adreno \(TM\) [2-5]\d\d|PowerVR SGX/i.test(gpu) || cores <= 2 || mem <= 2) return 'low';
+  if (/Apple GPU|Adreno \(TM\) [67]\d\d|Mali-G7\d|Mali-G6[1-9]|Xclipse|NVIDIA|Radeon|Intel\(R\) (Iris|Arc)/i.test(gpu) && cores >= 6 && mem >= 4) return 'high';
+  return cores >= 8 && mem >= 6 ? 'high' : 'medium';
+}
+
+export function resolveQuality(pref: QualityPref = getPref()): Quality {
+  const level = pref === 'auto' ? detectLevel() : pref;
+  const { maxRatio, ...p } = PRESETS[level];
+  return { ...p, pixelRatio: Math.min(window.devicePixelRatio || 1, maxRatio) };
+}
+
+export const lowerLevel = (l: QualityLevel): QualityLevel | null => (l === 'high' ? 'medium' : l === 'medium' ? 'low' : null);

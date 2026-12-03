@@ -12,4 +12,4 @@ The three reference images in the owner's brief were used only as a mood referen
 | Fonts | system font stack | — |
 | Telegram WebApp script | telegram.org (loaded at runtime) | Telegram terms |
 
-Dependencies are open-source (MIT/ISC/Apache-2.0/BSD); Three.js is MIT.
+Dependencies are open-source (MIT/ISC/Apache-2.0/BSD); Three.js is MIT. Fonts: Manrope and Space Grotesk, SIL Open Font License 1.1, self-hosted via @fontsource-variable.

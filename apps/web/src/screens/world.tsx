@@ -69,7 +69,7 @@ function ProjectPanel({ projectId }: { projectId: number }) {
       </div>
       {p.status === 'building' && p.completeAt && (
         <>
-          <Bar value={p.buildSeconds * 1000 - (p.completeAt - now)} max={p.buildSeconds * 1000} color="#ffcf5a" />
+          <Bar value={p.buildSeconds * 1000 - (p.completeAt - now)} max={p.buildSeconds * 1000} color="#fbbf24" />
           <div className="mt-1 text-xs text-white/60">{duration(p.completeAt - now)}</div>
         </>
       )}
@@ -88,7 +88,7 @@ function ProjectPanel({ projectId }: { projectId: number }) {
                   {fmt(r.contributed)} / {fmt(r.required)}
                 </span>
               </div>
-              <Bar value={r.contributed} max={r.required} color={r.resource === 'pc' ? '#ffcf5a' : '#3ac0a0'} />
+              <Bar value={r.contributed} max={r.required} color={r.resource === 'pc' ? '#fbbf24' : '#34d399'} />
               {left > 0 && r.resource !== 'pc' && (have ?? 0) > 0 && (
                 <Btn small tone="ghost" className="mt-1" onClick={() => give.mutate({ items: [{ itemId: r.resource, qty: Math.min(left, have ?? 0) }] } as never)}>
                   {t('building.contribute')} ×{Math.min(left, have ?? 0)}
@@ -135,7 +135,7 @@ function ProductionPanel({ b, batch }: { b: BuildingDTO; batch: { recipeId: stri
           <div className="mb-1 text-sm">
             {nameOf(batch.recipeId)} × {batch.cycles}
           </div>
-          <Bar value={now > batch.completeAt ? 1 : 0.5} max={1} color="#3ac0a0" />
+          <Bar value={now > batch.completeAt ? 1 : 0.5} max={1} color="#34d399" />
           {now >= batch.completeAt ? (
             <Btn small tone="mint" className="mt-2" onClick={() => collect.mutate({} as never)}>
               {t('common.collect')}
@@ -197,23 +197,28 @@ export function BuildingSheet({ id }: { id: number }) {
   const mine = b && me?.profile && b.owner.type === 'user' && b.owner.name === me.profile.name;
   const workHere = !!me?.profile?.profession && !!b && b.status === 'active';
   return (
-    <Sheet title={b ? (b.name ?? nameOf(b.type)) : '…'} onClose={close}>
+    <Sheet
+      floating
+      title={b ? (b.name ?? nameOf(b.type)) : '…'}
+      onClose={close}
+      icon={
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] shadow-[inset_0_-3px_0_#0003]" style={{ background: def?.palette[(b?.variant ?? 0) % (def?.palette.length ?? 1)] ?? '#6366f1' }}>
+          <Building2 size={20} className="text-[#10141e]" />
+        </div>
+      }
+    >
       {!b ? (
         <Spinner />
       ) : (
         <>
-          <div className="mb-3 flex items-center gap-3">
-            <div className="flex h-14 w-14 items-center justify-center rounded-2xl" style={{ background: def?.palette[b.variant % (def?.palette.length ?? 1)] ?? '#888' }}>
-              <Building2 className="text-ink" />
-            </div>
-            <div className="text-sm">
-              <div className="font-semibold">{nameOf(b.type)}</div>
-              <div className="text-white/60">
-                {t('common.lv', { n: b.level })} · {t('common.owner')}: {b.owner.name ?? 'PARALLEL'}
-              </div>
-            </div>
+          <div className="-mt-1 mb-2.5 flex flex-wrap items-center gap-1.5 text-[12px]">
+            <span className="chip pl-2 text-reward">{t('common.lv', { n: b.level })}</span>
+            <span className="chip pl-2 text-muted">{nameOf(b.type)}</span>
+            <span className="chip pl-2 text-muted">
+              {t('common.owner')}: <span className="text-text">{b.owner.name ?? 'PARALLEL'}</span>
+            </span>
           </div>
-          {here ? <div className="mb-2 rounded-xl bg-mint/20 px-3 py-1.5 text-sm font-semibold text-mint">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} />}
+          {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} />}
           {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
           {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}
           {b.status === 'active' && b.type === 'job_center' && here && (
@@ -266,7 +271,7 @@ export function PlotSheet({ id }: { id: number }) {
   const owned = p?.status === 'owned' && p.owner?.type === 'user' && p.owner.name === me?.profile?.name;
   const after = () => bus.dispatchEvent(new CustomEvent('refresh-chunks'));
   return (
-    <Sheet title={t('plot.title')} onClose={close} tall={owned && !p?.buildingId}>
+    <Sheet title={t('plot.title')} onClose={close} tall={owned && !p?.buildingId} floating={!(owned && !p?.buildingId)}>
       {!p ? (
         <Spinner />
       ) : (
@@ -318,7 +323,7 @@ export function TerritorySheet({ param }: { param: string }) {
   const q = useApi<{ requirements: { pc: number; items: Record<string, number> }; biome: string }>(`/expansion/quote?cx=${cx}&cy=${cy}`);
   const start = useAction('POST', '/expansion', { ok: '🗺' });
   return (
-    <Sheet title={t('territory.title')} onClose={close}>
+    <Sheet floating title={t('territory.title')} onClose={close}>
       <p className="mb-3 text-sm text-white/70">{t('territory.desc')}</p>
       {q.data && (
         <Card>
@@ -347,13 +352,15 @@ export function PlayerSheet({ publicId }: { publicId: string }) {
   const block = useAction('POST', `/friends/${publicId}/block`, { invalidate: [[`/players/${publicId}`]], ok: '✓' });
   const p = q.data?.profile;
   return (
-    <Sheet title={p?.name ?? '…'} onClose={close}>
+    <Sheet floating title={p?.name ?? '…'} onClose={close}>
       {!p ? (
         <Spinner />
       ) : (
         <>
           <div className="mb-3 flex items-center gap-4">
-            <Avatar look={p.appearance} size={110} />
+            <div className="rounded-[18px] bg-gradient-to-b from-primary/35 to-transparent px-2 pt-1">
+              <Avatar look={p.appearance} size={96} />
+            </div>
             <div className="text-sm">
               <div className="text-lg font-bold">{p.name}</div>
               <div className="text-white/60">{t('common.lv', { n: p.level })}</div>

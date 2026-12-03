@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { Sheet } from '../ui/kit';
+import { CatalogScreen } from './catalog';
 import { CharacterScreen } from './character';
 import { MarketScreen } from './market';
 import { BankScreen, HelpScreen, MoreScreen, NotificationsScreen, PremiumScreen, ProjectsScreen, PropertiesScreen, ReportScreen, SettingsScreen } from './more';
@@ -28,6 +29,7 @@ const SCREENS: Record<string, ScreenDef> = {
   premium: { title: 'more.premium', tall: true, render: () => <PremiumScreen /> },
   settings: { title: 'more.settings', tall: true, render: () => <SettingsScreen /> },
   help: { title: 'more.help', tall: true, render: () => <HelpScreen /> },
+  catalog: { title: 'catalog.title', tall: true, render: () => <CatalogScreen /> },
   report: { title: 'report.title', render: (p) => <ReportScreen param={p} /> },
 };
 
@@ -74,7 +76,7 @@ export function Sheets() {
   const key = sheet ? JSON.stringify(sheet) : tab;
   const dismiss = () => (sheet ? close() : useStore.getState().setTab('world'));
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-[64px] top-0 z-30 [&>*]:pointer-events-auto">
+    <div className="pointer-events-none absolute inset-x-0 bottom-[68px] top-0 z-30 [&>*]:pointer-events-auto">
       <Boundary key={key} onClose={dismiss}>
         {content}
       </Boundary>

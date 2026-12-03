@@ -47,7 +47,7 @@ export function Editor({ value, onChange, ownedItems = [] }: { value: Appearance
   );
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex justify-center rounded-3xl bg-[radial-gradient(circle,#3e2f99,transparent_70%)] py-2">
+      <div className="flex justify-center rounded-3xl bg-[radial-gradient(circle,#3730a3,transparent_70%)] py-2">
         <Avatar look={value} size={150} />
       </div>
       <div className="mb-3">

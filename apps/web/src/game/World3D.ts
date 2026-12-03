@@ -12,14 +12,33 @@ import { bus, useStore } from '../lib/store';
 import { NPC_LOOKS } from './looks';
 import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
 import { makeCharacter, pose, restyle, type Character } from './three/character';
-import { vehicle } from './three/models';
+import { getSeason, seasonFor, setSeason, vehicle, type Season } from './three/models';
+import { getPref, lowerLevel, perfOverlay, rememberAuto, resolveQuality, type Quality, type QualityLevel } from './quality';
+
+export interface PerfStats {
+  fps: number;
+  frameMs: number;
+  drawCalls: number;
+  triangles: number;
+  geometries: number;
+  textures: number;
+  heapMB: number | null;
+  worldReadyMs: number | null;
+  chunks: number;
+  quality: QualityLevel;
+  pixelRatio: number;
+}
 
 const DEV_HOUR = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('hour') ?? 'x') : NaN;
 const DEV_WEATHER = import.meta.env.DEV ? new URLSearchParams(location.search).get('weather') : null;
-const MIN_DIST = 7;
-const MAX_DIST = 60;
-const ELEV = THREE.MathUtils.degToRad(46);
+const DEV_SEASON = import.meta.env.DEV ? new URLSearchParams(location.search).get('season') : null;
+/** Visible world height in tiles (orthographic zoom). */
+const MIN_VIEW = 7;
+const MAX_VIEW = 56;
+/** True isometric angle: elevation atan(1/√2) ≈ 35.26°, azimuth 45°. */
+const ELEV = Math.atan(1 / Math.SQRT2);
 const AZIM = THREE.MathUtils.degToRad(45);
+const CAM_DIST = 120;
 
 interface Mover {
   obj: THREE.Object3D;
@@ -96,14 +115,14 @@ function radialTexture(): THREE.Texture {
 export class World3D {
   private renderer: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private camera = new THREE.PerspectiveCamera(30, 1, 0.5, 400);
+  private camera = new THREE.OrthographicCamera(-10, 10, 10, -10, 1, 400);
   private sun = new THREE.DirectionalLight('#ffffff', 2.4);
   private hemi = new THREE.HemisphereLight('#bfe3ff', '#6b7a4a', 1.1);
   private mats: Materials;
   private charMat: THREE.MeshStandardMaterial;
   private carMats: { solid: THREE.Material; lit: THREE.MeshStandardMaterial };
   private target = new THREE.Vector3(32, 0, 32);
-  private dist = 34;
+  private view = 20;
   private tween: { from: THREE.Vector3; to: THREE.Vector3; t0: number; dur: number } | null = null;
   private meta: WorldMetaDTO | null = null;
   private statuses = new Map<string, ChunkStatus>();
@@ -122,6 +141,7 @@ export class World3D {
   private drops: { x: number; y: number; s: number }[] = [];
   private labels: HTMLDivElement;
   private raycaster = new THREE.Raycaster();
+  private aspect = 1;
   private ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private pointers = new Map<number, { x: number; y: number }>();
   private downAt = { x: 0, y: 0, t: 0 };
@@ -135,21 +155,32 @@ export class World3D {
   private raf = 0;
   private last = performance.now();
   private disposed = false;
-  private lowEnd: boolean;
+  private quality: Quality;
   private shadows: boolean;
+  private perfEl: HTMLDivElement | null = null;
+  private fpsWin = { frames: 0, t0: 0, work: 0 };
+  private slowWindows = 0;
+  private startedAt = performance.now();
+  stats: PerfStats;
   private carGeos: [THREE.BufferGeometry, THREE.BufferGeometry][] = [];
   private offs: (() => void)[] = [];
 
-  constructor(private host: HTMLElement) {
-    this.lowEnd = (navigator.hardwareConcurrency ?? 4) <= 4 || /Android [4-8]/.test(navigator.userAgent);
-    this.shadows = true;
-    this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, this.lowEnd ? 1.5 : 2));
+  constructor(
+    private host: HTMLElement,
+    private opts: { onDowngrade?: (l: QualityLevel) => void } = {},
+  ) {
+    this.quality = resolveQuality();
+    const q = this.quality;
+    this.shadows = q.shadows;
+    this.stats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, geometries: 0, textures: 0, heapMB: null, worldReadyMs: null, chunks: 0, quality: q.level, pixelRatio: q.pixelRatio };
+    document.documentElement.classList.toggle('q-low', q.level === 'low');
+    this.renderer = new THREE.WebGLRenderer({ antialias: q.antialias, powerPreference: 'high-performance', preserveDrawingBuffer: false });
+    this.renderer.setPixelRatio(q.pixelRatio);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.renderer.shadowMap.enabled = this.shadows;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = q.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.domElement.style.display = 'block';
     this.renderer.domElement.style.touchAction = 'none';
     host.appendChild(this.renderer.domElement);
@@ -160,6 +191,11 @@ export class World3D {
     this.labels = document.createElement('div');
     Object.assign(this.labels.style, { position: 'absolute', inset: '0', pointerEvents: 'none', overflow: 'hidden' });
     host.appendChild(this.labels);
+    if (perfOverlay()) {
+      this.perfEl = document.createElement('div');
+      this.perfEl.className = 'perf-hud';
+      host.appendChild(this.perfEl);
+    }
 
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, ...o });
     this.mats = {
@@ -176,7 +212,7 @@ export class World3D {
 
     this.scene.add(this.hemi);
     this.sun.castShadow = this.shadows;
-    this.sun.shadow.mapSize.set(this.lowEnd ? 1024 : 2048, this.lowEnd ? 1024 : 2048);
+    this.sun.shadow.mapSize.set(q.shadowMap, q.shadowMap);
     this.sun.shadow.bias = -0.0004;
     this.sun.shadow.normalBias = 0.03;
     this.sun.shadow.radius = 3;
@@ -195,6 +231,7 @@ export class World3D {
       vehicle('bus', 0),
     ];
 
+    setSeason((DEV_SEASON as Season | null) ?? seasonFor(serverNow()));
     this.resize();
     const ro = new ResizeObserver(() => this.resize());
     ro.observe(host);
@@ -202,6 +239,7 @@ export class World3D {
     this.setupInput();
     this.setupBus();
     void this.loadMeta();
+    (window as unknown as { __perf: PerfStats }).__perf = this.stats;
     if (import.meta.env.DEV) (window as unknown as { __world: World3D }).__world = this;
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -225,10 +263,7 @@ export class World3D {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     this.rainCanvas.width = w * dpr;
     this.rainCanvas.height = h * dpr;
-    this.camera.aspect = w / h;
-    // keep roughly the same amount of city visible in portrait and landscape
-    this.camera.fov = w < h ? 34 : 26;
-    this.camera.updateProjectionMatrix();
+    this.aspect = w / h;
     this.updateCamera();
   }
 
@@ -257,23 +292,31 @@ export class World3D {
 
   // ---------------------------------------------------------------- camera
   private updateCamera() {
-    const off = new THREE.Vector3(Math.sin(AZIM) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(AZIM) * Math.cos(ELEV)).multiplyScalar(this.dist);
+    const off = new THREE.Vector3(Math.sin(AZIM) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(AZIM) * Math.cos(ELEV)).multiplyScalar(CAM_DIST);
     this.camera.position.copy(this.target).add(off);
     this.camera.lookAt(this.target);
+    // portrait phones see the same width of city as a landscape view of the same height would
+    const vh = this.aspect < 1 ? this.view : this.view * 0.8;
+    this.camera.top = vh / 2;
+    this.camera.bottom = -vh / 2;
+    this.camera.left = (-vh * this.aspect) / 2;
+    this.camera.right = (vh * this.aspect) / 2;
+    this.camera.updateProjectionMatrix();
     this.camera.updateMatrixWorld();
     if (this.scene.fog instanceof THREE.Fog) {
-      this.scene.fog.near = this.dist * 1.25;
-      this.scene.fog.far = this.dist * 3.2 + 20;
+      // ortho: depth grows toward the top of the screen, so haze builds up in the distance only
+      this.scene.fog.near = CAM_DIST + vh * 0.6;
+      this.scene.fog.far = CAM_DIST + vh * 3.2;
     }
-    // shadow frustum follows the view, snapped to texels to avoid shimmering
-    const s = Math.max(14, this.dist * 0.95);
+    // shadow frustum follows the view
+    const s = Math.max(12, vh * (0.9 + 0.5 * Math.max(1, this.aspect)));
     const cam = this.sun.shadow.camera;
     cam.left = -s;
     cam.right = s;
     cam.top = s;
     cam.bottom = -s;
     cam.near = 1;
-    cam.far = 120;
+    cam.far = 160;
     cam.updateProjectionMatrix();
   }
 
@@ -295,7 +338,7 @@ export class World3D {
 
   private zoomAt(f: number, sx: number, sy: number) {
     const before = this.groundAt(sx, sy);
-    this.dist = THREE.MathUtils.clamp(this.dist / f, MIN_DIST, MAX_DIST);
+    this.view = THREE.MathUtils.clamp(this.view / f, MIN_VIEW, MAX_VIEW);
     this.updateCamera();
     const after = this.groundAt(sx, sy);
     if (before && after) {
@@ -549,14 +592,14 @@ export class World3D {
       return seed / 4294967296;
     };
     const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
-    const cars = this.lowEnd ? 3 : 5;
+    const cars = this.quality.cars;
     for (let i = 0; i < cars; i++) {
       const alongX = rnd() < 0.5 ? c.roadsX.length > 0 : c.roadsY.length === 0;
       const isBus = rnd() < 0.12;
       const [g, l] = this.carGeos[isBus ? 8 : Math.floor(rnd() * 8)]!;
       const obj = new THREE.Group();
       const body = new THREE.Mesh(g, this.carMats.solid);
-      body.castShadow = this.shadows && !this.lowEnd;
+      body.castShadow = this.shadows && this.quality.crowdShadows;
       obj.add(body, new THREE.Mesh(l, this.carMats.lit));
       if (alongX && c.roadsX.length) {
         const r = pick(c.roadsX);
@@ -567,10 +610,10 @@ export class World3D {
       } else continue;
       this.scene.add(obj);
     }
-    const walkers = this.lowEnd ? 3 : 6;
+    const walkers = this.quality.walkers;
     for (let i = 0; i < walkers && c.walks.length; i++) {
       const [x, y] = pick(c.walks);
-      const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, this.shadows && !this.lowEnd);
+      const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, this.shadows && this.quality.crowdShadows);
       ch.root.scale.setScalar(0.92);
       const axis = isAlongX(y) ? 'x' : 'y';
       const base = axis === 'x' ? c.cx * CHUNK_SIZE : c.cy * CHUNK_SIZE;
@@ -698,7 +741,7 @@ export class World3D {
     const elev = isDay ? THREE.MathUtils.degToRad(14 + 38 * Math.sin(dayT * Math.PI)) : THREE.MathUtils.degToRad(48);
     const az = isDay ? lerp(Math.PI * 0.55, Math.PI * 1.45, dayT) : Math.PI * 1.1;
     const dir = new THREE.Vector3(Math.cos(az) * Math.cos(elev), Math.sin(elev), Math.sin(az) * Math.cos(elev));
-    this.sun.position.copy(this.target).addScaledVector(dir, 50);
+    this.sun.position.copy(this.target).addScaledVector(dir, 70);
     this.sun.target.position.copy(this.target);
     this.sun.color.copy(keyColor(hour, SUN));
     this.sun.intensity = (isDay ? 0.4 + 2.4 * day : 0.45) * (1 - overcast * 0.7);
@@ -711,7 +754,7 @@ export class World3D {
     this.renderer.setClearColor(sky);
     if (this.scene.fog instanceof THREE.Fog) {
       this.scene.fog.color.copy(sky);
-      if (k === 'fog') this.scene.fog.near = this.dist * (0.5 - 0.3 * wi);
+      if (k === 'fog') this.scene.fog.near = CAM_DIST - this.view * (0.6 + 0.8 * wi);
     }
     if (k === 'storm' && Math.random() < 0.003) this.flash = 1;
     this.flash = Math.max(0, this.flash - dt * 4);
@@ -731,6 +774,8 @@ export class World3D {
     const falling = k === 'rain' || k === 'storm' || k === 'snow';
     const c = this.rainCanvas;
     const g = c.getContext('2d')!;
+    const season = getSeason();
+    if (!falling && (season === 'autumn' || season === 'spring') && this.quality.effects) return this.drawDrift(g, dt, season);
     if (!falling) {
       if (this.drops.length) {
         g.clearRect(0, 0, c.width, c.height);
@@ -764,10 +809,77 @@ export class World3D {
     g.stroke();
   }
 
+  /** FPS / CPU frame time / renderer counters, once a second. Also drives the one-step "auto" downgrade. */
+  private measure(t: number, workMs: number) {
+    const w = this.fpsWin;
+    if (!w.t0) w.t0 = t;
+    w.frames++;
+    w.work += workMs;
+    if (this.stats.worldReadyMs === null && this.chunks.size > 0) this.stats.worldReadyMs = Math.round(performance.now() - this.startedAt);
+    if (t - w.t0 < 1000) return;
+    const info = this.renderer.info;
+    const mem = (performance as Performance & { memory?: { usedJSHeapSize: number } }).memory;
+    Object.assign(this.stats, {
+      fps: Math.round((w.frames * 1000) / (t - w.t0)),
+      frameMs: +(w.work / w.frames).toFixed(1),
+      drawCalls: info.render.calls,
+      triangles: info.render.triangles,
+      geometries: info.memory.geometries,
+      textures: info.memory.textures,
+      heapMB: mem ? Math.round(mem.usedJSHeapSize / 1048576) : null,
+      chunks: this.chunks.size,
+    });
+    w.frames = 0;
+    w.work = 0;
+    w.t0 = t;
+    if (this.perfEl) {
+      const st = this.stats;
+      this.perfEl.textContent = `${st.fps} fps · ${st.frameMs} ms cpu\n${st.drawCalls} calls · ${(st.triangles / 1000).toFixed(0)}k tris\ngeo ${st.geometries} · tex ${st.textures} · chunks ${st.chunks}\nheap ${st.heapMB ?? '—'} MB · ready ${st.worldReadyMs ?? '…'} ms\n${st.quality} @${st.pixelRatio}x`;
+    }
+    // auto quality: after warm-up, 5 slow seconds in a row → step down once (remembered for next launch)
+    if (getPref() === 'auto' && t - this.startedAt > 8000 && document.visibilityState === 'visible') {
+      this.slowWindows = this.stats.fps < 28 ? this.slowWindows + 1 : 0;
+      const lower = lowerLevel(this.quality.level);
+      if (this.slowWindows >= 5 && lower && this.opts.onDowngrade) {
+        this.slowWindows = -1e9;
+        rememberAuto(lower);
+        this.opts.onDowngrade(lower);
+      }
+    }
+  }
+
+  /** Seasonal ambience: a few drifting leaves (autumn) or petals (spring). Cheap 2D overlay. */
+  private drawDrift(g: CanvasRenderingContext2D, dt: number, season: Season) {
+    const c = this.rainCanvas;
+    g.clearRect(0, 0, c.width, c.height);
+    const s = c.width / (this.host.clientWidth || 1);
+    while (this.drops.length < 22) this.drops.push({ x: Math.random() * c.width, y: Math.random() * c.height, s: 0.6 + Math.random() * 0.8 });
+    const cols = season === 'autumn' ? ['#f59e0b', '#ea580c', '#facc15', '#b45309'] : ['#fbcfe8', '#f9a8d4', '#ffffff'];
+    const t = performance.now() / 1000;
+    this.drops.forEach((d, i) => {
+      d.y += 28 * d.s * dt * s;
+      d.x += (Math.sin(t * 0.8 + i) * 18 - 10) * dt * s;
+      if (d.y > c.height + 10) {
+        d.y = -10;
+        d.x = Math.random() * c.width * 1.2;
+      }
+      g.save();
+      g.translate(d.x, d.y);
+      g.rotate(t * 1.5 * d.s + i);
+      g.globalAlpha = 0.75;
+      g.fillStyle = cols[i % cols.length]!;
+      g.beginPath();
+      g.ellipse(0, 0, 4.5 * d.s * s, 2.2 * d.s * s, 0, 0, Math.PI * 2);
+      g.fill();
+      g.restore();
+    });
+  }
+
   // ---------------------------------------------------------------- loop
   private frame = (t: number) => {
     if (this.disposed) return;
     this.raf = requestAnimationFrame(this.frame);
+    const work0 = performance.now();
     const dt = Math.min(0.1, (t - this.last) / 1000);
     this.last = t;
     const now = serverNow();
@@ -833,6 +945,8 @@ export class World3D {
     const h = this.host.clientHeight;
     if (this.me) this.placeLabel(this.me, w, h);
     for (const pv of this.players.values()) this.placeLabel(pv, w, h);
+
+    this.measure(t, performance.now() - work0);
 
     if (t - this.lastPresence > 15_000) {
       this.lastPresence = t;

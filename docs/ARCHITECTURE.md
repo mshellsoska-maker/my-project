@@ -43,9 +43,10 @@ an idempotent status transition (`WHERE status = 'open'`), so running it twice i
 
 ## Client rendering
 - Three.js (WebGL) 3D world, `apps/web/src/game/World3D.ts`. World tile (x, y) = scene (X, Z), Y up, 1 unit = 1 tile.
-  Perspective camera at a fixed 45° azimuth / 46° elevation (diorama look); drag pans on the ground plane, pinch and
-  wheel zoom around the finger. Device-pixel-ratio rendering (≤2), ACES tone mapping, soft sun shadows that
-  follow the view.
+  True isometric orthographic camera (35.26° elevation, 45° azimuth); drag pans on the ground plane, pinch and
+  wheel zoom around the finger. Quality tiers (docs/PERFORMANCE.md) set pixel ratio, AA, shadows and population.
+  ACES tone mapping; sun shadows follow the view. Seasons (from server time) recolour ground, trees and roofs.
+- UI follows docs/DESIGN_SYSTEM.md (Dark Glass, tokens in `index.css`); assets are listed in docs/ASSET_CATALOG.md.
 - All models are procedural low-poly geometry built in code (`game/three/*`, no third-party art). Each chunk is
   baked into ~6 meshes by material (ground, solid, glowing windows/lamps, water, glass, lamp light pools) with
   vertex colours, so a chunk is a handful of draw calls. Geometry is built one chunk per frame to avoid hitches.

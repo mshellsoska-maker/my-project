@@ -139,9 +139,9 @@ export function App() {
 function Splash({ children }: { children: React.ReactNode }) {
   const { t } = useTranslation();
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_30%,#3e2f99,#1d1b3a_70%)] p-6">
-      <div className="text-4xl font-black tracking-[0.25em]">{t('app.name')}</div>
-      <div className="-mt-3 text-sm tracking-widest text-gold">{t('app.slogan')}</div>
+    <div className="flex h-full flex-col items-center justify-center gap-4 bg-[radial-gradient(circle_at_50%_28%,#312e81,#10141e_68%)] p-6">
+      <div className="font-display bg-gradient-to-r from-[#a5b4fc] via-white to-cyan bg-clip-text text-4xl font-bold tracking-[0.22em] text-transparent">{t('app.name')}</div>
+      <div className="-mt-3 text-sm font-semibold tracking-[0.3em] text-cyan uppercase">{t('app.slogan')}</div>
       {children}
     </div>
   );

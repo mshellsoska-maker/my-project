@@ -16,6 +16,7 @@ function cached(key: string, make: (b: Builder) => void): THREE.BufferGeometry {
     const b = new Builder();
     make(b);
     g = b.geometry()!;
+    g.userData.cached = true;
     geoCache.set(key, g);
   }
   return g;

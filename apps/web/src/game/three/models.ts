@@ -5,6 +5,25 @@ import { Builder, col, faceLen, faceRect, rng, tone, type Face } from './geo';
 
 export const FLOOR = 0.42;
 
+// ---------------- seasons (visual only; derived from server time) ----------------
+export type Season = 'spring' | 'summer' | 'autumn' | 'winter';
+let SEASON: Season = 'summer';
+export const setSeason = (s: Season) => {
+  SEASON = s;
+};
+export const getSeason = () => SEASON;
+export function seasonFor(ms: number): Season {
+  const m = new Date(ms).getUTCMonth();
+  return m === 11 || m < 2 ? 'winter' : m < 5 ? 'spring' : m < 8 ? 'summer' : 'autumn';
+}
+const CROWNS: Record<Season, string[]> = {
+  spring: ['#6cc24f', '#7fd05a', '#f4a6c8', '#f7c1d9', '#5fae4b', '#8ad35f'],
+  summer: ['#4f9e45', '#5fae4b', '#3f8f48', '#6cb84f', '#79c05a'],
+  autumn: ['#e0832f', '#d9622b', '#f2b63c', '#c9a23a', '#b5472f', '#8fae3f'],
+  winter: ['#dfe8ef', '#cfdbe4', '#e8eff4', '#d5e0e8'],
+};
+export const SNOW = '#eef3f8';
+
 /** One bucket per material: solid (lit by sun), lit (windows/lamps that glow at night), glass, water. */
 export interface Batch {
   solid: Builder;
@@ -66,7 +85,8 @@ function door(B: Batch, face: Face, box: Box, u: number, y0: number, color = '#6
 function gable(b: Builder, box: Box, y: number, rise: number, roof: THREE.Color | string, wall: THREE.Color | string) {
   const o = 0.12;
   const t = 0.06;
-  const R = typeof roof === 'string' ? col(roof) : roof;
+  let R = typeof roof === 'string' ? col(roof) : roof;
+  if (SEASON === 'winter') R = R.clone().lerp(col(SNOW), 0.82);
   const R2 = tone(R, -0.14);
   const alongX = box.x1 - box.x0 >= box.z1 - box.z0;
   const hw = (alongX ? box.z1 - box.z0 : box.x1 - box.x0) / 2;
@@ -97,6 +117,7 @@ function gable(b: Builder, box: Box, y: number, rise: number, roof: THREE.Color 
 }
 
 function parapet(b: Builder, box: Box, y: number, color: THREE.Color | string, h = 0.08, t = 0.06) {
+  if (SEASON === 'winter') b.box(box.x0 + t, y, box.z0 + t, box.x1 - box.x0 - 2 * t, 0.03, box.z1 - box.z0 - 2 * t, SNOW);
   b.box(box.x0, y, box.z0, box.x1 - box.x0, h, t, color);
   b.box(box.x0, y, box.z1 - t, box.x1 - box.x0, h, t, color);
   b.box(box.x0, y, box.z0, t, h, box.z1 - box.z0, color);
@@ -114,20 +135,25 @@ function roofStuff(b: Builder, box: Box, y: number, r: () => number, n = 2) {
 }
 
 /** Stylised tree / props used both by the world generator objects and by parks. */
-export function tree(b: Builder, x: number, z: number, y: number, kind: string, v: number, s = 1) {
+export function tree(b: Builder, x: number, z: number, y: number, kind0: string, v: number, s = 1) {
+  let kind = kind0;
   const r = rng(v * 7919 + Math.floor(x * 131) + Math.floor(z * 977) + 1);
-  const greens = ['#4f9e45', '#5fae4b', '#3f8f48', '#6cb84f', '#79c05a'];
+  const greens = CROWNS[SEASON];
   const g = (k = 0) => tone(greens[Math.floor(r() * greens.length)]!, k);
+  if (SEASON === 'winter' && kind === 'pine') kind = 'snowpine';
+  if (SEASON === 'winter' && kind === 'flowers') return;
   const trunk = '#7a5236';
   switch (kind) {
     case 'pine':
     case 'snowpine': {
       const h = (0.9 + r() * 0.5) * s;
       b.add('cyl6', x, y + 0.12 * s, z, 0.09 * s, 0.24 * s, 0.09 * s, trunk);
-      const c = kind === 'snowpine' ? '#e9f1f6' : '#2f7d4a';
+      const c = '#2f7d4a';
       for (let i = 0; i < 3; i++) {
         const w = (0.62 - i * 0.15) * s;
-        b.add('cone6', x, y + 0.2 * s + i * h * 0.22 + h * 0.18, z, w, h * 0.42, w, i === 2 && kind !== 'snowpine' ? tone(c, 0.12) : tone(c, i * 0.06), r() * 3);
+        const yy = y + 0.2 * s + i * h * 0.22 + h * 0.18;
+        b.add('cone6', x, yy, z, w, h * 0.42, w, tone(c, i * 0.06), r() * 3);
+        if (kind === 'snowpine') b.add('cone6', x, yy + h * 0.08, z, w * 0.62, h * 0.27, w * 0.62, SNOW, r() * 3);
       }
       break;
     }

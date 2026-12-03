@@ -3,7 +3,14 @@ import * as THREE from 'three';
 import { CHUNK_SIZE, GRID_PERIOD, Tile, WORLD_SEED, type BuildingDTO, type ChunkDTO, type ChunkStatus } from '@parallel/shared';
 import { generateChunk, roadLane } from '@parallel/world-generator';
 import { Builder, col, hash2, tone } from './geo';
-import { bench, building, lamp, newBatch, tree, type Batch } from './models';
+import { SNOW, bench, building, getSeason, lamp, newBatch, tree, type Batch, type Season } from './models';
+
+const SEASON_GROUND: Record<Season, Partial<Record<number, string>>> = {
+  spring: { [Tile.GRASS]: '#86cf5e', [Tile.PARK]: '#92d566', [Tile.FOREST]: '#68b450', [Tile.LOT]: '#a9d47c' },
+  summer: {},
+  autumn: { [Tile.GRASS]: '#a6b552', [Tile.PARK]: '#b0bb56', [Tile.FOREST]: '#8f9f45', [Tile.LOT]: '#b9b866' },
+  winter: { [Tile.GRASS]: SNOW, [Tile.PARK]: SNOW, [Tile.FOREST]: '#e3eaf0', [Tile.LOT]: '#e8eef3', [Tile.FARMLAND]: '#e5ecf1', [Tile.DIRT]: '#dde5ec', [Tile.SAND]: '#e6e6e0' },
+};
 
 export const TILE_COLORS: Record<number, string> = {
   [Tile.GRASS]: '#7cc35a',
@@ -15,8 +22,8 @@ export const TILE_COLORS: Record<number, string> = {
   [Tile.ROCK]: '#9a9893',
   [Tile.DIRT]: '#b98d5e',
   [Tile.ROAD]: '#4b515c',
-  [Tile.SIDEWALK]: '#d6d2c9',
-  [Tile.PLAZA]: '#e4d9c3',
+  [Tile.SIDEWALK]: '#c9ced6',
+  [Tile.PLAZA]: '#e2d3b6',
   [Tile.PARK]: '#86cc5f',
   [Tile.LOT]: '#a7cf7c',
   [Tile.BRIDGE]: '#a8835c',
@@ -117,16 +124,18 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
       const z = Z0 + ly;
       const h = t === Tile.BRIDGE ? tileHeight(Tile.WATER) : tileHeight(t);
       const hv = hash2(x, z);
-      let c = col(TILE_COLORS[t] ?? '#ff00ff');
+      const season = getSeason();
+      let c = col(SEASON_GROUND[season][t] ?? TILE_COLORS[t] ?? '#ff00ff');
       const jitter = ((hv % 1000) / 1000 - 0.5) * 0.07;
       if (t === Tile.PLAZA || t === Tile.SIDEWALK) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
       else if (t === Tile.ROAD) c = tone(c, jitter * 0.4);
       else if (isWater(t) || t === Tile.BRIDGE) c = col('#3d6f7e');
       else c = tone(c, jitter);
-      if (t === Tile.FARMLAND) {
+      if (t === Tile.FARMLAND && season !== 'winter') {
         ground.flat(x, z, x + 1, z + 1, h, tone(c, -0.08));
         for (let k = 0; k < 3; k++) ground.box(x + 0.06, h, z + 0.1 + k * 0.32, 0.88, 0.05, 0.16, k % 2 ? tone('#8fbf4a', jitter) : tone('#a7cc5a', jitter));
       } else ground.flat(x, z, x + 1, z + 1, h, c);
+      if (t === Tile.PLAZA) ground.flat(x + 0.05, z + 0.05, x + 0.95, z + 0.95, h + 0.002, tone(c, hv % 3 === 0 ? 0.07 : hv % 3 === 1 ? 0.02 : -0.04));
       const side = tone(c, -0.22);
       const nb: [number, number, number[][]][] = [
         [lx + 1, ly, [[x + 1, 0, z + 1], [x + 1, 0, z], [x + 1, 1, z], [x + 1, 1, z + 1]]],
