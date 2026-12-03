@@ -20,7 +20,7 @@ run_worker_first = ["/api/*"]
 binding = "DB"
 database_name = "parallel"
 # Filled in by the owner after `wrangler d1 create parallel` (an id, not a secret).
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "735ae718-3073-4128-8d59-76494e03b469"
 migrations_dir = "../../migrations"
 
 [triggers]
