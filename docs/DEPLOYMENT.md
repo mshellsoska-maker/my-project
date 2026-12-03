@@ -1,7 +1,14 @@
 # Deployment (free tier) — only with the owner's permission
 
-Nothing has been deployed. These steps need the owner's Cloudflare account and Telegram bot; do them only after
-the owner approves. All services used are free tier; no paid plan is required.
+The owner approved deploying to the free tier on 2026-12-03. Current setup:
+- Bot **@PlayParallelBot**, Mini App short name **Parallel** (`t.me/PlayParallelBot/Parallel`).
+- Worker `parallel` at `https://parallel.mshellsoska.workers.dev/`, D1 database `parallel` (migrated).
+- Deploys run in GitHub Actions (`.github/workflows/deploy.yml`) with the repository secret `CLOUDFLARE_API_TOKEN`
+  (account token with D1 Write, Workers Scripts Write, Account Settings Read). Trigger: a commit message containing
+  `[deploy]` on the working branch, or "Run workflow" by hand. Ordinary commits never deploy.
+- Worker secrets (`BOT_TOKEN`, `SESSION_SECRET`, `WEBHOOK_SECRET`, `ADMIN_TELEGRAM_IDS`) live only in Cloudflare.
+
+The manual steps below remain the reference for a fresh account.
 
 ## 1. Telegram
 1. Create a bot with @BotFather, keep the token secret.
