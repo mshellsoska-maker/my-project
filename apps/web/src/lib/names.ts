@@ -11,7 +11,7 @@ const RU: Record<string, string> = {
   cat_material: 'Материалы', cat_food: 'Еда', cat_clothing: 'Одежда', cat_furniture: 'Мебель', cat_decoration: 'Декор', cat_vehicle: 'Транспорт', cat_tool: 'Инструменты', cat_collectible: 'Коллекция',
 };
 
-const human = (id: string) => id.replace(/^(cat|clothing|reward|furniture|decor|vehicle|badge|seasonal|collectible)_/, '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+const human = (id: string) => id.replace(/^(cat|clothing|reward|furniture|decor|vehicle|badge|seasonal|collectible)_/, '').replace(/_(sys|res|player)$/, '').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
 
 export function nameOf(id: string): string {
   if (i18n.language === 'ru' && RU[id]) return RU[id]!;

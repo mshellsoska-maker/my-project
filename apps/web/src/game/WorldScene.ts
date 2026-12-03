@@ -56,6 +56,8 @@ const hash = (x: number, y: number) => {
 };
 const mod = (v: number, m: number) => ((v % m) + m) % m;
 
+const DEV_HOUR = import.meta.env.DEV ? Number(new URLSearchParams(location.search).get('hour') ?? 'x') : NaN;
+
 export class WorldScene extends Phaser.Scene {
   private meta: WorldMetaDTO | null = null;
   private statuses = new Map<string, ChunkStatus>();
@@ -529,7 +531,9 @@ export class WorldScene extends Phaser.Scene {
 
   private updateAtmosphere(now: number) {
     const dayMs = this.meta?.dayLengthMs ?? 2 * 3600_000;
-    const clk = gameClock(now, dayMs, this.meta?.epoch);
+    let clk = gameClock(now, dayMs, this.meta?.epoch);
+    // Dev-only visual QA: ?hour=12 pins the displayed time of day. Never affects game logic (server-side).
+    if (Number.isFinite(DEV_HOUR)) clk = gameClock(now + (((DEV_HOUR - clk.hour + 24) % 24) * dayMs) / 24, dayMs, this.meta?.epoch);
     const [r, g, b] = ambientTint(clk.hour);
     this.overlay.setFillStyle(Phaser.Display.Color.GetColor(r, g, b));
     const lamps = clk.lamps;

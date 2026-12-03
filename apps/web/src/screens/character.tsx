@@ -123,7 +123,7 @@ export function CharacterScreen() {
         options={[
           { id: 'profile', label: t('nav.character') },
           { id: 'inventory', label: t('inventory.title') },
-          { id: 'wardrobe', label: t('editor.top') },
+          { id: 'wardrobe', label: t('inventory.wardrobe') },
         ]}
       />
       {tab === 'profile' && <Profile />}

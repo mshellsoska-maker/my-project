@@ -12,7 +12,10 @@ const HW = TW / 2;
 const HH = TH / 2;
 
 // ---------------- color helpers ----------------
+/** Accepts '#rrggbb' and the 'rgb(r,g,b)' strings that shade()/mix() return, so shades can be chained. */
 function hexToRgb(h: string): [number, number, number] {
+  const m = /^rgb\((\d+),(\d+),(\d+)\)$/.exec(h);
+  if (m) return [Number(m[1]), Number(m[2]), Number(m[3])];
   const n = parseInt(h.slice(1), 16);
   return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
 }

@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Crown, Medal } from 'lucide-react';
-import { CHUNK_SIZE, DEFAULT_CONFIG, OrgTypeSchema, SEASON_TRACK, getItem, type Appearance, type OrgDTO, type ProjectDTO, type TaskKind, type TradeDTO } from '@parallel/shared';
+import { CHUNK_SIZE, DEFAULT_CONFIG, OrgTypeSchema, SEASON_TRACK, getItem, type Appearance, type OrgDTO, type ProjectDTO, type SeasonWindow, type TaskKind, type TradeDTO } from '@parallel/shared';
 import { serverNow } from '../lib/api';
 import { useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
@@ -94,7 +94,7 @@ function rewardText(r: { pc?: number; items?: Record<string, number>; title?: st
 
 export function SeasonScreen() {
   const { t } = useTranslation();
-  const q = useApi<{ season: { id: string; endsAt: number; theme: string }; progress: { points: number; claimed_tiers: number }; top: { name: string; points: number }[] }>('/seasons/current');
+  const q = useApi<{ season: SeasonWindow; progress: { points: number; claimed_tiers: number }; top: { name: string; points: number }[] }>('/seasons/current');
   const rewards = useApi<{ items: RewardDTO[] }>('/rewards');
   const claim = useAction('POST', '/seasons/claim', { invalidate: [['/seasons/current'], ['/inventory']], ok: '🎁' });
   const claimReward = useAction<unknown, { id: number }>('POST', (v) => `/rewards/${v.id}/claim`, { invalidate: [['/rewards'], ['/inventory']], ok: '🎁' });
@@ -106,7 +106,9 @@ export function SeasonScreen() {
     <>
       <Card className="mb-3 bg-gradient-to-br from-gold/30 via-accent/20 to-transparent">
         <div className="text-xs uppercase text-white/60">{d.season.id}</div>
-        <div className="text-xl font-black">{human(d.season.theme)}</div>
+        <div className="text-xl font-black" style={{ color: d.season.theme.color }}>
+          {human(d.season.theme.slug.replace(/-/g, ' '))}
+        </div>
         <div className="text-xs text-white/60">{t('season.endsIn', { t: duration(d.season.endsAt - serverNow()) })}</div>
         <div className="mt-2 flex items-center justify-between text-sm">
           <span>{t('season.points')}</span>

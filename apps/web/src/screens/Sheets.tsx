@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { Sheet } from '../ui/kit';
@@ -31,6 +31,22 @@ const SCREENS: Record<string, ScreenDef> = {
   report: { title: 'report.title', render: (p) => <ReportScreen param={p} /> },
 };
 
+/** Keeps one broken screen from blanking the whole app; resets when the screen changes. */
+class Boundary extends Component<{ children: ReactNode; onClose: () => void }, { error: Error | null }> {
+  override state = { error: null as Error | null };
+  static getDerivedStateFromError(error: Error) {
+    return { error };
+  }
+  override render() {
+    if (!this.state.error) return this.props.children;
+    return (
+      <Sheet title="⚠" onClose={this.props.onClose}>
+        <p className="text-sm text-coral">{this.state.error.message}</p>
+      </Sheet>
+    );
+  }
+}
+
 /** Renders the active tab screen and, above it, the active contextual sheet (building, plot, player, screen). */
 export function Sheets() {
   const { t } = useTranslation();
@@ -55,5 +71,13 @@ export function Sheets() {
   else if (tab === 'market') content = <MarketScreen />;
   else if (tab === 'more') content = <MoreScreen />;
   if (!content) return null;
-  return <div className="pointer-events-none absolute inset-x-0 bottom-[64px] top-0 z-30 [&>*]:pointer-events-auto">{content}</div>;
+  const key = sheet ? JSON.stringify(sheet) : tab;
+  const dismiss = () => (sheet ? close() : useStore.getState().setTab('world'));
+  return (
+    <div className="pointer-events-none absolute inset-x-0 bottom-[64px] top-0 z-30 [&>*]:pointer-events-auto">
+      <Boundary key={key} onClose={dismiss}>
+        {content}
+      </Boundary>
+    </div>
+  );
 }
