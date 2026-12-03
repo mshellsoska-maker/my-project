@@ -22,7 +22,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
     "db:migrate:local": "pnpm --filter @parallel/api db:migrate:local",
     "db:seed:gen": "tsx scripts/gen-seed.ts",
-    "build:site": "pnpm --filter @parallel/web build && pnpm --filter @parallel/admin build && node scripts/assemble-site.mjs",
+    "build:site": "VITE_BOT_USERNAME=${VITE_BOT_USERNAME:-PlayParallelBot} VITE_MINIAPP_SHORT_NAME=${VITE_MINIAPP_SHORT_NAME:-Parallel} pnpm --filter @parallel/web build && pnpm --filter @parallel/admin build && node scripts/assemble-site.mjs",
     "deploy:dry": "pnpm build:site && pnpm --filter @parallel/api exec wrangler deploy --env='' --dry-run --outdir ../../dist/worker"
   },
   "devDependencies": {
