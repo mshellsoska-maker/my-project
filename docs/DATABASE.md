@@ -22,6 +22,9 @@ Locally the same migrations run on `node:sqlite` through `SqliteD1`, which mirro
 - `organizations.tagline`, `recruiting`, `hiring` (JSON professions), `about_hidden`, `about_updated_at` (0003).
 - `player_profiles.boosts` (JSON kind → end ms), `founder_credits` (CHECK ≥ 0) (0004); 0004 also upserts the
   premium catalog into `shop_products`.
+- `buildings.wage_pm` (500–1500, owner's wage rate), `sale_price` (listed by its owner), `acquired_at` (bought
+  business) (0005). `job_shifts.wage_pm`, `reserved` (wage held in escrow), `revenue`, `wage`, `tax` (0005).
+  The business till is the wallet `('system', <building id>, 'till')` (CHECK balance ≥ 0).
 
 ## Migrations
 - Local: applied automatically by the dev server (`openSqlite` runs pending files in order).

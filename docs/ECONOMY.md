@@ -46,6 +46,20 @@ Target: burn ≥ 60 % of issuance over a season; adjust fees, base pay or contra
 Rankings use points from useful actions with daily caps, not balances. Purchases (Stars) never give ranking points
 and remove the buyer from the F2P board that month.
 
+## Businesses
+Any player can buy a workplace (café, shops, warehouses, greenhouse, factory, car dealer, business tower; civic
+buildings never) — from the city at a fixed price (paid to the city treasury) or from a player who listed it
+(the seller gets the price minus a 5% burned fee, plus the cash in the till). Up to 3 per player (`businessMaxOwned`).
+- **Till.** Each business has its own wallet. A shift there is worth `revenue = standard pay × (130% + 10% per
+  building level above 1)`, paid by customers (minted) into the till; the city takes its tax from it.
+- **Wages.** The owner sets the wage at 50–150% of the standard city pay. When a shift starts, the full wage for a
+  perfect score is moved from the till to escrow (no money in the till → nobody can start); at the end the worker is
+  paid the agreed rate for their score and the rest returns to the till. Workers can never go unpaid, and the rate
+  cannot be changed under a running shift. Paid perk bonuses (VIP, boosts) are minted on top, not charged to the owner.
+- **Shops.** In an owned shop the owner keeps 10% of NPC sales (`businessShopMarginBp`), taken from the burned part.
+- **Upgrades.** Level +1 costs a quarter of the price × level plus materials; each level adds +10% revenue.
+- Example (café, 5% tax, wage 100%): revenue 182, tax 9, wage 140 → owner's profit 33 per perfect shift.
+
 ## Monetization (Telegram Stars) — paid advantages
 Owner decision 2026-12-03 (DECISIONS #14): paid advantages are allowed. Source of truth:
 `packages/shared/src/catalog/premium.ts` (migration 0004 seeds the same products; a test checks they match).

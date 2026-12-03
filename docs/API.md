@@ -92,6 +92,13 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `GET /api/v1/buildings/:id/upgrade-cost`
 - `PUT /api/v1/buildings/:id/name`
 - `POST /api/v1/buildings/:id/transfer`
+- `GET /api/v1/buildings/:id/business` — business info: price if for sale, wage rate, per-shift split; for the
+  owner also the till, 24 h stats and wages held for running shifts.
+- `POST /api/v1/buildings/:id/buy` — buy a business from the city (fixed price → city treasury) or from a player
+  (price − 5% fee → seller, plus the till). Max `businessMaxOwned` per player. Idempotency key.
+- `PUT /api/v1/buildings/:id/business` `{ wagePm?, salePrice? }` — owner sets wages (50–150%) or lists/unlists.
+- `POST /api/v1/buildings/:id/till` `{ action: 'deposit'|'withdraw', amount }` — owner moves money in/out of the till.
+- `GET /api/v1/business/market` — businesses for sale, cheapest first.
 - `POST /api/v1/buildings/:id/production`
 - `POST /api/v1/buildings/:id/production/collect`
 - `POST /api/v1/buildings/:id/production/speedup` — spends one `token_speedup`: −1 h of production (manager only)

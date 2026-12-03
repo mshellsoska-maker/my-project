@@ -7,6 +7,7 @@ import { useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
 import { bus, useStore } from '../lib/store';
 import { Avatar, Bar, Btn, Card, Empty, ItemIcon, Num, Row, Sheet, Spinner, duration, fmt } from '../ui/kit';
+import { BusinessPanel } from './business';
 import { ShopPanel } from './market';
 import { ShiftPanel } from './work';
 
@@ -299,6 +300,7 @@ export function BuildingSheet({ id }: { id: number }) {
             </Card>
           )}
           {mine && b.status === 'active' && <ProductionPanel b={b} batch={q.data?.batch ?? null} />}
+          {b.status === 'active' && <BusinessPanel id={id} />}
           <div className="mt-4 flex justify-end">
             <button className="text-xs text-white/40" onClick={() => open({ kind: 'screen', screen: 'report', param: `building:${id}` })}>
               ⚑ {t('report.title')}

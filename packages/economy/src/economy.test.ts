@@ -76,3 +76,15 @@ describe('money math is integer and bounded', () => {
     expect(npcContractsForDay('2026-12-03', 6)).toHaveLength(6);
   });
 });
+
+describe('business shift', () => {
+  it('splits revenue between city tax, wage and the owner', async () => {
+    const { businessShift, businessUpgradeCost } = await import('./index');
+    const r = businessShift({ pay: 140, level: 1, wagePm: 1000, taxBp: 500, revenuePm: 1300, perLevelPm: 100 });
+    expect(r).toEqual({ revenue: 182, tax: 9, wage: 140, profit: 33 });
+    const hi = businessShift({ pay: 140, level: 3, wagePm: 1500, taxBp: 500, revenuePm: 1300, perLevelPm: 100 });
+    expect(hi.revenue).toBe(210);
+    expect(hi.profit).toBeLessThan(0);
+    expect(businessUpgradeCost(12000, 2)).toEqual({ pc: 6000, items: { planks: 20, stone_blocks: 20, parts: 4 } });
+  });
+});

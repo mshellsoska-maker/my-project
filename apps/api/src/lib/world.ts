@@ -24,6 +24,9 @@ export interface BuildingRow {
   income_collected_at: number | null;
   build_complete_at: number | null;
   created_at: number;
+  wage_pm: number;
+  sale_price: number | null;
+  acquired_at: number | null;
 }
 
 export async function getBuildingRow(db: Db, id: number): Promise<BuildingRow | null> {

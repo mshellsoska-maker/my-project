@@ -49,6 +49,15 @@ export interface GameConfig {
   /** Daily caps on ranking-point-producing actions. */
   rankingDailyCaps: Record<string, number>;
   dailyNpcContracts: number;
+  /** Value of a shift at an owned business (customers' money), permille of standard pay, +per level of the building. */
+  businessRevenuePm: number;
+  businessRevenuePerLevelPm: number;
+  /** Most businesses one player can own. */
+  businessMaxOwned: number;
+  /** Owner's margin on NPC shop sales in their building, basis points of the price. */
+  businessShopMarginBp: number;
+  /** Fee burned when one player sells a business to another, basis points. */
+  businessSaleFeeBp: number;
 }
 
 export const DEFAULT_CONFIG: GameConfig = {
@@ -93,6 +102,11 @@ export const DEFAULT_CONFIG: GameConfig = {
     sale: 0,
   },
   dailyNpcContracts: 6,
+  businessRevenuePm: 1300,
+  businessRevenuePerLevelPm: 100,
+  businessMaxOwned: 3,
+  businessShopMarginBp: 1000,
+  businessSaleFeeBp: 500,
 };
 
 export type FeatureFlag =

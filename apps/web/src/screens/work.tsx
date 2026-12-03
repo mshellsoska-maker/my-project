@@ -148,7 +148,7 @@ interface JobsDTO {
   professions: { id: string; task: TaskKind; basePay: number; minLevel: number; unlocked: boolean; workplaces: string[]; level: number; shifts: number }[];
   activeShift: ShiftTaskDTO | null;
   jobCenterId: number | null;
-  workplaces: { id: number; type: string; name: string | null }[];
+  workplaces: { id: number; type: string; name: string | null; owner: string | null; wagePm: number | null }[];
   location: number | null;
 }
 
@@ -274,6 +274,12 @@ export function WorkScreen() {
                         <div className="text-xs text-white/50">
                           {[j.location === w.id ? t('building.youAreHere') : w.name ? nameOf(w.type) : null, t('work.energyCost', { n: j.energyCost })].filter(Boolean).join(' · ')}
                         </div>
+                        {w.owner && (
+                          <div className="text-[11px] text-white/45">
+                            {t('work.owner', { name: w.owner })} ·{' '}
+                            <span className={w.wagePm! > 1000 ? 'text-success' : w.wagePm! < 1000 ? 'text-coral' : ''}>{t('work.wageOf', { pct: `${Math.round(w.wagePm! / 10)}%` })}</span>
+                          </div>
+                        )}
                       </div>
                       {j.location !== w.id && (
                         <Btn small tone="ghost" disabled={!!busy} onClick={() => move(w.id)}>

@@ -2,6 +2,7 @@ import { Component, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useStore } from '../lib/store';
 import { Sheet } from '../ui/kit';
+import { BusinessMarketScreen } from './business';
 import { CatalogScreen } from './catalog';
 import { CharacterScreen } from './character';
 import { MarketScreen } from './market';
@@ -15,6 +16,7 @@ type ScreenDef = { title: string; tall?: boolean; render: (param?: string | numb
 const SCREENS: Record<string, ScreenDef> = {
   bank: { title: 'more.bank', tall: true, render: () => <BankScreen /> },
   properties: { title: 'more.properties', tall: true, render: () => <PropertiesScreen /> },
+  business: { title: 'more.business', tall: true, render: () => <BusinessMarketScreen /> },
   projects: { title: 'more.projects', tall: true, render: () => <ProjectsScreen /> },
   project: { title: 'more.projects', tall: true, render: (p) => <ProjectScreen param={p} /> },
   org: { title: 'more.org', tall: true, render: (p) => <OrgScreen param={p} /> },

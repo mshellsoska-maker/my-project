@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { generateTask, scoreTask } from '@parallel/game-engine';
-import { demandPermille, diminishingFactorPm, feeBp, npcContractsForDay, professionLevel, savingsInterest, shiftPay, shiftXp } from '@parallel/economy';
+import { businessShift, demandPermille, diminishingFactorPm, feeBp, npcContractsForDay, professionLevel, savingsInterest, shiftPay, shiftXp } from '@parallel/economy';
 import {
   BuySchema,
   ChooseProfessionSchema,
@@ -30,7 +30,8 @@ import type { AppEnv } from '../env';
 import { energyNow, idempotencyKey, intParam, loadPlayer, parseBody, perksOf, rateLimit, requireActive, requireAt, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
 import { awardPoints, cityWallet, counters, grantXp, isBlocked, profileByPublicId, propagateTaint, userWallet, walletBalance } from '../lib/game';
-import { MINT, SINK, Tx } from '../lib/tx';
+import { ESCROW, MINT, SINK, Tx } from '../lib/tx';
+import { endShift, ensureTill, isEmployer, tillWallet } from '../services/business';
 import { getBuildingRow } from '../lib/world';
 
 // ======================= Jobs =======================
@@ -49,6 +50,9 @@ interface ShiftRow {
   min_complete_at: number;
   expires_at: number;
   status: string;
+  /** Employer's wage rate when the shift started (null at city-run workplaces) and wages held for it. */
+  wage_pm: number | null;
+  reserved: number;
 }
 
 function shiftDTO(s: ShiftRow): ShiftTaskDTO {
@@ -76,12 +80,19 @@ jobs.get('/', async (c) => {
     db.prepare('SELECT profession, xp, shifts FROM player_professions WHERE user_id = ?').bind(p.user.id),
     db.prepare("SELECT * FROM job_shifts WHERE user_id = ? AND status = 'active'").bind(p.user.id),
     db.prepare(`SELECT id FROM buildings WHERE type = 'job_center' AND status = 'active' ${near} LIMIT 1`).bind(...pos),
-    db.prepare(`SELECT id, type, name FROM buildings WHERE type IN (${wp.map(() => '?').join(',') || "''"}) AND status = 'active' ${near} LIMIT 3`).bind(...wp, ...pos),
+    db
+      .prepare(
+        `SELECT b.id, b.type, b.name, b.owner_type, b.wage_pm,
+           CASE b.owner_type WHEN 'user' THEN (SELECT name FROM player_profiles WHERE user_id = b.owner_id)
+             WHEN 'org' THEN (SELECT name FROM organizations WHERE id = b.owner_id) END AS owner_name
+         FROM buildings b WHERE b.type IN (${wp.map(() => '?').join(',') || "''"}) AND b.status = 'active' ${near} LIMIT 3`,
+      )
+      .bind(...wp, ...pos),
   ]);
   const map = new Map((profs!.results as { profession: string; xp: number; shifts: number }[]).map((r) => [r.profession, r]));
   let active = (shift!.results[0] as ShiftRow | undefined) ?? null;
   if (active && active.expires_at < c.var.now) {
-    await db.prepare("UPDATE job_shifts SET status = 'expired' WHERE id = ? AND status = 'active'").bind(active.id).run();
+    await endShift(db, c.var.now, active, 'expired');
     active = null;
   }
   const e = energyNow(c, p);
@@ -102,7 +113,11 @@ jobs.get('/', async (c) => {
     })),
     activeShift: active ? shiftDTO(active) : null,
     jobCenterId: (jc!.results[0] as { id: number } | undefined)?.id ?? null,
-    workplaces: places!.results as { id: number; type: string; name: string | null }[],
+    // At a player-owned business the owner sets the wage (permille of the standard city pay).
+    workplaces: (places!.results as { id: number; type: string; name: string | null; owner_type: string; wage_pm: number; owner_name: string | null }[]).map((w) => {
+      const employer = isEmployer({ owner_type: w.owner_type as never, type: w.type });
+      return { id: w.id, type: w.type, name: w.name, owner: employer ? w.owner_name : null, wagePm: employer ? w.wage_pm : null };
+    }),
     location: p.profile.location_building_id,
   });
 });
@@ -146,16 +161,24 @@ jobs.post('/shift/start', async (c) => {
   const seedArr = new Uint32Array(1);
   crypto.getRandomValues(seedArr);
   const seed = seedArr[0]! >>> 1;
+  // A player-owned business pays wages from its till: the full wage for a perfect shift is held until the end.
+  const employer = isEmployer(b);
+  const reserved = employer ? Math.floor((shiftPay(def.basePay, lvl, 1) * b.wage_pm) / 1000) : 0;
+  if (employer && (await walletBalance(db, tillWallet(b.id))) < reserved) fail(ErrorCode.INSUFFICIENT_FUNDS, 'The owner cannot pay wages right now — try another workplace');
   const tx = new Tx(db, now);
+  if (reserved > 0) {
+    ensureTill(tx, b.id);
+    tx.transfer({ from: tillWallet(b.id), to: ESCROW, amount: reserved, type: 'wage_hold', key: `wage_hold:${p.user.id}:${now}:${seed}`, initiator: p.user.id, ref: ['building', b.id] });
+  }
   tx.sql(
     'UPDATE player_profiles SET energy = ?, energy_updated_at = ?, updated_at = ? WHERE user_id = ? AND energy = ? AND energy_updated_at = ?',
     e.energy - cfg.shiftEnergyCost, e.energy >= e.max ? now : e.updatedAt, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
   ).assertChanged();
   tx.sql(
-    "INSERT INTO job_shifts (user_id, profession, building_id, task_kind, seed, difficulty, started_at, min_complete_at, expires_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active')",
-    p.user.id, def.id, buildingId, def.task, seed, difficulty, now, now + cfg.shiftMinSeconds * 1000, now + cfg.shiftMaxSeconds * 1000,
+    "INSERT INTO job_shifts (user_id, profession, building_id, task_kind, seed, difficulty, started_at, min_complete_at, expires_at, status, wage_pm, reserved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
+    p.user.id, def.id, buildingId, def.task, seed, difficulty, now, now + cfg.shiftMinSeconds * 1000, now + cfg.shiftMaxSeconds * 1000, employer ? b.wage_pm : null, reserved,
   );
-  await tx.commit({ onUnique: ErrorCode.BUSY, message: 'You already have an active shift' });
+  await tx.commit({ onUnique: ErrorCode.BUSY, onCheck: ErrorCode.INSUFFICIENT_FUNDS, message: 'You already have an active shift' });
   const s = await db.prepare("SELECT * FROM job_shifts WHERE user_id = ? AND status = 'active'").bind(p.user.id).first<ShiftRow>();
   return c.json({ shift: shiftDTO(s!) }, 201);
 });
@@ -171,7 +194,7 @@ jobs.post('/shift/complete', async (c) => {
   if (s.status !== 'active') fail(ErrorCode.CONFLICT, 'This shift is already finished');
   if (now < s.min_complete_at) fail(ErrorCode.INVALID_STATE, 'Too early — finish the task first', { minCompleteAt: s.min_complete_at });
   if (now > s.expires_at) {
-    await db.prepare("UPDATE job_shifts SET status = 'expired' WHERE id = ? AND status = 'active'").bind(s.id).run();
+    await endShift(db, now, s, 'expired');
     fail(ErrorCode.INVALID_STATE, 'The shift has expired');
   }
   const def = getProfession(s.profession)!;
@@ -182,15 +205,37 @@ jobs.post('/shift/complete', async (c) => {
     counters(db, p.user.id, day, ['shift', 'pts_shift']),
   ]);
   const lvl = professionLevel(prof?.xp ?? 0);
-  // Workplace owner (player/org) gets nothing extra here; pay is minted by the city economy.
   // Paid perks (VIP, pay/XP boosts) raise pay and character XP; ranking points stay capped as before.
   const perks = perksOf(c, p);
-  const pay = withBonus(shiftPay(def.basePay, lvl, score), perks.payPct);
+  const base = shiftPay(def.basePay, lvl, score);
+  let pay = withBonus(base, perks.payPct);
+  // At a player-owned business customers pay into the till (minus city tax), the worker is paid the agreed rate
+  // from the wages held at the start, and the rest of the hold returns to the till. Perk bonuses stay minted.
+  let biz: { till: ReturnType<typeof tillWallet>; revenue: number; tax: number; wage: number; cityId: number | null } | null = null;
+  if (s.wage_pm !== null) {
+    const b = assertFound(await getBuildingRow(db, s.building_id), 'building');
+    const city = b.city_id ? await db.prepare('SELECT id, tax_bp FROM cities WHERE id = ?').bind(b.city_id).first<{ id: number; tax_bp: number }>() : null;
+    const m = businessShift({ pay: base, level: b.level, wagePm: s.wage_pm, taxBp: city?.tax_bp ?? 0, revenuePm: cfg.businessRevenuePm, perLevelPm: cfg.businessRevenuePerLevelPm });
+    const wage = Math.min(m.wage, s.reserved);
+    biz = { till: tillWallet(b.id), revenue: m.revenue, tax: city ? m.tax : 0, wage, cityId: city?.id ?? null };
+    pay = wage + (pay - base);
+  }
   const dimPm = diminishingFactorPm((cnt.shift ?? 0) + 1);
   const xp = withBonus(Math.floor((shiftXp(score) * dimPm) / 1000), perks.xpPct);
   const tx = new Tx(db, now);
-  tx.sql("UPDATE job_shifts SET status = 'completed', score_pm = ?, pay = ?, completed_at = ? WHERE id = ? AND status = 'active'", Math.round(score * 1000), pay, now, s.id).assertChanged();
-  tx.transfer({ from: MINT, to: userWallet(p.user.id), amount: pay, type: 'shift_pay', key: `shift:${s.id}`, initiator: p.user.id, ref: ['shift', s.id], memo: def.id });
+  tx.sql(
+    "UPDATE job_shifts SET status = 'completed', score_pm = ?, pay = ?, completed_at = ?, reserved = 0, revenue = ?, wage = ?, tax = ? WHERE id = ? AND status = 'active'",
+    Math.round(score * 1000), pay, now, biz?.revenue ?? null, biz?.wage ?? null, biz?.tax ?? null, s.id,
+  ).assertChanged();
+  if (biz) {
+    const ref: [string, number] = ['shift', s.id];
+    ensureTill(tx, s.building_id);
+    tx.transfer({ from: MINT, to: biz.till, amount: biz.revenue - biz.tax, type: 'business_revenue', key: `biz_rev:${s.id}`, ref, memo: def.id });
+    if (biz.cityId && biz.tax > 0) tx.transfer({ from: MINT, to: cityWallet(biz.cityId), amount: biz.tax, type: 'city_tax', key: `biz_tax:${s.id}`, ref });
+    tx.transfer({ from: ESCROW, to: userWallet(p.user.id), amount: biz.wage, type: 'shift_pay', key: `shift:${s.id}`, initiator: p.user.id, ref, memo: def.id });
+    tx.transfer({ from: ESCROW, to: biz.till, amount: s.reserved - biz.wage, type: 'wage_release', key: `wage_release:${s.id}`, ref });
+    tx.transfer({ from: MINT, to: userWallet(p.user.id), amount: pay - biz.wage, type: 'shift_bonus', key: `shift_bonus:${s.id}`, initiator: p.user.id, ref });
+  } else tx.transfer({ from: MINT, to: userWallet(p.user.id), amount: pay, type: 'shift_pay', key: `shift:${s.id}`, initiator: p.user.id, ref: ['shift', s.id], memo: def.id });
   tx.bump(p.user.id, day, 'shift');
   tx.sql(
     'INSERT INTO player_professions (user_id, profession, xp, shifts) VALUES (?, ?, ?, 1) ON CONFLICT (user_id, profession) DO UPDATE SET xp = xp + excluded.xp, shifts = shifts + 1',
@@ -205,7 +250,8 @@ jobs.post('/shift/complete', async (c) => {
 
 jobs.post('/shift/abandon', async (c) => {
   const u = requireUser(c);
-  await c.var.db.prepare("UPDATE job_shifts SET status = 'abandoned' WHERE user_id = ? AND status = 'active'").bind(u.id).run();
+  const s = await c.var.db.prepare("SELECT id, building_id, reserved FROM job_shifts WHERE user_id = ? AND status = 'active'").bind(u.id).first<{ id: number; building_id: number; reserved: number }>();
+  if (s) await endShift(c.var.db, c.var.now, s, 'abandoned');
   return c.json({ ok: true });
 });
 
@@ -297,7 +343,13 @@ shops.post('/:buildingId/buy', async (c) => {
   const tax = city ? Math.floor((total * city.tax_bp) / 10_000) : 0;
   const key = idempotencyKey(c, `shop:${b.id}`);
   const tx = new Tx(c.var.db, c.var.now);
-  tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: total - tax, type: 'shop_purchase', key, group: key, initiator: p.user.id, ref: ['building', b.id], memo: itemId });
+  // In a shop a player owns, the owner keeps a margin of every sale in the business till.
+  const margin = isEmployer(b) ? Math.floor((total * c.var.cfg.businessShopMarginBp) / 10_000) : 0;
+  if (margin > 0) {
+    ensureTill(tx, b.id);
+    tx.transfer({ from: userWallet(p.user.id), to: tillWallet(b.id), amount: margin, type: 'shop_margin', key: `${key}:margin`, group: key, ref: ['building', b.id], memo: itemId });
+  }
+  tx.transfer({ from: userWallet(p.user.id), to: SINK, amount: total - tax - margin, type: 'shop_purchase', key, group: key, initiator: p.user.id, ref: ['building', b.id], memo: itemId });
   if (tax > 0) tx.transfer({ from: userWallet(p.user.id), to: cityWallet(b.city_id!), amount: tax, type: 'sales_tax', key: `${key}:tax`, group: key, ref: ['building', b.id] });
   tx.addItem({ type: 'user', id: p.user.id }, itemId, qty, 'earned');
   await tx.commit({ onUnique: ErrorCode.CONFLICT, message: 'Purchase already processed' });

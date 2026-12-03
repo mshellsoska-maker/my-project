@@ -24,6 +24,10 @@ task, generated from a server seed (the client draws it, the server regenerates 
 - **schedule** (manager, project manager) — split jobs between three workers; score = (optimal / your makespan)².
 - **sequence** (designer, programmer, architect) — repeat a pattern on a 3×3 grid.
 Championships keep the four classic tasks (sort, route, cashier, sequence).
+
+## Businesses
+Players can buy workplaces (see ECONOMY "Businesses"). Workers choose where to work by the wage shown in the Work
+tab; owners keep the till funded, set wages, upgrade and resell. The owner earns from every shift worked there.
 Pay = base pay × score × profession-level bonus. Minimum and maximum shift duration are enforced.
 
 ## World

@@ -84,6 +84,18 @@ test('a new player picks a profession and works a shift from the Work tab', asyn
   expect(errors).toEqual([]);
 });
 
+test('businesses for sale are listed and open their card with the money split', async ({ page }) => {
+  const errors = await enter(page, `Biz${Date.now() % 100000}`);
+  await nav(page, 'More');
+  await page.getByText('Businesses', { exact: true }).click();
+  await expect(page.getByText(/You can own up to \d+ businesses/)).toBeVisible();
+  await page.getByText('Cafe').first().click();
+  await expect(page.getByText('Owner’s profit')).toBeVisible();
+  await expect(page.getByText('Sold by the city')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Buy business' })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test('language switches to Russian and persists on the server', async ({ page }) => {
   await enter(page, `Lang${Date.now() % 100000}`);
   await nav(page, 'More');

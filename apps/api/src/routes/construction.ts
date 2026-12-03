@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { accruedIncome, expansionRequirements, planBatch } from '@parallel/economy';
+import { accruedIncome, businessUpgradeCost, expansionRequirements, planBatch } from '@parallel/economy';
 import {
+  BUSINESS_PRICES,
   BuyPlotSchema,
   CHUNK_SIZE,
   ContributeSchema,
@@ -48,7 +49,7 @@ async function resolveActor(db: Db, p: Player, as: 'user' | 'org' | 'city', perm
 }
 
 /** Can the player operate an owned asset (plot/building)? */
-async function canOperate(db: Db, p: Player, ownerType: string, ownerId: number, perm: 'manage_projects' | 'manage_assets'): Promise<Actor | null> {
+export async function canOperate(db: Db, p: Player, ownerType: string, ownerId: number, perm: 'manage_projects' | 'manage_assets'): Promise<Actor | null> {
   if (ownerType === 'user' && ownerId === p.user.id) return resolveActor(db, p, 'user', perm);
   if (ownerType === 'org' && p.profile.org_id === ownerId) return resolveActor(db, p, 'org', perm).catch(() => null);
   if (ownerType === 'city') {
@@ -393,17 +394,25 @@ construction.post('/buildings/:id/collect', async (c) => {
   return c.json({ collected: amount - tax, tax });
 });
 
+/** Player-built types cost half their build cost per level; bought city businesses a share of their price. */
+function upgradeCost(b: BuildingRow): { pc: number; items: Record<string, number> } | null {
+  const def = getBuilding(b.type);
+  if (!def) return null;
+  if (def.buildable) return { pc: Math.ceil((def.cost.pc * b.level) / 2), items: Object.fromEntries(Object.entries(def.cost.items).map(([k, v]) => [k, Math.ceil((v * b.level) / 2)])) };
+  const price = BUSINESS_PRICES[b.type];
+  return price && b.owner_type !== 'system' ? businessUpgradeCost(price, b.level) : null;
+}
+
 construction.post('/buildings/:id/upgrade', async (c) => {
   requireActive(c);
   const id = intParam(c, 'id');
   const { p, b, actor } = await operableBuilding(c, id, 'manage_projects');
-  const def = getBuilding(b.type)!;
-  if (!def.buildable) fail(ErrorCode.INVALID_STATE, 'System buildings cannot be upgraded');
+  const cost = upgradeCost(b);
+  if (!cost) return fail(ErrorCode.INVALID_STATE, 'System buildings cannot be upgraded');
   if (b.level >= MAX_BUILDING_LEVEL) fail(ErrorCode.LIMIT_REACHED, 'Maximum level');
   const running = await c.var.db.prepare("SELECT 1 AS x FROM production_batches WHERE building_id = ? AND status = 'running'").bind(id).first();
   if (running) fail(ErrorCode.BUSY, 'Wait for production to finish');
-  const pc = Math.ceil((def.cost.pc * b.level) / 2);
-  const items = Object.fromEntries(Object.entries(def.cost.items).map(([k, v]) => [k, Math.ceil((v * b.level) / 2)]));
+  const { pc, items } = cost;
   const tx = new Tx(c.var.db, c.var.now);
   if (actor.guard) tx.assert(actor.guard.sql, ...actor.guard.params);
   tx.sql('UPDATE buildings SET level = level + 1, updated_at = ? WHERE id = ? AND level = ?', c.var.now, id, b.level).assertChanged();
@@ -417,8 +426,9 @@ construction.post('/buildings/:id/upgrade', async (c) => {
 
 construction.get('/buildings/:id/upgrade-cost', async (c) => {
   const b = assertFound(await getBuildingRow(c.var.db, intParam(c, 'id')), 'building');
-  const def = getBuilding(b.type)!;
-  return c.json({ level: b.level, max: MAX_BUILDING_LEVEL, pc: Math.ceil((def.cost.pc * b.level) / 2), items: Object.fromEntries(Object.entries(def.cost.items).map(([k, v]) => [k, Math.ceil((v * b.level) / 2)])) });
+  const cost = upgradeCost(b);
+  if (!cost) return fail(ErrorCode.INVALID_STATE, 'System buildings cannot be upgraded');
+  return c.json({ level: b.level, max: MAX_BUILDING_LEVEL, ...cost });
 });
 
 construction.put('/buildings/:id/name', async (c) => {

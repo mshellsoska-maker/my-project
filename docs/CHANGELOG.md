@@ -9,6 +9,9 @@
   material kits; daily Stars cap; store with categories, VIP perk list and "your bonuses"; HUD boost pill; speed-up
   buttons on construction and production.
 - Short how-to-play guide (6 steps) before the first game; can be skipped and reopened from Help.
+- Businesses: buy a workplace from the city or another player, fund its till, set wages (50–150%), see the day's
+  revenue / wages / tax / profit, upgrade it (+10% revenue per level), list it for sale; owned shops keep 10% of
+  sales. The Work tab shows each workplace's owner and wage. "Businesses" screen lists what is for sale.
 - Job-themed shift tasks: deliver (van capacity, roadworks, depot reloads), stock shelves, load a truck, assemble by
   blueprint, serve at the till (discounts, change, fewest notes), split team jobs. Each profession gets its own.
 ### Fixed

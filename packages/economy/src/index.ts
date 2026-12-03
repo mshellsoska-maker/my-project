@@ -70,6 +70,23 @@ export function shiftPay(basePay: number, profLevel: number, score: number): num
   return Math.floor((basePay * scorePm * levelPm) / 1_000_000);
 }
 
+/**
+ * Money flow of one shift at a player-owned business. `pay` is the standard city pay for the shift (no perks).
+ * Customers pay `revenue` into the business till, the city takes `tax` of it, the employee gets `wage`
+ * (the rate the owner set when the shift started). Profit = revenue − tax − wage, can be negative.
+ */
+export function businessShift(o: { pay: number; level: number; wagePm: number; taxBp: number; revenuePm: number; perLevelPm: number }) {
+  const revenue = Math.floor((o.pay * (o.revenuePm + o.perLevelPm * (Math.max(1, o.level) - 1))) / 1000);
+  const tax = Math.floor((revenue * o.taxBp) / 10_000);
+  const wage = Math.floor((o.pay * o.wagePm) / 1000);
+  return { revenue, tax, wage, profit: revenue - tax - wage };
+}
+
+/** Upgrading a bought city business: a quarter of its price per level plus materials. */
+export function businessUpgradeCost(price: number, level: number) {
+  return { pc: Math.ceil((price * level) / 4), items: { planks: 10 * level, stone_blocks: 10 * level, parts: 2 * level } as Record<string, number> };
+}
+
 export function shiftXp(score: number): number {
   return 8 + Math.round(12 * Math.min(1, Math.max(0, score)));
 }

@@ -30,3 +30,7 @@
 15. **Teleport instead of walking through streets** (owner decision 2026-12-03). Travel to a building or plot is
     instant and free; the client plays a beam effect. Walking/vehicles remain behind the `teleportTravel` config
     (set 0 to restore). Interiors will keep walking (room-scale movement is part of the multiplayer feel).
+16. **Businesses are bought, not built only** (owner request 2026-12-03). Players buy workplaces and earn from the
+    shifts of whoever works there. Revenue is new money (customers are the NPC economy), but wages come out of the
+    owner's till and are held in escrow at shift start, so a worker is never unpaid and an owner can lose money by
+    overpaying. Civic buildings stay with the city; one player can own at most three businesses.
