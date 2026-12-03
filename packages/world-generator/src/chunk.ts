@@ -1,0 +1,213 @@
+import { hashFloat } from '@parallel/game-engine';
+import {
+  Biome,
+  CHUNK_SIZE,
+  GRID_PERIOD,
+  LOT_SIZE,
+  NOVA_CITY,
+  Tile,
+  isWater,
+  type BiomeId,
+  type ChunkStatus,
+  type TileId,
+} from '@parallel/shared';
+import { blockOf, gridAxis, gridCell, inNovaCity, lotsOfBlock } from './layout';
+import { novaBlockAt, novaFootprint, novaLots } from './nova';
+import { chunkBiome, terrainAt, wildObjectAt, type WildObjectKind } from './terrain';
+
+export type StatusLookup = (cx: number, cy: number) => ChunkStatus;
+
+export interface ResolvedTile {
+  tile: TileId;
+  height: number;
+  biome: BiomeId;
+}
+
+export const floorDiv = (a: number, n: number) => Math.floor(a / n);
+const mod = (a: number, n: number) => ((a % n) + n) % n;
+
+export function chunkOf(x: number, y: number): [number, number] {
+  return [floorDiv(x, CHUNK_SIZE), floorDiv(y, CHUNK_SIZE)];
+}
+
+export function isNovaChunk(cx: number, cy: number): boolean {
+  const n = NOVA_CITY.size / CHUNK_SIZE;
+  const ox = NOVA_CITY.originX / CHUNK_SIZE;
+  const oy = NOVA_CITY.originY / CHUNK_SIZE;
+  return cx >= ox && cy >= oy && cx < ox + n && cy < oy + n;
+}
+
+function novaTile(x: number, y: number): ResolvedTile {
+  const cell = gridCell(x, y);
+  if (cell === 'road') return { tile: Tile.ROAD, height: 0, biome: Biome.PLAINS };
+  if (cell === 'sidewalk') return { tile: Tile.SIDEWALK, height: 0, biome: Biome.PLAINS };
+  const b = novaBlockAt(x, y);
+  if (!b) return { tile: Tile.GRASS, height: 0, biome: Biome.PLAINS };
+  const { ox, oy } = blockOf(x, y);
+  if (b.pond && ox >= b.pond.x && oy >= b.pond.y && ox < b.pond.x + b.pond.w && oy < b.pond.y + b.pond.h)
+    return { tile: Tile.WATER, height: 0, biome: Biome.PLAINS };
+  return { tile: b.ground, height: 0, biome: Biome.PLAINS };
+}
+
+/** The single source of truth for what is on a world tile, given chunk development statuses. */
+export function resolveTile(seed: number, x: number, y: number, status: StatusLookup): ResolvedTile {
+  if (inNovaCity(x, y)) return novaTile(x, y);
+  const base = terrainAt(seed, x, y);
+  const [cx, cy] = chunkOf(x, y);
+  if (status(cx, cy) !== 'developed') return base;
+  const cell = gridCell(x, y);
+  const water = isWater(base.tile);
+  if (cell === 'road') return { tile: water ? Tile.BRIDGE : Tile.ROAD, height: 0, biome: base.biome };
+  if (water) return { tile: base.tile, height: 0, biome: base.biome };
+  if (cell === 'sidewalk') return { tile: Tile.SIDEWALK, height: 0, biome: base.biome };
+  return { tile: Tile.LOT, height: 0, biome: base.biome };
+}
+
+export type ObjectKind = WildObjectKind | 'lamp' | 'bench' | 'fountain' | 'hedge' | 'streettree';
+
+export interface WorldObject {
+  x: number;
+  y: number;
+  kind: ObjectKind;
+  v: number;
+}
+
+export interface ChunkData {
+  cx: number;
+  cy: number;
+  status: ChunkStatus;
+  biome: BiomeId;
+  tiles: Uint8Array;
+  heights: Uint8Array;
+  objects: WorldObject[];
+  /** 4×4 lot origins (world coords) available for plots in this chunk. */
+  lots: { x: number; y: number }[];
+}
+
+function streetObject(x: number, y: number): WorldObject | null {
+  const ax = gridAxis(x);
+  const ay = gridAxis(y);
+  // Sidewalk running along X (y is a sidewalk row) or along Y.
+  if (ay === 'sidewalk' && ax === 'block') {
+    const m = mod(x, GRID_PERIOD);
+    if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: 0 };
+    if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, 3) * 4) };
+  }
+  if (ax === 'sidewalk' && ay === 'block') {
+    const m = mod(y, GRID_PERIOD);
+    if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: 1 };
+    if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, 5) * 4) };
+  }
+  return null;
+}
+
+function novaObject(seed: number, x: number, y: number, t: TileId): WorldObject | null {
+  if (t === Tile.SIDEWALK) return streetObject(x, y);
+  if (t === Tile.ROAD || t === Tile.WATER || t === Tile.LOT) return null;
+  const fp = novaFootprint();
+  const n = NOVA_CITY.size;
+  if (fp[(y - NOVA_CITY.originY) * n + (x - NOVA_CITY.originX)]) return null;
+  const b = novaBlockAt(x, y);
+  if (!b) return null;
+  const { ox, oy } = blockOf(x, y);
+  const r = hashFloat(seed ^ 0x7ee, x, y);
+  const v = Math.floor(hashFloat(seed, x, y, 9) * 4);
+  if (b.kind === 'plaza') {
+    if (ox === 5 && oy === 9) return { x, y, kind: 'fountain', v: 0 };
+    if ((ox === 0 || ox === 11) && (oy === 0 || oy === 11)) return { x, y, kind: 'oak', v };
+    if ((ox === 1 || ox === 10) && oy % 3 === 0) return { x, y, kind: 'streettree', v };
+    if (oy === 11 && ox % 3 === 1) return { x, y, kind: 'bench', v: 0 };
+    return null;
+  }
+  if (b.kind === 'park') {
+    if (b.pond && ox === b.pond.x - 1 && oy === b.pond.y + 1) return { x, y, kind: 'bench', v: 1 };
+    if (r < 0.3) return { x, y, kind: r < 0.12 ? 'pine' : r < 0.24 ? 'oak' : 'bush', v };
+    if (r < 0.36) return { x, y, kind: 'flowers', v };
+    return null;
+  }
+  if (b.kind === 'residential') {
+    if (r < 0.2) return { x, y, kind: r < 0.13 ? 'oak' : 'bush', v };
+    if (r < 0.26) return { x, y, kind: 'flowers', v };
+    return null;
+  }
+  if (b.kind === 'farm') return null;
+  if (r < 0.06) return { x, y, kind: 'streettree', v };
+  return null;
+}
+
+/** Generates the full deterministic base content of a chunk. */
+export function generateChunk(seed: number, cx: number, cy: number, status: StatusLookup): ChunkData {
+  const tiles = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+  const heights = new Uint8Array(CHUNK_SIZE * CHUNK_SIZE);
+  const objects: WorldObject[] = [];
+  const st = isNovaChunk(cx, cy) ? 'developed' : status(cx, cy);
+  const x0 = cx * CHUNK_SIZE;
+  const y0 = cy * CHUNK_SIZE;
+  for (let ly = 0; ly < CHUNK_SIZE; ly++) {
+    for (let lx = 0; lx < CHUNK_SIZE; lx++) {
+      const x = x0 + lx;
+      const y = y0 + ly;
+      const r = resolveTile(seed, x, y, status);
+      const i = ly * CHUNK_SIZE + lx;
+      tiles[i] = r.tile;
+      heights[i] = r.height;
+      let obj: WorldObject | null = null;
+      if (inNovaCity(x, y)) obj = novaObject(seed, x, y, r.tile);
+      else if (st === 'developed') obj = r.tile === Tile.SIDEWALK ? streetObject(x, y) : null;
+      else {
+        const w = wildObjectAt(seed, x, y, r);
+        if (w) obj = { x, y, kind: w.kind, v: w.v };
+      }
+      if (obj) objects.push(obj);
+    }
+  }
+  return { cx, cy, status: st, biome: isNovaChunk(cx, cy) ? Biome.PLAINS : chunkBiome(seed, cx, cy), tiles, heights, objects, lots: chunkLots(seed, cx, cy, st) };
+}
+
+/** Lots available in a developed chunk (water-free). */
+export function chunkLots(seed: number, cx: number, cy: number, st: ChunkStatus): { x: number; y: number }[] {
+  if (isNovaChunk(cx, cy)) {
+    return novaLots().filter((l) => floorDiv(l.x, CHUNK_SIZE) === cx && floorDiv(l.y, CHUNK_SIZE) === cy);
+  }
+  if (st !== 'developed') return [];
+  const out: { x: number; y: number }[] = [];
+  const per = CHUNK_SIZE / GRID_PERIOD;
+  for (let j = 0; j < per; j++)
+    for (let i = 0; i < per; i++)
+      for (const lot of lotsOfBlock(cx * per + i, cy * per + j)) {
+        let ok = true;
+        for (let y = lot.y; y < lot.y + LOT_SIZE && ok; y++)
+          for (let x = lot.x; x < lot.x + LOT_SIZE && ok; x++) if (isWater(terrainAt(seed, x, y).tile)) ok = false;
+        if (ok) out.push(lot);
+      }
+  return out;
+}
+
+/**
+ * Travel cost of a tile for path planning. Vehicles strongly prefer roads.
+ * Building footprints must be excluded by the caller.
+ */
+export function travelCost(tile: number, vehicle: boolean): number {
+  switch (tile) {
+    case Tile.ROAD:
+    case Tile.BRIDGE:
+      return 1;
+    case Tile.SIDEWALK:
+    case Tile.PLAZA:
+      return vehicle ? 3 : 1;
+    case Tile.PARK:
+    case Tile.LOT:
+    case Tile.GRASS:
+    case Tile.FARMLAND:
+    case Tile.DIRT:
+    case Tile.SAND:
+      return vehicle ? 5 : 2;
+    case Tile.FOREST:
+    case Tile.SNOW:
+    case Tile.DESERT:
+    case Tile.ROCK:
+      return vehicle ? 8 : 3;
+    default:
+      return Infinity;
+  }
+}

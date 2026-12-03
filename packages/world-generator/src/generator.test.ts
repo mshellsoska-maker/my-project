@@ -1,0 +1,68 @@
+import { describe, expect, it } from 'vitest';
+import { CHUNK_SIZE, Tile, WORLD_SEED, getBuilding } from '@parallel/shared';
+import { generateChunk, resolveTile, chunkLots } from './chunk';
+import { NOVA_BLOCKS, novaLots, novaSystemBuildings } from './nova';
+import { gridCell } from './layout';
+import { terrainAt } from './terrain';
+
+const wild = () => 'wild' as const;
+const developed = () => 'developed' as const;
+
+describe('world generator', () => {
+  it('is deterministic for the same seed and coordinates', () => {
+    const a = generateChunk(WORLD_SEED, 3, -2, wild);
+    const b = generateChunk(WORLD_SEED, 3, -2, wild);
+    expect(Buffer.from(a.tiles).equals(Buffer.from(b.tiles))).toBe(true);
+    expect(a.objects).toEqual(b.objects);
+    expect(a.biome).toBe(b.biome);
+  });
+  it('differs across seeds', () => {
+    const a = generateChunk(1, 5, 5, wild);
+    const b = generateChunk(2, 5, 5, wild);
+    expect(Buffer.from(a.tiles).equals(Buffer.from(b.tiles))).toBe(false);
+  });
+  it('produces varied biomes far away', () => {
+    const seen = new Set<string>();
+    for (let cx = -30; cx <= 30; cx += 3) for (let cy = -30; cy <= 30; cy += 3) seen.add(terrainAt(WORLD_SEED, cx * 32, cy * 32).biome);
+    expect(seen.size).toBeGreaterThanOrEqual(5);
+  });
+  it('Nova City has roads on the periodic grid and no water on roads', () => {
+    for (let i = 0; i < 64; i++) {
+      expect(resolveTile(WORLD_SEED, i, 1, wild).tile).toBe(Tile.ROAD);
+      expect(resolveTile(WORLD_SEED, 17, i, wild).tile).toBe(Tile.ROAD);
+    }
+  });
+  it('system buildings fit inside their blocks and do not overlap', () => {
+    const occ = new Set<string>();
+    for (const b of novaSystemBuildings()) {
+      const def = getBuilding(b.type)!;
+      for (let y = b.y; y < b.y + def.d; y++)
+        for (let x = b.x; x < b.x + def.w; x++) {
+          expect(gridCell(x, y)).toBe('block');
+          const k = `${x},${y}`;
+          expect(occ.has(k)).toBe(false);
+          occ.add(k);
+        }
+    }
+    expect(novaSystemBuildings().length).toBeGreaterThan(30);
+    expect(NOVA_BLOCKS.length).toBe(16);
+  });
+  it('lots are on lot tiles, never overlapping', () => {
+    const lots = novaLots();
+    expect(lots.length).toBe(36);
+    const occ = new Set<string>();
+    for (const l of lots)
+      for (let y = l.y; y < l.y + 4; y++)
+        for (let x = l.x; x < l.x + 4; x++) {
+          expect(resolveTile(WORLD_SEED, x, y, wild).tile).toBe(Tile.LOT);
+          expect(occ.has(`${x},${y}`)).toBe(false);
+          occ.add(`${x},${y}`);
+        }
+  });
+  it('developed chunks continue the street grid seamlessly', () => {
+    const c = generateChunk(WORLD_SEED, 2, 0, developed);
+    // x = 65,66 are road lanes (64 + 1, 64 + 2)
+    expect(c.tiles[0 * CHUNK_SIZE + 1]).toSatisfy((t: number) => t === Tile.ROAD || t === Tile.BRIDGE);
+    expect(chunkLots(WORLD_SEED, 2, 0, 'developed').length).toBeLessThanOrEqual(36);
+  });
+});

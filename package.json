@@ -1,0 +1,33 @@
+{
+  "name": "parallel",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PARALLEL — Your Second World. A persistent asynchronous multiplayer world for Telegram Mini Apps.",
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "dev": "node scripts/dev.mjs",
+    "dev:api": "pnpm --filter @parallel/api dev:node",
+    "dev:web": "pnpm --filter @parallel/web dev",
+    "dev:admin": "pnpm --filter @parallel/admin dev",
+    "build": "pnpm -r --if-present build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "playwright test --trace off",
+    "check": "pnpm typecheck && pnpm lint && pnpm test && pnpm build",
+    "db:migrate:local": "pnpm --filter @parallel/api db:migrate:local"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@types/node": "^22.19.0",
+    "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^7.0.0",
+    "globals": "^16.5.0",
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^4.1.12"
+  }
+}
