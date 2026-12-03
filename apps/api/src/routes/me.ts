@@ -8,6 +8,7 @@ import {
   ErrorCode,
   FREE_STYLES,
   NOVA_CITY,
+  SPAWN_POINT,
   PlayerNameSchema,
   SettingsSchema,
   getItem,
@@ -187,7 +188,7 @@ characters.post('/', async (c) => {
   if (taken!.results.length) fail(ErrorCode.NAME_TAKEN, 'This name is taken');
   const homeList = homes!.results as { id: number; x: number; y: number; w: number; d: number }[];
   const home = homeList[user.id % Math.max(1, homeList.length)];
-  let pos: [number, number] = [NOVA_CITY.originX + 33, NOVA_CITY.originY + 30];
+  let pos: [number, number] = [SPAWN_POINT[0], SPAWN_POINT[1]];
   if (home) pos = entranceOf(home, await statusLookup(db, 0, 0, 1, 1));
   const settings = { ...DEFAULT_SETTINGS, language: body.language };
   const pid = publicId();

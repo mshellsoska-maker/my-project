@@ -24,7 +24,7 @@ _Last updated: 2026-12-03_
   Tests: homes.test.ts, interiorPlan.test.ts, E2E "buys a flat and walks its rooms".
 
 ## In progress
-- World ×3 and minimap (owner request), then the interactive-world spec (§30–48): real-time presence inside
+- World ×4 (8×8 blocks, migration 0007) and minimap / city map — done; next the interactive-world spec (§30–48): real-time presence inside
   buildings, player context menu, quick messages, emotes, interactive objects, room access by role.
 - Expansion update: real-time rooms (Durable Objects), career/job board, B2B contracts. Interiors exist (polling
   presence); the real-time server is not built yet.

@@ -133,6 +133,8 @@ export class World3D {
   private charMat: THREE.MeshStandardMaterial;
   private carMats: { solid: THREE.Material; lit: THREE.MeshStandardMaterial };
   private target = new THREE.Vector3(32, 0, 32);
+  private camLast = new THREE.Vector3(1e9, 0, 1e9);
+  private camSent = 0;
   private view = 20;
   private tween: { from: THREE.Vector3; to: THREE.Vector3; t0: number; dur: number } | null = null;
   private meta: WorldMetaDTO | null = null;
@@ -967,6 +969,12 @@ export class World3D {
       this.target.lerpVectors(this.tween.from, this.tween.to, smooth(k));
       if (k >= 1) this.tween = null;
       this.updateCamera();
+    }
+    if (t - this.camSent > 120 && (Math.abs(this.target.x - this.camLast.x) > 0.25 || Math.abs(this.target.z - this.camLast.z) > 0.25)) {
+      // the minimap follows the camera
+      this.camSent = t;
+      this.camLast.copy(this.target);
+      bus.dispatchEvent(new CustomEvent('camera', { detail: { x: this.target.x, y: this.target.z } }));
     }
     this.updateVisible();
     this.drainQueue();

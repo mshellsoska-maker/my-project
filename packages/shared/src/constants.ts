@@ -17,15 +17,21 @@ export const GENERATOR_VERSION = 1;
 /** Game clock epoch. Game time is derived purely from server time. */
 export const GAME_EPOCH_MS = Date.UTC(2026, 0, 1, 0, 0, 0);
 
-/** Nova City — the starting system city, occupying chunks (0,0)…(1,1). */
+/**
+ * Nova City — the starting system city. The original centre occupies chunks (0,0)…(1,1) (tiles 0…63); the
+ * expansion districts around it make the city chunks (-1,-1)…(2,2) (tiles -32…95). The centre point (32, 32)
+ * did not move, so terrain and land prices around it are unchanged.
+ */
 export const NOVA_CITY = {
   id: 1,
   slug: 'nova-city',
   name: 'Nova City',
-  originX: 0,
-  originY: 0,
-  size: 64,
+  originX: -32,
+  originY: -32,
+  size: 128,
 } as const;
+/** Where new players appear (in front of the Job Center in the original centre). */
+export const SPAWN_POINT: readonly [number, number] = [33, 30];
 
 /** Street grid period. All developed land repeats this grid so districts connect seamlessly. */
 export const GRID_PERIOD = 16;

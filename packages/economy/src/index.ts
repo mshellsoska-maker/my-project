@@ -123,8 +123,10 @@ export function plotPrice(cfg: GameConfig, x: number, y: number): number {
 /** Chebyshev ring distance of a chunk from Nova City. */
 export function chunkRing(cx: number, cy: number): number {
   const n = NOVA_CITY.size / CHUNK_SIZE;
-  const dx = cx < 0 ? -cx : Math.max(0, cx - (n - 1));
-  const dy = cy < 0 ? -cy : Math.max(0, cy - (n - 1));
+  const ox = NOVA_CITY.originX / CHUNK_SIZE;
+  const oy = NOVA_CITY.originY / CHUNK_SIZE;
+  const dx = cx < ox ? ox - cx : Math.max(0, cx - (ox + n - 1));
+  const dy = cy < oy ? oy - cy : Math.max(0, cy - (oy + n - 1));
   return Math.max(dx, dy);
 }
 

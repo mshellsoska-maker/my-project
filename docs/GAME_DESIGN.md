@@ -55,6 +55,13 @@ through funded expansion projects; cities can be founded at least 3 chunks away 
 Travel: teleport — instant and free, the server moves the character to the building entrance (owner decision; DECISIONS #15). With config `teleportTravel=0` the older modes return: walk/bicycle/bus/taxi/car with real durations computed by the server (A* on the tile map).
 Day lasts 2 real hours by default; weather is deterministic per region and time.
 
+### Nova City size and the map
+Nova City is 8×8 street blocks (128×128 tiles, chunks −1…2): the original centre (bank, Job Center, City Hall,
+market) and 48 districts around it — housing, shopping streets, an office quarter, industry, farms, parks, a bus
+station and 11 blocks of plots for sale. The camera streams only the chunks around it, so a bigger city costs no
+frame time. A minimap (top right on the World tab) shows the city as the camera sees it, with you and the camera's
+view; tapping it opens the city map: drag, zoom, tap a place to fly the camera there.
+
 ## Buildings & production
 Player buildings: houses/cottages/apartments (home, energy regen), shops/cafés (income), workshops (sawmill,
 stoneworks, metalworks, mill, bakery, textile mill, tailor, furniture workshop), farms, lumber camps, quarries,

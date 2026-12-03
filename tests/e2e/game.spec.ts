@@ -119,6 +119,18 @@ test('a player looks inside an apartment block, buys a flat and walks its rooms'
   expect(errors).toEqual([]);
 });
 
+test('the minimap opens the city map and a tap there moves the camera', async ({ page }) => {
+  const errors = await enter(page, `Map${Date.now() % 100000}`);
+  await page.getByLabel('Open the city map').click();
+  const map = page.getByRole('dialog', { name: 'City map' });
+  await expect(map).toBeVisible();
+  await expect(map.getByText('Plots for sale')).toBeVisible();
+  const box = (await map.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(map).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('language switches to Russian and persists on the server', async ({ page }) => {
   await enter(page, `Lang${Date.now() % 100000}`);
   await nav(page, 'More');

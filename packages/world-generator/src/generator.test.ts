@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { CHUNK_SIZE, Tile, WORLD_SEED, getBuilding } from '@parallel/shared';
 import { generateChunk, resolveTile, chunkLots } from './chunk';
 import { NOVA_BLOCKS, novaLots, novaSystemBuildings } from './nova';
-import { gridCell } from './layout';
+import { gridCell, inNovaCity } from './layout';
 import { terrainAt } from './terrain';
 
 const wild = () => 'wild' as const;
@@ -45,11 +45,12 @@ describe('world generator', () => {
         }
     }
     expect(novaSystemBuildings().length).toBeGreaterThan(30);
-    expect(NOVA_BLOCKS.length).toBe(16);
+    expect(NOVA_BLOCKS.length).toBe(64);
   });
   it('lots are on lot tiles, never overlapping', () => {
     const lots = novaLots();
-    expect(lots.length).toBe(36);
+    expect(lots.length).toBe(99);
+    expect(novaLots(1).length).toBe(36);
     const occ = new Set<string>();
     for (const l of lots)
       for (let y = l.y; y < l.y + 4; y++)
@@ -64,5 +65,21 @@ describe('world generator', () => {
     // x = 65,66 are road lanes (64 + 1, 64 + 2)
     expect(c.tiles[0 * CHUNK_SIZE + 1]).toSatisfy((t: number) => t === Tile.ROAD || t === Tile.BRIDGE);
     expect(chunkLots(WORLD_SEED, 2, 0, 'developed').length).toBeLessThanOrEqual(36);
+  });
+
+  it('the expanded city places every system building inside a block, without overlaps', () => {
+    const seen = new Set<string>();
+    const all = novaSystemBuildings();
+    expect(all.filter((b) => b.phase === 2).length).toBeGreaterThan(100);
+    for (const b of all) {
+      expect(inNovaCity(b.x, b.y) && inNovaCity(b.x + b.w - 1, b.y + b.d - 1), `${b.type}@${b.x},${b.y}`).toBe(true);
+      for (let y = b.y; y < b.y + b.d; y++)
+        for (let x = b.x; x < b.x + b.w; x++) {
+          expect(gridCell(x, y), `${b.type}@${x},${y}`).toBe('block');
+          expect(seen.has(`${x},${y}`), `overlap ${b.type}@${x},${y}`).toBe(false);
+          seen.add(`${x},${y}`);
+        }
+    }
+    expect(novaLots(2).length).toBeGreaterThan(40);
   });
 });

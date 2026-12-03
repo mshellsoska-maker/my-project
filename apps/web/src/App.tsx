@@ -9,6 +9,7 @@ import { startParam, tg } from './lib/telegram';
 import { GameCanvas } from './game/GameCanvas';
 import { Btn, Spinner } from './ui/kit';
 import { Hud } from './ui/Hud';
+import { Minimap } from './ui/Minimap';
 import { Tutorial } from './ui/Tutorial';
 import { Nav } from './ui/Nav';
 import { Toasts } from './ui/Toasts';
@@ -130,6 +131,7 @@ export function App() {
     <div className="relative h-full w-full overflow-hidden">
       <GameCanvas />
       <Hud />
+      <Minimap />
       <Sheets />
       <Nav />
       <Toasts />

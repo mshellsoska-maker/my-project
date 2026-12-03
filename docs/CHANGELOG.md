@@ -19,6 +19,9 @@
   gym, home cinema), renovate (4 finishes), furnish spots with furniture, choose who may visit, sell back to the city.
   A home speeds up energy regeneration. Business owners renovate premises for +5% revenue per finish.
   "Go inside" on every building with an interior; staff-only rooms are locked for visitors.
+- Nova City is four times larger (8×8 street blocks, 201 new system buildings: homes, shops, offices, banks,
+  factories, farms, parks, a second bus station, 63 new plots). Minimap and a full city map with pan, zoom and
+  tap-to-look.
 ### Fixed
 - New players could not start working: tapping a profession did nothing away from the Job Center, and shifts
   could only be started from a workplace's card. The Work tab now signs you up (teleporting to the Job Center),
