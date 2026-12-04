@@ -191,3 +191,40 @@ All three tiers are inside the 150k / 60-call budgets again. (three.js does not 
 
   At 40,58 on High the chunks themselves are 125k (block decor, facades); the crowd adds 6.6k, horses 1.5k, trains
   0.8k. Real players standing in view still cost 5 meshes each (10 with the x-ray silhouette).
+
+## Seasonal decoration: farms, lots for sale, parks (2026-12-04)
+- Everything is baked into the chunk's existing ground / solid / lit batches: **no new meshes, no textures**. Flat
+  marks (farm yard, tracks, pond, park paths, rink scratches, lot lawn stripes and snow marks) go into the ground
+  mesh and are drawn on every tier; props follow the `decor` level (Low 0 = flat marks only). String lights, the
+  Christmas-tree star and baubles use the night-glow (`lit`) batch; the tree's light pool joins the existing pool
+  mesh (hidden on Low). In winter, park ponds are drawn as ice in the ground mesh, so a chunk whose only water is a
+  park pond has **one draw call less**. `chunkDecor()` now runs once per chunk build (its items also tell the ground
+  pass where farm rows must not be drawn).
+- Ground variation: a value-noise colour drift is free (vertex colours); soft patches are one 6-triangle hexagon on
+  ~14% of open natural tiles: ~1–1.5k triangles per wild chunk, less in the city.
+- Triangles added per chunk, 16 Nova City chunks built with the real code (`buildChunk`), average / worst chunk:
+
+  | Tier (`decor`) | summer | autumn | spring | winter |
+  |---|---|---|---|---|
+  | Low (0) | +0.1k / +1.0k | +0.6k / +1.8k | +0.4k / +1.7k | +0.9k / +3.4k |
+  | Medium (1) | +0.9k / +2.6k | +1.6k / +3.7k | +1.5k / +3.3k | +2.3k / +7.6k |
+  | High (2) | +1.2k / +3.9k | +1.9k / +3.9k | +1.7k / +4.3k | +2.4k / +7.8k |
+
+  The worst chunk (2,2) holds three farms and a lot block. Per model on High after camera-facing culling
+  (summer / winter): barn 98 / 104, silo 82, orchard tree 74 / 72, harvest corner 48 / 102, farm pond 71 / 63,
+  flower bed 74 / 43, seasonal prop 18 / 63 (snowman), Christmas tree 196 in winter (174 for the summer flower
+  bed), park path tile 10 / 20, a 4×4 lot for sale 261 / 422 (rope fence, saplings, board, stakes, snow marks);
+  string lights are 12 octahedra per tree.
+- Measured in the browser (SwiftShader, Pixel 7 viewport, winter 13:00, default zoom, max of 4 samples) at farm
+  blocks −24,−24 · 88,−24 · 88,88, the four lot blocks −8,8 · −22,58 · 74,74 · 10,90, parks 8,24 · 24,−22 and the
+  city hall plaza 26,26, main-pass triangles / draw calls: Low 35–83k / 14–33, Medium 45–115k / 16–42, High
+  48–127k / 23–45 everywhere except the plaza. At 26,26 the total varied between runs (Medium 135–164k,
+  High 119–181k, 45–51 calls) with what was loaded around it. Hiding everything but the chunk meshes gave 117–149k
+  there, of which these decorations are ~+5.5k (bench above). The rest is the city-fill landmarks next door (the
+  amusement-park chunk alone is ~41k on High in winter). **Follow-up:** the 26,26 view on Medium/High in winter is
+  at or above the 150k budget and needs a separate trim of the landmark chunk.
+  Re-measured by the lead after both agents landed: 107k and 163k on Medium in two runs (only the set of streamed
+  chunks differed). A per-caller profile of the four central chunks (winter, High, 120k) shows no single hot spot:
+  trees 14k, ground 10k, sidewalks 9k, street furniture 8.5k, lamps 5.4k, then landmarks 1–2.5k each (ride
+  spinners are not culled: carousel 2.0k, ferris wheel 1.6k). Any trim would cut several small things at once;
+  left as is for now because only this view, and only some runs, go over.
