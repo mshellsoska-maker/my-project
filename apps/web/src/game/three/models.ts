@@ -1,7 +1,8 @@
 /** Procedural low-poly models: buildings by style, trees and street props, vehicles. */
 import type * as THREE from 'three';
+import { Float32BufferAttribute } from 'three';
 import { getBuilding } from '@parallel/shared';
-import { Builder, col, faceLen, faceRect, rng, tone, type Face } from './geo';
+import { Builder, col, faceLen, faceRect, rng, tone, type Face, type Template } from './geo';
 
 export const FLOOR = 0.42;
 
@@ -24,14 +25,56 @@ const CROWNS: Record<Season, string[]> = {
 };
 export const SNOW = '#eef3f8';
 
+/**
+ * The "lit" bucket: also stores a per-vertex `aLight` = (key, mode) for the night shader (nightglow.ts).
+ * mode > 0: a window (key picks when it is lit; mode scales how often), mode ≤ 0: a glow in its vertex colour
+ * at strength -mode (signs, lamp heads). Primitives added without mark() glow at strength 1.
+ */
+export class LitBuilder extends Builder {
+  aux: number[] = [];
+  private k = 0;
+  private m = -1;
+  mark(key: number, mode: number) {
+    this.sync();
+    this.k = key;
+    this.m = mode;
+    return this;
+  }
+  private sync() {
+    const n = this.pos.length / 3;
+    for (let i = this.aux.length / 2; i < n; i++) this.aux.push(this.k, this.m);
+  }
+  override geometry() {
+    this.sync();
+    const g = super.geometry();
+    if (g) g.setAttribute('aLight', new Float32BufferAttribute(this.aux, 2));
+    return g;
+  }
+}
+
 /** One bucket per material: solid (lit by sun), lit (windows/lamps that glow at night), glass, water. */
 export interface Batch {
   solid: Builder;
   lit: Builder;
   glass: Builder;
   water: Builder;
+  /** Warm light pools on the ground at night: [x, z, radius, colour] (additive decals, see chunk.ts). */
+  pools?: [number, number, number, string][];
 }
-export const newBatch = (): Batch => ({ solid: new Builder(), lit: new Builder(), glass: new Builder(), water: new Builder() });
+export const newBatch = (): Batch => ({ solid: new Builder(), lit: new LitBuilder(), glass: new Builder(), water: new Builder(), pools: [] });
+
+/** Following lit primitives are a window (occupancy factor > 0) or a glow of the given strength (≤ 0). */
+function mark(B: Batch, key: number, mode: number): Builder {
+  if (B.lit instanceof LitBuilder) B.lit.mark(key, mode);
+  return B.lit;
+}
+const glowOn = (B: Batch, strength = 1) => mark(B, 0, -strength);
+
+/** Facade detail by quality tier: 0 = simplest (Low), 1 = medium, 2 = everything. Set by the world. */
+let DETAIL = 2;
+export const setFacadeDetail = (d: number) => {
+  DETAIL = d;
+};
 
 const ROOFS = ['#c8553d', '#8d5a3b', '#4f6d8f', '#5b7f52', '#7a5c8f', '#b0413e', '#3f4a5c'];
 const GLASS_DARK = '#33465e';
@@ -57,28 +100,73 @@ interface Box {
   z1: number;
 }
 
-/** Window grid on one face. Lit windows go to the glowing batch with a share chosen per building. */
-function windows(B: Batch, face: Face, box: Box, y0: number, floors: number, r: () => number, o: { perTile?: number; w?: number; h?: number; sill?: boolean; skipGround?: boolean; litShare?: number; glass?: string } = {}) {
+interface WinOpts {
+  perTile?: number;
+  w?: number;
+  h?: number;
+  sill?: boolean;
+  skipGround?: boolean;
+  /** Share of windows lit in the evening (0.55 = average). */
+  litShare?: number;
+  glass?: string;
+  /** Skip a window (floor, u along the face), e.g. where a door is. */
+  skip?: (f: number, u: number) => boolean;
+  /** Full-height glass door instead of a window (balconies). */
+  tall?: (f: number, i: number) => boolean;
+  shutter?: string;
+  flowers?: boolean;
+  pair?: boolean;
+}
+
+/**
+ * Window grid on one face; returns the window centres along the face. Every window goes to the lit batch
+ * with its own key, so the night shader lights a changing subset. The camera never looks at -x/-z faces
+ * (fixed isometric view), so those get nothing.
+ */
+function windows(B: Batch, face: Face, box: Box, y0: number, floors: number, r: () => number, o: WinOpts = {}): number[] {
   const len = faceLen(face, box);
   const per = o.perTile ?? 1.6;
   const n = Math.max(1, Math.round(len * per));
+  const cols = Array.from({ length: n }, (_, i) => ((i + 0.5) / n) * len);
+  if (face === '-z' || face === '-x') return cols;
   const ww = o.w ?? Math.min(0.24, (len / n) * 0.55);
   const wh = o.h ?? FLOOR * 0.5;
-  const lit = o.litShare ?? 0.55;
+  const occ = (o.litShare ?? 0.55) / 0.55;
+  const S = B.solid;
   for (let f = o.skipGround ? 1 : 0; f < floors; f++) {
-    const v0 = y0 + f * FLOOR + FLOOR * 0.28;
     for (let i = 0; i < n; i++) {
-      const uc = ((i + 0.5) / n) * len;
-      const on = r() < lit;
-      faceRect(on ? B.lit : B.solid, face, box, uc - ww / 2, uc + ww / 2, v0, v0 + wh, on ? GLASS_DARK : (o.glass ?? GLASS_DAY));
-      if (o.sill !== false) faceRect(B.solid, face, box, uc - ww / 2 - 0.025, uc + ww / 2 + 0.025, v0 - 0.035, v0, FRAME, 0.022);
+      const uc = cols[i]!;
+      if (o.skip?.(f, uc)) continue;
+      const key = r();
+      const tall = o.tall?.(f, i) ?? false;
+      const v1 = y0 + f * FLOOR + FLOOR * 0.28 + wh;
+      const v0 = tall ? y0 + f * FLOOR + FLOOR * 0.1 : y0 + f * FLOOR + FLOOR * 0.28;
+      const day = key < 0.45 ? GLASS_DARK : (o.glass ?? GLASS_DAY);
+      const L = mark(B, key, occ);
+      if (o.pair && !tall) {
+        faceRect(L, face, box, uc - ww / 2, uc - 0.012, v0, v1, day);
+        faceRect(L, face, box, uc + 0.012, uc + ww / 2, v0, v1, day);
+        faceRect(S, face, box, uc - 0.014, uc + 0.014, v0, v1, FRAME, 0.008);
+      } else faceRect(L, face, box, uc - ww / 2, uc + ww / 2, v0, v1, day);
+      if (tall) continue;
+      if (o.sill !== false) faceRect(S, face, box, uc - ww / 2 - 0.025, uc + ww / 2 + 0.025, v0 - 0.035, v0, FRAME, 0.022);
+      if (o.shutter && DETAIL > 0) {
+        faceRect(S, face, box, uc - ww / 2 - 0.07, uc - ww / 2 - 0.012, v0, v1, o.shutter, 0.016);
+        faceRect(S, face, box, uc + ww / 2 + 0.012, uc + ww / 2 + 0.07, v0, v1, o.shutter, 0.016);
+      }
+      if (o.flowers && DETAIL > 1 && r() < 0.55) {
+        fadd(S, 'box', face, box, uc, 0.04, v0 - 0.06, ww + 0.04, 0.05, 0.07, '#8a5a3c');
+        for (let k = 0; k < 3; k++) fadd(S, 'ico0', face, box, uc - ww / 2 + ((k + 0.5) * ww) / 3, 0.04, v0 - 0.02, 0.07, 0.06, 0.07, FLOWERS[(k + Math.floor(key * 9)) % FLOWERS.length]!);
+      }
     }
   }
+  return cols;
 }
 
 function door(B: Batch, face: Face, box: Box, u: number, y0: number, color = '#6b4a35') {
   faceRect(B.solid, face, box, u - 0.11, u + 0.11, y0, y0 + FLOOR * 0.72, color, 0.016);
   faceRect(B.solid, face, box, u - 0.14, u + 0.14, y0 + FLOOR * 0.72, y0 + FLOOR * 0.8, FRAME, 0.02);
+  if (DETAIL > 0) faceRect(B.solid, face, box, u + 0.05, u + 0.08, y0 + FLOOR * 0.34, y0 + FLOOR * 0.38, '#d9c27a', 0.022);
 }
 
 /** Gable roof with overhang; ridge along the longer side. */
@@ -131,6 +219,254 @@ function roofStuff(b: Builder, box: Box, y: number, r: () => number, n = 2) {
     const z = box.z0 + 0.15 + r() * (box.z1 - box.z0 - 0.3 - w);
     b.box(x, y, z, w, 0.12, w * 0.8, '#c3c8cf');
     b.box(x + 0.03, y + 0.12, z + 0.03, w - 0.06, 0.015, w * 0.8 - 0.06, '#8e959e');
+  }
+}
+
+// ---------------- facade kit (signs, awnings, canopies, balconies, rooftops) ----------------
+const DARK = '#2a2f38';
+const FLOWERS = ['#ff6fae', '#ffd23f', '#ff8a3d', '#e04848', '#b04cff'];
+const DOORS = ['#6b4a35', '#2f5d8a', '#3f7a4f', '#8a2f2f', '#2a2f38', '#7a5c8f'];
+const SHUTTERS = ['#3f6f5a', '#2f5d8a', '#8a4a3a', '#5a6470', '#c9a56a'];
+const FACE_RY: Record<Face, number> = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 };
+
+/** World x/z of a point on a face: u along it (as faceRect), `out` away from the wall. */
+function facePt(face: Face, box: Box, u: number, out: number): [number, number] {
+  switch (face) {
+    case '+z':
+      return [box.x0 + u, box.z1 + out];
+    case '-z':
+      return [box.x1 - u, box.z0 - out];
+    case '+x':
+      return [box.x1 + out, box.z1 - u];
+    default:
+      return [box.x0 - out, box.z0 + u];
+  }
+}
+
+/** A template in the face's frame: su along the wall, sy up, sd out of it; y is the centre. tilt > 0 droops the outer edge. */
+function fadd(b: Builder, t: Template, face: Face, box: Box, u: number, out: number, y: number, su: number, sy: number, sd: number, color: THREE.Color | string, tilt = 0, roll = 0) {
+  const [x, z] = facePt(face, box, u, out);
+  b.add(t, x, y, z, su, sy, sd, color, FACE_RY[face], tilt, roll);
+}
+
+function pool(B: Batch, face: Face, box: Box, u: number, out: number, radius: number, color: string) {
+  const [x, z] = facePt(face, box, u, out);
+  B.pools?.push([x, z, radius, color]);
+}
+
+export type SignIcon = 'shirt' | 'apple' | 'house' | 'wheel' | 'bread' | 'scissors' | 'bag' | 'cup' | 'basket' | 'cross' | 'gear' | 'crate' | 'ring' | 'book';
+/** Shop identity: awning/sign colour and an icon made of simple shapes (generic, no real brands). */
+const SHOP_LOOK: Record<string, { c: string; icon: SignIcon }> = {
+  clothing_store: { c: '#e0527e', icon: 'shirt' },
+  grocery: { c: '#3fa34d', icon: 'apple' },
+  home_store: { c: '#2f7fd0', icon: 'house' },
+  car_dealer: { c: '#d83a3a', icon: 'wheel' },
+  bakery: { c: '#d4893a', icon: 'bread' },
+  tailor: { c: '#8c5cf0', icon: 'scissors' },
+  cafe: { c: '#9a5b34', icon: 'cup' },
+  cafe_player: { c: '#17a2a2', icon: 'cup' },
+  market: { c: '#e2603a', icon: 'basket' },
+  construction_center: { c: '#f2a31d', icon: 'gear' },
+};
+const SHOP_COLORS = ['#e04848', '#2f9b5c', '#2f7fd0', '#f08a24', '#8c5cf0', '#e0527e', '#17a2a2'];
+const MIXED_ICONS: SignIcon[] = ['bag', 'cup', 'cross', 'bread', 'book', 'shirt'];
+
+/** Icon-like geometry centred at (u, y) on a face, size s. Glows softly at night. */
+function signIcon(B: Batch, face: Face, box: Box, u: number, y: number, s: number, kind: SignIcon, out: number, accent: string) {
+  const L = glowOn(B, 0.9);
+  const f = (t: Template, du: number, dy: number, su: number, sy: number, sd: number, c: THREE.Color | string, roll = 0, tilt = 0) =>
+    fadd(L, t, face, box, u + du * s, out + sd * s * 0.5, y + dy * s, su * s, sy * s, sd * s, c, tilt, roll);
+  const W = '#ffffff';
+  switch (kind) {
+    case 'shirt':
+      f('box', 0, -0.12, 0.5, 0.62, 0.1, W);
+      f('box', 0, 0.12, 0.98, 0.2, 0.1, W);
+      f('box', 0, 0.2, 0.18, 0.08, 0.14, accent);
+      break;
+    case 'apple':
+      f('ico1', 0, -0.06, 0.66, 0.6, 0.3, '#e8402f');
+      f('box', 0, 0.3, 0.07, 0.2, 0.1, '#6b4a2b');
+      f('box', 0.15, 0.32, 0.24, 0.1, 0.1, '#5fc04a', 0.5);
+      break;
+    case 'house':
+      f('box', 0, -0.2, 0.6, 0.45, 0.1, W);
+      f('box', 0, 0.1, 0.5, 0.5, 0.08, W, Math.PI / 4);
+      f('box', 0, -0.28, 0.16, 0.28, 0.14, accent);
+      break;
+    case 'wheel':
+      f('torus', 0, 0, 1, 1, 0.8, DARK);
+      f('cyl8', 0, 0, 0.42, 0.14, 0.42, '#dfe3e8', 0, Math.PI / 2);
+      break;
+    case 'bread':
+      f('ico1', 0, 0, 0.98, 0.46, 0.32, '#d99a4e');
+      for (let k = -1; k <= 1; k++) f('box', k * 0.24, 0.05, 0.05, 0.24, 0.36, '#f6dcaa', 0.6);
+      break;
+    case 'scissors':
+      f('torus', -0.2, -0.28, 0.42, 0.42, 0.5, accent);
+      f('torus', 0.2, -0.28, 0.42, 0.42, 0.5, accent);
+      f('box', -0.06, 0.14, 0.08, 0.8, 0.1, '#e8ecf0', -0.35);
+      f('box', 0.06, 0.14, 0.08, 0.8, 0.1, '#e8ecf0', 0.35);
+      break;
+    case 'bag':
+      f('box', 0, -0.12, 0.72, 0.62, 0.1, W);
+      f('torus', 0, 0.22, 0.45, 0.45, 0.4, W);
+      break;
+    case 'cup':
+      f('cyl8', -0.06, -0.06, 0.56, 0.58, 0.3, W);
+      f('torus', 0.26, -0.04, 0.36, 0.36, 0.4, W);
+      f('box', -0.04, -0.4, 0.92, 0.07, 0.2, W);
+      f('box', -0.14, 0.38, 0.05, 0.22, 0.1, W, 0.3);
+      f('box', 0.04, 0.4, 0.05, 0.22, 0.1, W, -0.3);
+      break;
+    case 'basket':
+      f('box', 0, -0.18, 0.86, 0.42, 0.12, '#c08a4f');
+      f('ico0', -0.22, 0.1, 0.3, 0.3, 0.3, '#e8402f');
+      f('ico0', 0.02, 0.14, 0.3, 0.3, 0.3, '#f5a623');
+      f('ico0', 0.24, 0.1, 0.28, 0.28, 0.3, '#7cc243');
+      break;
+    case 'cross':
+      f('box', 0, 0, 0.26, 0.82, 0.1, '#ffffff');
+      f('box', 0, 0, 0.82, 0.26, 0.1, '#ffffff');
+      break;
+    case 'gear':
+      f('torus', 0, 0, 0.9, 0.9, 0.5, W);
+      for (let k = 0; k < 6; k++) f('box', Math.cos((k * Math.PI) / 3) * 0.48, Math.sin((k * Math.PI) / 3) * 0.48, 0.2, 0.16, 0.12, W, (k * Math.PI) / 3);
+      break;
+    case 'crate':
+      f('box', 0, 0, 0.78, 0.66, 0.1, '#d9b27a');
+      f('box', 0, 0.12, 0.8, 0.07, 0.14, '#8a6a42');
+      f('box', 0, 0, 0.1, 0.68, 0.14, '#8a6a42');
+      break;
+    case 'book':
+      f('box', -0.24, 0, 0.46, 0.62, 0.08, W, 0.12);
+      f('box', 0.24, 0, 0.46, 0.62, 0.08, W, -0.12);
+      f('box', 0, 0, 0.06, 0.66, 0.12, accent);
+      break;
+    default:
+      f('torus', 0, 0, 0.9, 0.9, 0.5, W);
+      f('ico0', 0, 0, 0.32, 0.32, 0.3, accent);
+  }
+}
+
+/** Sign board on a wall: dark frame, glowing panel in the shop colour, icon on the left, "lettering" bars. */
+function signBoard(B: Batch, face: Face, box: Box, u: number, y: number, w: number, h: number, c: string, kind: SignIcon | null, out = 0.02) {
+  fadd(B.solid, 'box', face, box, u, out + 0.02, y, w + 0.05, h + 0.05, 0.04, DARK);
+  fadd(glowOn(B, 0.5), 'box', face, box, u, out + 0.03, y, w, h, 0.04, tone(c, 0.1));
+  const iu = kind ? u - w / 2 + h * 0.55 : u - w / 2;
+  if (kind && DETAIL > 0) signIcon(B, face, box, iu, y, h * 0.78, kind, out + 0.05, c);
+  const bx0 = kind ? iu + h * 0.55 : u - w / 2 + 0.06;
+  const bw = u + w / 2 - 0.05 - bx0;
+  if (bw > 0.08) {
+    fadd(glowOn(B, 1), 'box', face, box, bx0 + bw / 2, out + 0.052, y + h * 0.13, bw, h * 0.18, 0.01, '#ffffff');
+    fadd(glowOn(B, 1), 'box', face, box, bx0 + bw * 0.36, out + 0.052, y - h * 0.17, bw * 0.72, h * 0.14, 0.01, '#ffffff');
+  }
+}
+
+/** Projecting blade sign on a +z wall near its right corner; the panel faces +x so the camera reads it. */
+function bladeSign(B: Batch, box: Box, u: number, y: number, c: string, kind: SignIcon) {
+  const S = B.solid;
+  fadd(S, 'box', '+z', box, u, 0.15, y + 0.16, 0.025, 0.025, 0.3, DARK);
+  const [px, pz] = facePt('+z', box, u, 0.17);
+  fadd(glowOn(B, 0.55), 'box', '+z', box, u, 0.17, y, 0.03, 0.28, 0.24, tone(c, 0.1));
+  const pb = { x0: px - 0.015, x1: px + 0.015, z0: pz - 0.12, z1: pz + 0.12 };
+  signIcon(B, '+x', pb, 0.12, y, 0.19, kind, 0.002, c);
+}
+
+/** Sloped striped awning over [u0, u1] of a face, with a valance lip; glows faintly at night. */
+function awning(B: Batch, face: Face, box: Box, u0: number, u1: number, y: number, c: string, depth = 0.32) {
+  const L = glowOn(B, 0.16);
+  const n = Math.max(3, Math.round((u1 - u0) * 4.5));
+  const sl = (u1 - u0) / n;
+  const tilt = 0.5;
+  const dy = (Math.sin(tilt) * depth) / 2;
+  const dz = (Math.cos(tilt) * depth) / 2;
+  const stripe = '#f6f2ea';
+  for (let i = 0; i < n; i++) fadd(L, 'box', face, box, u0 + sl * (i + 0.5), dz, y - dy, sl + 0.002, 0.03, depth, i % 2 ? stripe : c, tilt);
+  // valance: a short vertical lip along the front edge
+  for (let i = 0; i < n; i++) fadd(L, 'box', face, box, u0 + sl * (i + 0.5), dz * 2, y - dy * 2 - 0.04, sl + 0.002, 0.08, 0.02, i % 2 ? stripe : tone(c, -0.12));
+}
+
+/** Flat entrance canopy with a warm downlight and a light pool in front. */
+function canopy(B: Batch, face: Face, box: Box, u: number, y: number, w: number, depth: number, c: THREE.Color | string, posts = false) {
+  fadd(B.solid, 'box', face, box, u, depth / 2, y + 0.02, w, 0.04, depth, c);
+  fadd(glowOn(B, 1.1), 'box', face, box, u, depth / 2, y - 0.002, w * 0.6, 0.01, depth * 0.5, '#fff1d6');
+  if (posts && DETAIL > 0)
+    for (const s of [-1, 1]) {
+      const [x, z] = facePt(face, box, u + s * (w / 2 - 0.03), depth - 0.03);
+      B.solid.box(x - 0.015, y - (y - 0.03), z - 0.015, 0.03, y - 0.03, 0.03, FRAME);
+    }
+  pool(B, face, box, u, depth + 0.25, 0.85, '#ffc98a');
+}
+
+/** Balcony slab + railing in front of a window column. */
+function balcony(B: Batch, face: Face, box: Box, u: number, y: number, w: number, c: THREE.Color | string, rail: THREE.Color | string, plant: boolean) {
+  const S = B.solid;
+  fadd(S, 'box', face, box, u, 0.1, y, w, 0.035, 0.2, c);
+  if (DETAIL === 0) return;
+  fadd(S, 'box', face, box, u, 0.195, y + 0.08, w, 0.12, 0.012, rail);
+  fadd(S, 'box', face, box, u, 0.195, y + 0.155, w + 0.01, 0.02, 0.025, FRAME);
+  if (plant && DETAIL > 1) fadd(S, 'ico0', face, box, u + w * 0.32, 0.09, y + 0.07, 0.09, 0.1, 0.09, '#5fae4b');
+}
+
+type RoofItem = 'ac' | 'tank' | 'antenna' | 'solar' | 'access' | 'vent';
+/** Rooftop clutter on a flat roof: items go to separate cells so they never overlap. */
+function roofKit(B: Batch, box: Box, y: number, r: () => number, items: RoofItem[], body: THREE.Color | string = '#b9b4aa') {
+  const S = B.solid;
+  const inset = 0.17;
+  const W = box.x1 - box.x0 - 2 * inset;
+  const D = box.z1 - box.z0 - 2 * inset;
+  const nx = Math.max(1, Math.floor(W / 0.5));
+  const nz = Math.max(1, Math.floor(D / 0.5));
+  const cells = Array.from({ length: nx * nz }, (_, i) => i);
+  for (let i = cells.length - 1; i > 0; i--) {
+    const j = Math.floor(r() * (i + 1));
+    [cells[i], cells[j]] = [cells[j]!, cells[i]!];
+  }
+  const n = Math.min(cells.length, DETAIL === 0 ? Math.min(1, items.length) : items.length);
+  for (let k = 0; k < n; k++) {
+    const c = cells[k]!;
+    const cx = box.x0 + inset + ((c % nx) + 0.5) * (W / nx);
+    const cz = box.z0 + inset + (Math.floor(c / nx) + 0.5) * (D / nz);
+    switch (items[k]) {
+      case 'ac':
+        S.box(cx - 0.13, y, cz - 0.1, 0.26, 0.14, 0.2, '#d3d7dc');
+        S.add('cyl8', cx + 0.04, y + 0.145, cz, 0.13, 0.012, 0.13, '#59606a');
+        if (DETAIL > 1) S.box(cx - 0.11, y + 0.03, cz + 0.1, 0.1, 0.08, 0.006, '#a9afb7');
+        break;
+      case 'tank': {
+        const metal = r() < 0.5;
+        for (const [lx, lz] of [[-0.1, -0.1], [0.1, -0.1], [-0.1, 0.1], [0.1, 0.1]]) S.box(cx + lx! - 0.012, y, cz + lz! - 0.012, 0.024, 0.18, 0.024, '#5a5f68');
+        S.add('cyl12', cx, y + 0.35, cz, 0.32, 0.34, 0.32, metal ? '#aab3bd' : '#8d6a4c');
+        if (!metal) S.add('cyl12', cx, y + 0.3, cz, 0.33, 0.02, 0.33, '#5e4634');
+        S.add('cone8', cx, y + 0.58, cz, 0.36, 0.12, 0.36, SEASON === 'winter' ? SNOW : metal ? '#8e959e' : '#6e5240');
+        break;
+      }
+      case 'antenna':
+        S.box(cx - 0.012, y, cz - 0.012, 0.024, 0.8, 0.024, '#9aa1ab');
+        if (DETAIL > 0) {
+          S.box(cx - 0.15, y + 0.55, cz - 0.008, 0.3, 0.016, 0.016, '#9aa1ab');
+          S.box(cx - 0.1, y + 0.68, cz - 0.008, 0.2, 0.016, 0.016, '#9aa1ab');
+        }
+        glowOn(B, 1.6).add('ico0', cx, y + 0.82, cz, 0.05, 0.05, 0.05, '#ff4a3a');
+        break;
+      case 'solar':
+        for (let i = 0; i < 2; i++)
+          for (let j = 0; j < 2; j++) {
+            const px = cx - 0.11 + i * 0.22;
+            const pz = cz - 0.1 + j * 0.2;
+            S.add('box', px, y + 0.07, pz, 0.2, 0.012, 0.16, '#cfd3d8', 0, -0.4);
+            S.add('box', px, y + 0.078, pz, 0.18, 0.012, 0.14, '#2c4370', 0, -0.4);
+          }
+        break;
+      case 'access':
+        S.box(cx - 0.17, y, cz - 0.15, 0.34, 0.3, 0.3, body);
+        S.box(cx - 0.19, y + 0.3, cz - 0.17, 0.38, 0.03, 0.34, tone(body, -0.2));
+        faceRect(S, '+z', { x0: cx - 0.17, z0: cz - 0.15, x1: cx + 0.17, z1: cz + 0.15 }, 0.1, 0.24, 0, 0.24, '#5a6470');
+        break;
+      default:
+        S.add('cyl8', cx, y + 0.1, cz, 0.1, 0.2, 0.1, '#a3aab4');
+        S.add('cone8', cx, y + 0.24, cz, 0.16, 0.08, 0.16, '#7f8791');
+    }
   }
 }
 
@@ -214,7 +550,7 @@ export function lamp(B: Batch, x: number, z: number, y: number, dir: number) {
   const az = Math.sin(dir) * 0.14;
   B.solid.add('box', x + ax / 2, y + 0.9, z + az / 2, Math.abs(ax) + 0.03, 0.03, Math.abs(az) + 0.03, '#3a3f4a');
   B.solid.add('box', x + ax, y + 0.885, z + az, 0.13, 0.04, 0.13, '#3a3f4a');
-  B.lit.add('box', x + ax, y + 0.855, z + az, 0.1, 0.025, 0.1, '#fff4d6');
+  glowOn(B, 1.3).add('box', x + ax, y + 0.855, z + az, 0.1, 0.025, 0.1, '#fff4d6');
 }
 
 export function bench(b: Builder, x: number, z: number, y: number, alongX: boolean) {

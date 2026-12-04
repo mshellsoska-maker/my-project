@@ -63,7 +63,10 @@ export function resolveTile(seed: number, x: number, y: number, status: StatusLo
   return { tile: Tile.LOT, height: 0, biome: base.biome };
 }
 
-export type ObjectKind = WildObjectKind | 'lamp' | 'bench' | 'fountain' | 'hedge' | 'streettree';
+/** Street furniture placed on sidewalk tiles by `streetObject` (see STREET_KINDS). */
+export type StreetKind = 'signal' | 'hydrant' | 'bin' | 'busstop' | 'streetbench' | 'newsbox' | 'bikerack' | 'parking';
+export const STREET_KINDS: readonly StreetKind[] = ['signal', 'hydrant', 'bin', 'busstop', 'streetbench', 'newsbox', 'bikerack', 'parking'];
+export type ObjectKind = WildObjectKind | StreetKind | 'lamp' | 'bench' | 'fountain' | 'hedge' | 'streettree';
 
 export interface WorldObject {
   x: number;
@@ -84,21 +87,62 @@ export interface ChunkData {
   lots: { x: number; y: number }[];
 }
 
+/**
+ * True if the sidewalk run that starts at block index `k` along a road line has a bus stop on `side`
+ * (0 = sidewalk at offset 0, 1 = offset 3). Stops alternate sides block by block, so each direction of
+ * every road gets one stop per 32 tiles.
+ */
+export function hasBusStop(roadLine: number, k: number, side: number): boolean {
+  return mod(roadLine + k + side, 2) === 0;
+}
+/** Along-road offset (mod GRID_PERIOD) of the bus stop shelter tile; the bus bay is this tile ± 1. */
+export const BUS_STOP_AT = 8;
+
+/**
+ * Deterministic street furniture on a sidewalk tile. Layout along each 12-tile sidewalk run (offset m mod 16):
+ * corners (m 0/3) hold traffic signals; 4 bin; 6/14 lamps; 10 street tree; 15 hydrant; the rest is street
+ * furniture, bus stops (with a clear bus bay at 7–9) and, on roads along Y only, parked cars at the curb
+ * (roads along X keep their outer edge as a bike lane). Nothing is placed on road tiles or crosswalks.
+ */
 function streetObject(x: number, y: number): WorldObject | null {
   const ax = gridAxis(x);
   const ay = gridAxis(y);
-  // Sidewalk running along X (y is a sidewalk row) or along Y.
-  if (ay === 'sidewalk' && ax === 'block') {
-    const m = mod(x, GRID_PERIOD);
-    if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: 0 };
-    if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, 3) * 4) };
+  if (ax === 'sidewalk' && ay === 'sidewalk') {
+    // corner of an intersection: a signal pole at the corner nearest the junction
+    return { x, y, kind: 'signal', v: (mod(x, GRID_PERIOD) === 0 ? 0 : 1) + (mod(y, GRID_PERIOD) === 0 ? 0 : 2) };
   }
-  if (ax === 'sidewalk' && ay === 'block') {
-    const m = mod(y, GRID_PERIOD);
-    if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: 1 };
-    if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, 5) * 4) };
+  const alongX = ay === 'sidewalk' && ax === 'block';
+  if (!alongX && !(ax === 'sidewalk' && ay === 'block')) return null;
+  const along = alongX ? x : y;
+  const across = alongX ? y : x;
+  const m = mod(along, GRID_PERIOD);
+  const side = mod(across, GRID_PERIOD) === 0 ? 0 : 1;
+  const line = floorDiv(across, GRID_PERIOD);
+  const k = floorDiv(along, GRID_PERIOD);
+  const h = hashFloat(x, y, alongX ? 11 : 13);
+  if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: alongX ? 0 : 1 };
+  if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, alongX ? 3 : 5) * 4) };
+  if (m === 4) return { x, y, kind: 'bin', v: Math.floor(h * 2) };
+  if (m === 15) return { x, y, kind: 'hydrant', v: 0 };
+  const stop = hasBusStop(line, k, side);
+  if (stop && m === BUS_STOP_AT) return { x, y, kind: 'busstop', v: 0 };
+  if (stop && (m === BUS_STOP_AT - 1 || m === BUS_STOP_AT + 1)) return null;
+  if (!alongX && h < 0.62) return { x, y, kind: 'parking', v: Math.floor(hashFloat(x, y, 17) * 8) };
+  switch (m) {
+    case 5:
+      return h < 0.5 ? { x, y, kind: 'bikerack', v: 0 } : null;
+    case 7:
+      return h > 0.7 ? { x, y, kind: 'newsbox', v: Math.floor(h * 10) % 3 } : null;
+    case 8:
+    case 11:
+      return h > 0.45 ? { x, y, kind: 'streetbench', v: 0 } : null;
+    case 12:
+      return h > 0.75 ? { x, y, kind: 'bikerack', v: 0 } : null;
+    case 13:
+      return h > 0.8 ? { x, y, kind: 'newsbox', v: Math.floor(h * 10) % 3 } : null;
+    default:
+      return null;
   }
-  return null;
 }
 
 function novaObject(seed: number, x: number, y: number, t: TileId): WorldObject | null {
