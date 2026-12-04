@@ -18,6 +18,10 @@ ranking period close (twice → idempotent, snapshots immutable), seasons (doubl
 webhook, refunds), bot commands, admin areas, ledger invariant `SUM(balance) = 0`, D1 budget ≤ 45 statements.
 
 ## E2E (`tests/e2e`)
+`missions.spec.ts` plays seller missions end to end (rush hour at the till; delivery day: storage desk → rack →
+carry the box through the door → display). It pins the template in the local SQLite and solves the steps with the
+engine's `solveStep`, so it stays deterministic. Run one spec: `rm -f .data/e2e.sqlite && pnpm exec playwright
+test --trace off tests/e2e/missions.spec.ts`.
 Dev sign-in → character creation → rendered city; core screens; RU language persistence; store closed while
 monetization is off. Never run E2E or load tests against public infrastructure without the owner's permission.
 

@@ -1,20 +1,22 @@
-# Roadmap
+# Roadmap (Update 3.0 phases)
 
-## v0.1 — playable foundation (done, not deployed)
-Server API with all core systems, isometric client, admin panel, tests, CI, docs.
+Status legend: ✅ done and tested · 🟡 partly done · ⬜ not started. Honest status — a screen alone is not "done".
 
-## v0.2 — first public test (after owner approval)
-- Deploy to Cloudflare free tier + Telegram bot (owner's accounts and secrets).
-- Onboarding tutorial (first shift, first purchase, first plot).
-- Building interiors UI (API exists), outfits UI (API exists).
-- Organization role editor UI (API exists); city grants UI for mayors.
-- Performance: code-split screens, lower-quality mode on weak devices.
+| Phase | What | Status |
+|---|---|---|
+| 0 Audit | Audit of the live build, docs updated to 3.0 | ✅ (PROGRESS.md "Audit 3.0") |
+| 1 Core gameplay | Work Engine actions, Mission Engine (state machine, templates), Variety Engine, work HUD, workstations | 🟡 seeded shift mini-tasks (6 job kinds + classic) and interior objects exist; missions, chains, variety engine not yet |
+| 2 Retail | Shop interior with shelves, till, stock, NPC customers, 8–15 seller templates | ⬜ next |
+| 3 Living city | Decorative buildings, density, districts, ambient traffic and pedestrians, lighting | 🟡 Nova City ×4, cars, pedestrians, day/night, weather, seasons, tunnels; districts/decorative density to do |
+| 4 Logistics | Storekeeper, courier on the real map, carried goods, real stock moves | 🟡 deliver/stock/load mini-tasks; real stock moves only via production/market |
+| 5 Construction | Sites with visual stages, collective projects | 🟡 construction projects and crowd-funding exist; staged visuals to do |
+| 6 Co-op | Shared rooms, synced actions, team missions, async projects | 🟡 live rooms and streets; team missions to do |
+| 7 Career & business | Ranks with duties, mastery, mission builder, delegation, portfolio | 🟡 org roles/permissions, businesses, HQ; career 3.0 to do |
+| 8 Autonomous economy | Economic NPCs, supply/demand, recipes, World Director | 🟡 recipes, NPC shops, market; Director and NPC agents to do |
+| 9 Self-evolving world | Procedural districts, migration, city stages | 🟡 deterministic chunks, player cities; growth rules to do |
+| 10 Personal life | Property, interiors editor, goals, PARALLEL OS, biography | 🟡 homes, furnishing, outfits; OS/biography to do |
+| 11 Civilization | Technologies, universities, megaprojects, alliances | ⬜ |
+| 12 Polish | Art, sound, tutorial, perf, load tests (stepwise, controlled) | 🟡 tutorial, quality presets |
 
-## v0.3 — depth
-- Vehicles as owned items with garages; more production chains; seasonal events content.
-- Achievements and titles UI; collectibles gallery.
-- More mini-task kinds and difficulty scaling.
-
-## v0.4 — scale & community
-- Optional realtime presence (only if free-tier friendly), city chat via bot topics, moderation tooling.
-- Monetization only if the owner decides (Stars cosmetics, never pay-to-win).
+Constraints that hold for every phase: free tier only, server authority, ledger invariant, ≤45 statements per
+request, no paid services without the owner's approval, no claims without tests.

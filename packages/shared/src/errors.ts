@@ -30,6 +30,12 @@ export const ErrorCode = {
   RESTRICTED: 'restricted',
   /** Public text refused by the safety filter; details.reason = link | contact | profanity | spam. */
   TEXT_REJECTED: 'text_rejected',
+  /** Private chat: both players must have declared 16+ in settings; details.who = you | them. */
+  CHAT_AGE_REQUIRED: 'chat_age_required',
+  /** Private chat: one of the two players blocked the other (or the player is unavailable). */
+  CHAT_BLOCKED: 'chat_blocked',
+  /** Private chat anti-spam limit; details.reason = minute | day | new_chats | awaiting_reply | repeat. */
+  CHAT_LIMIT: 'chat_limit',
 } as const;
 export type ErrorCodeT = (typeof ErrorCode)[keyof typeof ErrorCode];
 

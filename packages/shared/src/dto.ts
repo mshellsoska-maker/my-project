@@ -31,6 +31,8 @@ export interface MeDTO {
   serverTime: number;
   unreadNotifications: number;
   pendingRewards: number;
+  /** Private chats with unread messages. */
+  unreadChats: number;
 }
 
 export interface ProfileDTO {
@@ -193,6 +195,10 @@ export interface ShiftTaskDTO {
   expiresAt: number;
   profession: string;
   buildingId: number;
+  /** Mission shifts (Update 3.0): template id, the generated mission and step scores (permille) so far. */
+  template?: string | null;
+  mission?: unknown;
+  progress?: number[];
 }
 
 export interface ListingDTO {
@@ -276,6 +282,42 @@ export interface NotificationDTO {
   payload: Record<string, unknown>;
   read: boolean;
   createdAt: number;
+}
+
+/** Private chat (16+ self-declared on both sides). Only public ids, in-game names and looks are exposed. */
+export interface ChatPeerDTO {
+  publicId: string;
+  name: string;
+  level: number;
+  appearance: Appearance | null;
+}
+
+export interface ChatMessageDTO {
+  id: number;
+  mine: boolean;
+  /** Empty when a moderator hid the message. */
+  text: string;
+  hidden: boolean;
+  at: number;
+}
+
+export interface ChatThreadDTO {
+  peer: ChatPeerDTO;
+  last: { text: string; mine: boolean; hidden: boolean; at: number } | null;
+  unread: number;
+}
+
+/** Why the viewer cannot write in a conversation right now (null = can write). */
+export type ChatBlockReason = 'age_self' | 'age_other' | 'blocked_by_you' | 'unavailable' | 'restricted' | null;
+
+export interface ChatConversationDTO {
+  peer: ChatPeerDTO;
+  friends: boolean;
+  canWrite: boolean;
+  reason: ChatBlockReason;
+  messages: ChatMessageDTO[];
+  /** Pass the first message id as `before` to load older ones. */
+  hasMore: boolean;
 }
 
 export interface Paged<T> {

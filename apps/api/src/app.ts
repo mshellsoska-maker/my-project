@@ -19,6 +19,7 @@ import { bot } from './routes/bot';
 import { admin } from './routes/admin';
 import { appeals, friends, interiors, notifications, players, reports } from './routes/social';
 import { cities } from './routes/cities';
+import { chat } from './routes/chat';
 import { championships, rankings, rewards, seasons } from './routes/rankings';
 
 export interface AppOptions {
@@ -54,10 +55,11 @@ export function createApp(opts: AppOptions = {}) {
     await next();
   });
   api.use('*', authMiddleware);
-  // Maintenance mode: everything except auth/health/admin answers 503.
+  // Maintenance mode: everything except auth/health/admin answers 503. Staff (a role in admin_roles, checked
+  // on the server from the session) still get through, also from the game, so they can check the world first.
   api.use('*', async (c, next) => {
     const p = c.req.path;
-    if (c.var.flags.maintenance && !c.var.isAdmin && !/\/(health|auth|admin|telegram)\b/.test(p))
+    if (c.var.flags.maintenance && !c.var.isAdmin && !c.var.adminRole && !/\/(health|auth|admin|telegram)\b/.test(p))
       throw new ApiError(ErrorCode.MAINTENANCE, 'Parallel is under maintenance, back soon');
     await next();
   });
@@ -95,6 +97,7 @@ export function createApp(opts: AppOptions = {}) {
   api.route('/seasons', seasons);
   api.route('/rewards', rewards);
   api.route('/championships', championships);
+  api.route('/chat', chat);
 
   app.route(`/api/${API_VERSION}`, api);
   return app;

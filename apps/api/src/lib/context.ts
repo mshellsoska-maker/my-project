@@ -115,6 +115,8 @@ export interface ProfileRow {
   founder_credits: number;
   supporter: number;
   tainted_period: string | null;
+  /** Self-declared 16+ (time declared), null = not declared. */
+  age16_at: number | null;
   last_active_at: number;
   created_at: number;
 }
@@ -217,7 +219,7 @@ const buckets = new Map<string, { tokens: number; at: number }>();
 
 export function rateLimit(key: string, perMinute: number, now: number) {
   const b = buckets.get(key) ?? { tokens: perMinute, at: now };
-  const refill = ((now - b.at) / 60_000) * perMinute;
+  const refill = (Math.max(0, now - b.at) / 60_000) * perMinute;
   b.tokens = Math.min(perMinute, b.tokens + refill);
   b.at = now;
   if (b.tokens < 1) throw new ApiError(ErrorCode.RATE_LIMITED, 'Too many requests, slow down');

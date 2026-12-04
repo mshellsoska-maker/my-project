@@ -29,7 +29,8 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `POST /api/v1/admin/players/:publicId/moderate`
 - `POST /api/v1/admin/players/:publicId/grant` — **owner only**. `{pc?, items?: [{id, qty}], allMaterials?, level?, energy?: 'full', reason}`. PC comes from MINT through the ledger; items get provenance `system`; level/energy only go up. One row in `admin_grants` (unique idempotency key → a retry returns 409 and grants nothing), audit `economy.grant`, the player is notified (not on self-grants) and leaves this month's F2P ranking. `GET /admin/me` returns the admin's own `publicId` for quick self-grants.
 - `POST /api/v1/admin/orgs/:id/about` — hide / restore an organization's public profile (moderation, audited)
-- `GET /api/v1/admin/reports`
+- `GET /api/v1/admin/reports` — rows include `snapshot` (JSON) for chat message reports
+- `POST /api/v1/admin/chat/messages/:id` `{ action: hide | restore, reason }` — moderation; audited without the text, the sender is notified on hide
 - `POST /api/v1/admin/reports/:id/resolve`
 - `GET /api/v1/admin/appeals`
 - `POST /api/v1/admin/appeals/:id/resolve`
@@ -109,8 +110,11 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 
 - `GET /api/v1/jobs`
 - `POST /api/v1/jobs/profession`
-- `POST /api/v1/jobs/shift/start`
-- `POST /api/v1/jobs/shift/complete`
+- `POST /api/v1/jobs/shift/start` — a mission shift (seller in a shop) also returns `template`, `mission` and
+  `progress` in its task (WORK_ENGINE.md)
+- `POST /api/v1/jobs/shift/step` — `{shiftId, step, answer}`: one mission step, in order; scored on the server;
+  returns `{step, score, solution, progress, done}`; 409 on a repeated step; rate limited
+- `POST /api/v1/jobs/shift/complete` — mission shifts: only after all steps
 - `POST /api/v1/jobs/shift/abandon`
 - `GET /api/v1/jobs/contracts`
 - `POST /api/v1/jobs/contracts/:id/deliver`
@@ -222,6 +226,27 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `POST /api/v1/friends/:publicId/:action`
 - `POST /api/v1/friends/:publicId/block`
 - `POST /api/v1/friends/:publicId/unblock`
+
+### chat
+
+Private text chat (DECISIONS.md #20, SECURITY.md "Private chat"). Players are addressed by public id only.
+
+- `GET /api/v1/chat/threads` — `{ age16, items: [{ peer: {publicId, name, level, appearance}, last: {text, mine, hidden, at} | null, unread }] }`.
+  Empty with `age16: false` while the caller has not declared 16+; peers who turned 16+ off are not listed.
+- `GET /api/v1/chat/with/:publicId?before=<messageId>` — `{ peer, friends, canWrite, reason, messages (newest last, 30 per page), hasMore }`.
+  `reason`: `age_self` | `age_other` | `blocked_by_you` | `unavailable` (blocked by them or banned) | `restricted` | null.
+  No messages while either side is not 16+. The first page marks the conversation (and its notification) read.
+- `POST /api/v1/chat/with/:publicId` `{ text }` (`Idempotency-Key` supported: a retry returns the same message) →
+  `201 { message }`. Text is normalized (control chars, blank runs, ≤ 10 lines) and must be 1–500 characters.
+  Refusals: `text_rejected` (`details.reason` link | contact | profanity | spam), `validation_error`
+  (`details.reason: length`), `chat_age_required` (`details.who` you | them), `chat_blocked` (`details.byYou`),
+  `restricted`, `chat_limit` 429 (`details.reason` minute | day | new_chats | awaiting_reply | repeat).
+  The recipient gets one in-app `chat_message` notification per sender until read (`{from, player}`, no text).
+- `POST /api/v1/chat/messages/:id/report` `{ reason: harassment | inappropriate | fraud | other, details? }` — only
+  the recipient of the message; stored in `reports` (`target_type 'message'`) with a snapshot of the message and
+  up to five before it.
+- 16+ self-declaration: `PUT /api/v1/me/settings { age16: true | false }` (stored as `player_profiles.age16_at`,
+  audited); `GET /api/v1/me` returns `settings.age16` and `unreadChats`.
 
 ### notifications
 

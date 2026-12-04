@@ -202,3 +202,53 @@ test('founding an organization puts up its headquarters, which members can enter
   await expect(page.getByLabel('Live: you see everyone inside')).toBeVisible({ timeout: 15_000 });
   expect(errors).toEqual([]);
 });
+
+test('two 16+ players chat privately and a phone number is refused', async ({ browser }) => {
+  test.setTimeout(120_000);
+  const a = await (await browser.newContext()).newPage();
+  const b = await (await browser.newContext()).newPage();
+  const nameA = `Cha${Date.now() % 100000}`;
+  const nameB = `Chb${Date.now() % 100000}`;
+  const errA = await enter(a, nameA);
+  const errB = await enter(b, nameB);
+  // both declare 16+ in Settings (a self-declaration, explained next to the switch)
+  for (const p of [a, b]) {
+    await nav(p, 'More');
+    await p.getByText('Settings', { exact: true }).click();
+    await expect(p.getByText('the game cannot verify age', { exact: false })).toBeVisible();
+    const saved = p.waitForResponse((r) => r.url().endsWith('/me/settings') && r.request().method() === 'PUT');
+    await p.getByRole('button', { name: 'I am 16 or older' }).click();
+    expect((await saved).status()).toBe(200);
+  }
+  // they become friends by player ID
+  await nav(a, 'Character');
+  const idA = ((await a.getByText(/^ID [A-Z0-9]{6,10}$/).textContent()) ?? '').slice(3);
+  await nav(b, 'More');
+  await b.getByText('Friends', { exact: true }).click();
+  await b.getByPlaceholder('ABC123').fill(idA);
+  await b.getByRole('button', { name: 'Add friend' }).click();
+  await nav(a, 'More');
+  await a.getByText('Friends', { exact: true }).click();
+  await a.getByRole('button', { name: 'Accept' }).click();
+  // Ana opens Ben's profile from her friends and writes to him
+  await a.locator('div.font-semibold', { hasText: nameB }).click();
+  await a.getByRole('button', { name: '💬 Chat' }).click();
+  await expect(a.getByText('Do not share personal data', { exact: false })).toBeVisible();
+  await a.getByLabel('Message…').fill('Hi Ben! Want to build together?');
+  await expect(a.getByText('31/500')).toBeVisible();
+  await a.getByRole('button', { name: 'Send' }).click();
+  await expect(a.getByText('Hi Ben! Want to build together?')).toBeVisible();
+  // a phone number is refused with the reason
+  await a.getByLabel('Message…').fill('call me +7 999 123 45 67');
+  await a.getByRole('button', { name: 'Send' }).click();
+  await expect(a.getByRole('alert')).toContainText('Contacts are not allowed');
+  // Ben sees the conversation in More → Chats (with an unread badge) and reads it
+  await b.reload();
+  await expect(b.locator('nav')).toBeVisible({ timeout: 20_000 });
+  await nav(b, 'More');
+  await b.getByText('Chats', { exact: true }).click();
+  await b.locator('span.font-semibold', { hasText: nameA }).click();
+  await expect(b.getByText('Hi Ben! Want to build together?')).toBeVisible();
+  await expect(b.getByText('call me', { exact: false })).toHaveCount(0);
+  expect([...errA, ...errB]).toEqual([]);
+});

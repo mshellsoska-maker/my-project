@@ -474,6 +474,9 @@ export function PlayerSheet({ publicId }: { publicId: string }) {
               <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'trades', param: p.publicId })}>
                 {t('trade.offer')}
               </Btn>
+              <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'chat', param: p.publicId })}>
+                💬 {t('chat.open')}
+              </Btn>
               <Btn small tone="ghost" onClick={() => block.mutate({} as never)}>
                 {t('friends.block')}
               </Btn>

@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import { generateTask, scoreTask } from '@parallel/game-engine';
+import { generateMission, generateTask, missionScore, pickTemplate, scoreStep, scoreTask, solveStep } from '@parallel/game-engine';
 import { businessShift, demandPermille, diminishingFactorPm, feeBp, npcContractsForDay, professionLevel, savingsInterest, shiftPay, shiftXp } from '@parallel/economy';
 import {
   BUSINESS_RENOVATION_PM,
@@ -13,7 +13,9 @@ import {
   SHOP_MAP,
   SavingsSchema,
   SellNpcSchema,
+  ShiftStepSchema,
   StartShiftSchema,
+  interiorFor,
   TransferSchema,
   UseItemSchema,
   getBuilding,
@@ -30,7 +32,7 @@ import {
 import type { AppEnv } from '../env';
 import { energyNow, idempotencyKey, intParam, loadPlayer, parseBody, perksOf, rateLimit, requireActive, requireAt, requireUser } from '../lib/context';
 import { assertFound, fail } from '../lib/errors';
-import { awardPoints, cityWallet, counters, grantXp, isBlocked, profileByPublicId, propagateTaint, userWallet, walletBalance } from '../lib/game';
+import { awardPoints, cityWallet, counters, grantXp, isBlocked, json, profileByPublicId, propagateTaint, userWallet, walletBalance } from '../lib/game';
 import { ESCROW, MINT, SINK, Tx } from '../lib/tx';
 import { endShift, ensureTill, isEmployer, tillWallet } from '../services/business';
 import { getBuildingRow } from '../lib/world';
@@ -54,9 +56,30 @@ interface ShiftRow {
   /** Employer's wage rate when the shift started (null at city-run workplaces) and wages held for it. */
   wage_pm: number | null;
   reserved: number;
+  template: string | null;
+  progress: string | null;
 }
 
+/** Professions that play multi-step missions, and the interior templates where they do. */
+const MISSION_WORK: Record<string, string[]> = { seller: ['shop', 'market'] };
+const missionOf = (s: ShiftRow) => generateMission(s.template!, s.seed, s.difficulty, s.building_id);
+const progressOf = (s: ShiftRow): number[] => json<number[]>(s.progress, []);
+
 function shiftDTO(s: ShiftRow): ShiftTaskDTO {
+  if (s.template)
+    return {
+      shiftId: s.id,
+      kind: s.task_kind,
+      seed: s.seed,
+      payload: null,
+      template: s.template,
+      mission: missionOf(s),
+      progress: progressOf(s),
+      minCompleteAt: s.min_complete_at,
+      expiresAt: s.expires_at,
+      profession: s.profession,
+      buildingId: s.building_id,
+    };
   return {
     shiftId: s.id,
     kind: s.task_kind,
@@ -162,6 +185,12 @@ jobs.post('/shift/start', async (c) => {
   const seedArr = new Uint32Array(1);
   crypto.getRandomValues(seedArr);
   const seed = seedArr[0]! >>> 1;
+  // Mission Variety Engine: missions at workplaces whose interior supports them, never one of the last three.
+  let template: string | null = null;
+  if (MISSION_WORK[def.id]?.includes(interiorFor(b.type)?.template ?? '')) {
+    const recent = await db.prepare('SELECT template FROM job_shifts WHERE user_id = ? AND template IS NOT NULL ORDER BY id DESC LIMIT 6').bind(p.user.id).all<{ template: string }>();
+    template = pickTemplate(seed, difficulty, recent.results.map((r) => r.template)).id;
+  }
   // A player-owned business pays wages from its till: the full wage for a perfect shift is held until the end.
   const employer = isEmployer(b);
   const reserved = employer ? Math.floor((shiftPay(def.basePay, lvl, 1) * b.wage_pm) / 1000) : 0;
@@ -176,8 +205,8 @@ jobs.post('/shift/start', async (c) => {
     e.energy - cfg.shiftEnergyCost, e.energy >= e.max ? now : e.updatedAt, now, p.user.id, p.profile.energy, p.profile.energy_updated_at,
   ).assertChanged();
   tx.sql(
-    "INSERT INTO job_shifts (user_id, profession, building_id, task_kind, seed, difficulty, started_at, min_complete_at, expires_at, status, wage_pm, reserved) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?)",
-    p.user.id, def.id, buildingId, def.task, seed, difficulty, now, now + cfg.shiftMinSeconds * 1000, now + cfg.shiftMaxSeconds * 1000, employer ? b.wage_pm : null, reserved,
+    "INSERT INTO job_shifts (user_id, profession, building_id, task_kind, seed, difficulty, started_at, min_complete_at, expires_at, status, wage_pm, reserved, template, progress) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?, ?, ?, ?)",
+    p.user.id, def.id, buildingId, def.task, seed, difficulty, now, now + cfg.shiftMinSeconds * 1000, now + cfg.shiftMaxSeconds * 1000, employer ? b.wage_pm : null, reserved, template, template ? '[]' : null,
   );
   await tx.commit({ onUnique: ErrorCode.BUSY, onCheck: ErrorCode.INSUFFICIENT_FUNDS, message: 'You already have an active shift' });
   const s = await db.prepare("SELECT * FROM job_shifts WHERE user_id = ? AND status = 'active'").bind(p.user.id).first<ShiftRow>();
@@ -199,7 +228,14 @@ jobs.post('/shift/complete', async (c) => {
     fail(ErrorCode.INVALID_STATE, 'The shift has expired');
   }
   const def = getProfession(s.profession)!;
-  const score = scoreTask(s.task_kind, generateTask(s.task_kind, s.seed, s.difficulty, def.theme), answer);
+  let score: number;
+  if (s.template) {
+    // A mission is scored step by step (POST /shift/step); completion needs every step done.
+    const steps = missionOf(s).steps.length;
+    const done = progressOf(s);
+    if (done.length < steps) fail(ErrorCode.INVALID_STATE, 'Finish every step of the mission first', { done: done.length, steps });
+    score = missionScore(done.map((pm) => pm / 1000), steps);
+  } else score = scoreTask(s.task_kind, generateTask(s.task_kind, s.seed, s.difficulty, def.theme), answer);
   const day = utcDay(now);
   const [prof, cnt] = await Promise.all([
     db.prepare('SELECT xp FROM player_professions WHERE user_id = ? AND profession = ?').bind(p.user.id, def.id).first<{ xp: number }>(),
@@ -253,6 +289,36 @@ jobs.post('/shift/complete', async (c) => {
   tx.sql('UPDATE player_profiles SET onboarding_step = MAX(onboarding_step, 3) WHERE user_id = ?', p.user.id);
   await tx.commit({ onUnique: ErrorCode.CONFLICT });
   return c.json({ score, pay, xp, points });
+});
+
+/**
+ * One mission step: the server re-generates the step, scores the answer and appends the score. Steps go in order;
+ * the guarded UPDATE (progress must still be what was read) makes a double submit a conflict, not a second score.
+ * The answer key comes back so the player sees what was right (the step cannot be retried).
+ */
+jobs.post('/shift/step', async (c) => {
+  requireActive(c);
+  rateLimit(`shift_step:${c.var.user!.id}`, 30, c.var.now);
+  const { shiftId, step, answer } = await parseBody(c, ShiftStepSchema);
+  const db = c.var.db;
+  const now = c.var.now;
+  const s = assertFound(await db.prepare('SELECT * FROM job_shifts WHERE id = ? AND user_id = ?').bind(shiftId, c.var.user!.id).first<ShiftRow>(), 'shift');
+  if (s.status !== 'active' || !s.template) fail(ErrorCode.CONFLICT, 'No active mission');
+  if (now > s.expires_at) {
+    await endShift(db, now, s, 'expired');
+    fail(ErrorCode.INVALID_STATE, 'The shift has expired');
+  }
+  const m = missionOf(s);
+  const done = progressOf(s);
+  if (step !== done.length || step >= m.steps.length) fail(ErrorCode.CONFLICT, 'Not the current step', { current: done.length });
+  const st = m.steps[step]!;
+  const score = scoreStep(st, answer);
+  const next = [...done, Math.round(score * 1000)];
+  await new Tx(db, now)
+    .sql("UPDATE job_shifts SET progress = ? WHERE id = ? AND status = 'active' AND progress = ?", JSON.stringify(next), s.id, s.progress ?? '[]')
+    .assertChanged()
+    .commit({ onAssert: ErrorCode.CONFLICT, message: 'This step was already submitted' });
+  return c.json({ step, score, solution: solveStep(st), progress: next, done: next.length === m.steps.length });
 });
 
 jobs.post('/shift/abandon', async (c) => {

@@ -46,6 +46,15 @@
     (no income, so founding is not a cheap way to get a money-making building) on a free plot paid at the normal
     plot price, or a building the founder already owns. Homes, parks and civic buildings cannot be headquarters;
     one building holds at most one organization (unique index).
+20. **Private text chat, 16+ self-declared** (owner decision 2026-12-03: "Текст с фильтром 16+"). Free-text private
+    chat between two players, opened from a player's card or the person menu inside buildings. It works only when
+    BOTH players switched on "I am 16 or older" in Settings — a self-declaration that the game cannot verify, and
+    the UI and docs say so. Every message passes a stricter filter than public text (links, phone numbers, e-mails,
+    @handles, messenger names, ru/en abuse including spaced-out and look-alike letters, shouting and repeated
+    words), DB-counted limits (10/min, 300/day, 5 new conversations/day with non-friends, 3 messages to a stranger
+    who has not replied, no identical repeat within 10 min), blocks either way, and no writing while restricted.
+    Messages can be reported (the report keeps a snapshot), moderators can hide them (audited), and they are
+    deleted after 30 days except while under an open report. Notifications are in-app only and never carry text.
 21. **Live streets with area of interest** (owner request 2026-12-03). One street Durable Object per world;
     each player only receives players within 36 cells. Walking is planned on the server; the last tile is saved
     once per street session, guarded by `pos_at` so teleports win. Players can teleport to any open tile of the

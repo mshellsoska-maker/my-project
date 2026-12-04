@@ -2,6 +2,18 @@
 
 ## Unreleased
 ### Added
+- Seller missions (Mission Engine, Update 3.0 phase 1–2): a seller shift in a shop is a short mission of 2–3 steps
+  at real stations inside the building — scan at the till (price book for damaged barcodes), take payment (card or
+  cash, change in the fewest notes), check a delivery in storage, take boxes from the rack and carry one in your
+  hands to the right display, rotate stock first-expiry-first, fix price tags, refunds by store policy, stock
+  count, pack an online order. 10 templates; the variety engine avoids repeating the last ones. Each step is scored
+  on the server and explained when wrong; pay once at the end (migration 0012). Cafes keep the classic task.
+### Changed
+- Maintenance mode lets staff (any role in admin roles, checked on the server) through from the game itself, so the
+  owner can check the world before opening it; players see the message in their language.
+### Fixed
+- Interior: a profile refresh (after pay or XP) no longer rebuilds the room mid-walk, which dropped the pending
+  door or station (the player stopped in front of the door).
 - Road tunnels: wherever a street reaches the edge of developed land it runs into a mountain band with a lit
   concrete portal; cars drive into the dark bore and come out of it (no more cars vanishing into nothing).
   Moves outward automatically when a neighbouring territory is developed. Seasonal snow on the slopes.

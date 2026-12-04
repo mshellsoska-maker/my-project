@@ -1,6 +1,6 @@
 # Progress
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-04_
 
 ## Done
 - Foundation, database, full API (see CHANGELOG.md and API.md).
@@ -30,7 +30,18 @@ _Last updated: 2026-12-03_
 - Organization headquarters (0008): new building on a free plot or the founder's own building. Tests:
   org-hq.test.ts (4), E2E "founding an organization puts up its headquarters".
 
+- Update 3.0 audit (MASTER_SPEC "Update 3.0 — Living World", ROADMAP phase table): phases 0 (foundation) done;
+  phase 1–2 started with the **Mission Engine** (WORK_ENGINE.md): seller missions at real stations inside shops,
+  10 templates, variety engine, server scoring, carried boxes (0012). Tests: missions.test.ts (engine 6, API 3),
+  E2E "rush hour" and "delivery day".
+- Private chat 16+ with filter (0009), admin grants for the owner (0011), road tunnels and building icons, live
+  streets on the server (street Durable Object).
+- Maintenance mode: staff pass through from the game; players see a localized message (maintenance.test.ts).
+- Tests now: 119 Vitest; typecheck and lint clean.
+
 ## In progress
+- Streets on the client (World3D renders street members, tap to walk), two-client street E2E.
+- Mission Engine for more professions (warehouse, courier, cafe), workstations, mission chains.
 - Interactive-world spec §30–48, still open: building info card (hours, services), request access to locked rooms,
   channels beyond the room (building/org/city), meetings, rentals, joint tasks from the person menu.
 - Career/job board, B2B contracts.

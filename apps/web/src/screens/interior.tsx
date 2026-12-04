@@ -1,15 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ArrowLeft, Eye, Hammer, Home, MessageCircle, Paintbrush, Smile, Sofa, Users, X } from 'lucide-react';
-import { EMOTES, PAIRED_EMOTES, QUICK_MESSAGES, fitsSlot, planInterior, type Appearance, type DecorSlot, type Emote, type InteriorPlan, type PublicProfileDTO, type RoomDef, type RtMember, type ServerMsg } from '@parallel/shared';
+import { EMOTES, PAIRED_EMOTES, QUICK_MESSAGES, fitsSlot, planInterior, type Appearance, type DecorSlot, type Emote, type InteriorPlan, type PublicProfileDTO, type RoomDef, type RtMember, type ServerMsg, type ShiftTaskDTO } from '@parallel/shared';
+import { DISPLAYS, type MissionStep } from '@parallel/game-engine';
 import { Interior3D, type InteriorPerson } from '../game/Interior3D';
-import { useAction, useApi } from '../lib/hooks';
+import { ApiError, post } from '../lib/api';
+import { haptic } from '../lib/telegram';
+import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
 import { RtClient, type RtState } from '../lib/rt';
 import { useStore } from '../lib/store';
 import { Avatar, Btn, ItemIcon, Spinner, fmt } from '../ui/kit';
 import { ShopPanel } from './market';
 import { BankScreen } from './more';
+import { MissionHud, StepPanel, displaySigns, isMission } from './mission';
 
 type Cost = { pc: number; items: Record<string, number> };
 export interface InteriorDTO {
@@ -105,6 +109,15 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   const [use, setUse] = useState<{ action: string } | null>(null);
   // the last few room messages as text too: easy to miss a bubble, and screen readers can't see one
   const [log, setLog] = useState<{ k: number; name: string; text: string }[]>([]);
+  // work mission at this building (seller at a shop): HUD, station marker, step panels
+  const jobs = useApi<{ activeShift: ShiftTaskDTO | null }>(me?.profile?.profession ? '/jobs' : null);
+  const ms = isMission(jobs.data?.activeShift) && jobs.data.activeShift.buildingId === id ? jobs.data.activeShift : null;
+  const mStep = ms ? ms.mission.steps[ms.progress.length] : undefined;
+  const [stepOpen, setStepOpen] = useState(false);
+  const [result, setResult] = useState<{ step: MissionStep; score: number; solution: number[] } | null>(null);
+  const [findAns, setFindAns] = useState<number[]>([]);
+  const [mBusy, setMBusy] = useState(false);
+  const pendingObj = useRef<string | null>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const view = useRef<Interior3D | null>(null);
   const rt = useRef<RtClient | null>(null);
@@ -113,8 +126,57 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   live.current = { d, plan, edit, liveSt };
   const leave = () => (useStore.getState().sheet?.kind === 'interior' ? open({ kind: 'building', id }) : close());
 
-  const handlers = useRef({ leave, toast, t });
-  handlers.current = { leave, toast, t };
+  const submitStep = async (answer: number[]) => {
+    if (!ms || !mStep || mBusy) return;
+    setMBusy(true);
+    try {
+      const r = await post<{ score: number; solution: number[] }>('/jobs/shift/step', { shiftId: ms.shiftId, step: ms.progress.length, answer });
+      if (r.score >= 0.6) haptic.ok();
+      else haptic.tap();
+      setResult({ step: mStep, score: r.score, solution: r.solution });
+      setStepOpen(true);
+      setFindAns([]);
+      await jobs.refetch();
+    } catch (e) {
+      haptic.err();
+      toast(t(`errors.${e instanceof ApiError ? e.code : 'generic'}`, { defaultValue: (e as Error).message }), 'err');
+      await jobs.refetch();
+    } finally {
+      setMBusy(false);
+    }
+  };
+  const finishMission = async () => {
+    if (!ms) return;
+    setMBusy(true);
+    try {
+      const r = await post<{ pay: number; score: number }>('/jobs/shift/complete', { shiftId: ms.shiftId, answer: [] });
+      haptic.ok();
+      toast(t('work.shiftDone', { pay: r.pay, score: Math.round(r.score * 100) }), 'ok');
+      await Promise.all([jobs.refetch(), refreshMe().catch(() => undefined)]);
+    } catch (e) {
+      haptic.err();
+      toast(t(`errors.${e instanceof ApiError ? e.code : 'generic'}`, { defaultValue: (e as Error).message }), 'err');
+    } finally {
+      setMBusy(false);
+    }
+  };
+  /** Objects the mission takes over: the current station, or any display while helping customers find goods. */
+  const missionWants = (obId: string) => !!mStep && ((mStep.kind === 'find' && (DISPLAYS as readonly string[]).includes(obId)) || obId === mStep.station);
+  const missionTap = (obId: string) => {
+    if (!mStep || !missionWants(obId)) return;
+    if (mStep.kind === 'find') {
+      const next = [...findAns, (DISPLAYS as readonly string[]).indexOf(obId)];
+      haptic.tap();
+      setFindAns(next);
+      if (next.length >= (mStep.payload as { asks: number[] }).asks.length) void submitStep(next);
+      return;
+    }
+    setResult(null);
+    setStepOpen(true);
+  };
+
+  const handlers = useRef({ leave, toast, t, missionWants, missionTap });
+  handlers.current = { leave, toast, t, missionWants, missionTap };
   useEffect(() => {
     if (!canvas.current) return;
     const v = new Interior3D(canvas.current, {
@@ -129,7 +191,11 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
       onExit: () => handlers.current.leave(),
       onSlot: (s) => setSlot(s),
       onWalk: (x, y) => rt.current?.send({ t: 'move', to: [x, y] }),
-      onUse: (ob, action) => rt.current?.send({ t: 'interact', obj: ob.id, action }),
+      onUse: (ob, action) => {
+        if (handlers.current.missionWants(ob.id)) return;
+        rt.current?.send({ t: 'interact', obj: ob.id, action });
+      },
+      onObject: (ob) => handlers.current.missionTap(ob.id),
       onPerson: (pid) => setPerson(pid),
     });
     view.current = v;
@@ -214,6 +280,8 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
   const roomId = liveSt?.room ?? room?.id ?? plan?.entry.room ?? '';
   const from = room?.from ?? null;
   const look = (me?.profile?.appearance as Appearance | undefined) ?? null;
+  // by value: /me refreshes (pay, XP) must not rebuild the room mid-walk and drop the pending door or use
+  const lookKey = look ? JSON.stringify(look) : '';
   // offline view: redraw on a room change, a new plan or when people come and go — not on every poll
   const peopleKey = d ? d.occupants.map((o) => `${o.publicId}:${o.role}`).join(',') : '';
   useEffect(() => {
@@ -223,8 +291,31 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
     else view.current.show(pp, roomId, from ?? pp.entry.door, dd.occupants, look, ed);
     // members join/leave incrementally in live mode; a full redraw only on a new room or plan
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [plan, roomId, from, liveSt ? 'live' : peopleKey, look, !!liveSt]);
+  }, [plan, roomId, from, liveSt ? 'live' : peopleKey, lookKey, !!liveSt]);
   useEffect(() => view.current?.setSlots(edit), [edit]);
+  // mission overlay: category signs on displays, a marker over the next station, a box in hand while restocking
+  const carry = !!mStep && mStep.kind === 'shelve' && ms?.mission.steps[ms.progress.length - 1]?.kind === 'pickup';
+  const overlayKey = ms ? `${ms.shiftId}:${ms.progress.length}:${roomId}` : '';
+  useEffect(() => {
+    if (!view.current) return;
+    if (!ms) return view.current.setMission({}, null, false);
+    view.current.setMission(displaySigns(ms.mission, t), mStep && mStep.kind !== 'find' ? mStep.station : null, carry);
+    // "Go" from another room: once there, walk on to the station
+    if (pendingObj.current && mStep?.room === roomId) {
+      const obj = pendingObj.current;
+      pendingObj.current = null;
+      setTimeout(() => view.current?.useObject(obj), 450);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [overlayKey, carry, plan]);
+  const goStation = () => {
+    if (!mStep) return;
+    if (mStep.room === roomId) view.current?.useObject(mStep.station);
+    else {
+      pendingObj.current = mStep.station;
+      goRoom(mStep.room);
+    }
+  };
   useEffect(() => {
     if (rtState === 'offline') setLiveSt(null);
   }, [rtState]);
@@ -289,7 +380,12 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
           </div>
         </div>
       </div>
-      <div className="pointer-events-none absolute top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+68px)] left-3 flex max-w-[70%] flex-col gap-1" aria-live="polite" aria-label={t('rt.sayTitle')}>
+      {ms && (
+        <div className="absolute inset-x-3 top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+66px)] z-30">
+          <MissionHud s={ms} room={roomId} findDone={findAns.length} onGo={goStation} onFinish={() => void finishMission()} finishing={mBusy} canFinish={Date.now() >= ms.minCompleteAt - 2000} />
+        </div>
+      )}
+      <div className={`pointer-events-none absolute ${ms ? 'top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+150px)]' : 'top-[calc(max(env(safe-area-inset-top),var(--tg-safe-top,0px))+68px)]'} left-3 flex max-w-[70%] flex-col gap-1`} aria-live="polite" aria-label={t('rt.sayTitle')}>
         {log.map((l) => (
           <div key={l.k} className="w-fit truncate rounded-[10px] bg-surface/75 px-2 py-1 text-[12px] backdrop-blur">
             <b className="text-cyan">{l.name}:</b> {l.text}
@@ -384,6 +480,18 @@ export function InteriorScreen({ id, unit }: { id: number; unit?: number }) {
       {panel && d && <ManagePanel d={d} onClose={() => setPanel(false)} />}
       {target && <PersonMenu m={target} onClose={() => setPerson(null)} onEmote={(e) => (rt.current?.send({ t: 'emote', e, to: target.id }), setPerson(null))} />}
       {use && d && <UsePanel action={use.action} d={d} onClose={() => setUse(null)} />}
+      {ms && stepOpen && (result || mStep) && (
+        <StepPanel
+          s={ms}
+          step={result?.step ?? mStep!}
+          result={result}
+          onAnswer={(a) => void submitStep(a)}
+          onClose={() => {
+            setStepOpen(false);
+            setResult(null);
+          }}
+        />
+      )}
     </Overlay>
   );
 }
@@ -440,10 +548,13 @@ function PersonMenu({ m, onClose, onEmote }: { m: RtMember; onClose: () => void;
         <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'trades', param: m.id })}>
           {t('trade.offer')}
         </Btn>
+        <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'chat', param: m.id })}>
+          💬 {t('chat.open')}
+        </Btn>
         <Btn small tone="ghost" onClick={() => open({ kind: 'screen', screen: 'report', param: `player:${m.id}` })}>
           ⚑ {t('report.title')}
         </Btn>
-        <Btn small tone="ghost" className="col-span-2" onClick={() => block.mutate({} as never, { onSuccess: onClose })}>
+        <Btn small tone="ghost" onClick={() => block.mutate({} as never, { onSuccess: onClose })}>
           {t('friends.block')}
         </Btn>
       </div>

@@ -8,6 +8,7 @@ import { ensureBotWebhook } from '../lib/botsetup';
 import { tg } from '../lib/telegram';
 import { finalizeDueProjects } from './projects';
 import { closeDuePeriods, finalizeChampionships } from './periods';
+import { pruneChat } from './chat';
 
 /** Notification kinds worth a Telegram message (others stay in-game only). */
 const PUSH_KINDS: Record<string, { setting: string; en: (p: Record<string, unknown>) => string; ru: (p: Record<string, unknown>) => string }> = {
@@ -70,6 +71,8 @@ export async function runCron(env: Env, now: number) {
   if (s.flags.bot_notifications && env.BOT_TOKEN) out.telegram = await deliverTelegram(env, db, now);
   // Housekeeping: expire old market listings back to sellers is lazy (on cancel); prune old notifications.
   await db.prepare('DELETE FROM notifications WHERE created_at < ? AND read_at IS NOT NULL').bind(now - 60 * 86400_000).run();
+  // Private chat messages are kept 30 days (not those under an open report).
+  out.chatPruned = await pruneChat(db, now);
   await db.prepare('INSERT INTO usage_daily (day, metric, value) VALUES (?, ?, 1) ON CONFLICT (day, metric) DO UPDATE SET value = value + 1').bind(utcDay(now), 'cron_runs').run();
   return out;
 }

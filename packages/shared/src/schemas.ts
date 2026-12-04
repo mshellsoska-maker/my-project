@@ -103,6 +103,11 @@ export const UseItemSchema = z.object({ itemId });
 
 export const ChooseProfessionSchema = z.object({ profession: z.string().regex(/^[a-z_]{2,30}$/) });
 export const StartShiftSchema = z.object({ buildingId: z.number().int().positive() });
+export const ShiftStepSchema = z.object({
+  shiftId: z.number().int().positive(),
+  step: z.number().int().min(0).max(9),
+  answer: z.array(z.number().int().min(0).max(10_000)).max(64),
+});
 export const CompleteShiftSchema = z.object({
   shiftId: z.number().int().positive(),
   answer: z.array(z.number().int().min(0).max(10_000)).max(64),

@@ -39,6 +39,31 @@ references a dev endpoint.
 - Owner grants (`POST /admin/players/:id/grant`) are owner-only, audited, idempotent, mint PC only through the ledger
   and remove the recipient from the month's F2P ranking, so test boosts can never win honest prizes.
 
+## Private chat (16+)
+Owner decision 2026-12-03 (DECISIONS.md #20). Free text between two players is where scams and grooming start, so:
+- **16+ is a self-declaration, not age verification.** Chat works only when both players switched on "I am 16 or
+  older" in Settings. The game cannot check it; the switch, the chat screen and this document say so. Each change is
+  audited (`chat.age16_declared` / `chat.age16_cleared`); clearing it closes chat and hides its history.
+- **Filter** (`chatTextIssue`, packages/shared/src/text.ts), stricter than public text: links (incl. "site . com",
+  "dot", spaced "t . me"), phone numbers (9+ digits in a run whatever the separators, or "123-45-67"), e-mails
+  (incl. "(at)"), @handles, messenger names (telegram/tg/whatsapp/viber/insta/discord/vk… in Latin and Cyrillic,
+  look-alike letters, spelled out letter by letter), ru/en abuse (folded look-alikes, letters split by spaces or
+  dots, stretched letters), shouting (mostly capitals) and repeated characters or words. Known gaps: numbers
+  written as words, images of text — reports cover those.
+- **Limits** counted in D1 (hold across isolates): 10 messages/min, 300/day, 5 new conversations/day with
+  non-friends, 3 messages to a stranger who has not replied, no identical repeat within 10 minutes. Re-checked
+  inside the write batch (block, 16+, ban) so a race cannot slip a message through.
+- **Blocks** work both ways (no messages, no history change); a block by the other side is shown as a neutral
+  "cannot message". Restricted players can read but not write; banned players disappear.
+- **Privacy:** only public ids, in-game names and looks; never Telegram ids or real names. Notifications are
+  in-app only (`chat_message` is not a Telegram push kind) and never contain message text. The chat shows a
+  permanent "do not share personal data" notice.
+- **Reports and moderation:** the recipient can report a message; the report stores a snapshot (the message and up
+  to five before it) so moderators see it even after deletion. Moderators hide/restore messages; the audit entry
+  has no message text.
+- **Retention:** messages are deleted after 30 days by the cron, except while under an open report. Report
+  snapshots stay with the report (moderation history).
+
 ## Data integrity
 Double-entry ledger with `SUM(balance) = 0`, CHECK constraints, UNIQUE keys as race guards, one-batch transactions,
 immutable audit logs and ranking snapshots (DB triggers). See DATABASE.md.

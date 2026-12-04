@@ -29,6 +29,7 @@ import { json, userWallet } from '../lib/game';
 import { MINT, Tx } from '../lib/tx';
 import { entranceOf, statusLookup } from '../lib/world';
 import { grantPendingRewards } from '../services/rewards';
+import { unreadChatsStmt } from './chat';
 
 export const me = new Hono<AppEnv>();
 
@@ -116,47 +117,64 @@ me.get('/', async (c) => {
   const db = c.var.db;
   const hasProfile = await db.prepare('SELECT 1 AS x FROM player_profiles WHERE user_id = ?').bind(user.id).first();
   if (hasProfile) await grantPendingRewards(db, c.var.now, user.id, 3);
-  const [settingsRow, wallets, unread, pending] = await db.batch([
+  const [settingsRow, wallets, unread, pending, chats] = await db.batch([
     db.prepare('SELECT data FROM player_settings WHERE user_id = ?').bind(user.id),
     db.prepare("SELECT kind, balance FROM wallets WHERE owner_type = 'user' AND owner_id = ?").bind(user.id),
     db.prepare('SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL').bind(user.id),
     db.prepare("SELECT COUNT(*) AS n FROM reward_claims WHERE user_id = ? AND status IN ('pending', 'review')").bind(user.id),
+    unreadChatsStmt(db, user.id),
   ]);
   let profile: ProfileDTO | null = null;
   let trip: TripDTO | null = null;
+  let age16 = false;
   if (hasProfile) {
     const p = await loadPlayer(c);
     profile = await profileDTO(c, p);
     trip = tripDTO(p.trip);
+    age16 = p.profile.age16_at !== null;
   }
   const w = Object.fromEntries((wallets!.results as { kind: string; balance: number }[]).map((r) => [r.kind, r.balance]));
   const body: MeDTO = {
     user: { id: user.id, isAdmin: !!c.var.adminRole, status: user.status },
     profile,
     wallet: profile ? { balance: w.main ?? 0, savings: w.savings ?? 0 } : null,
-    settings: { ...DEFAULT_SETTINGS, ...json<PlayerSettings>((settingsRow!.results[0] as { data?: string } | undefined)?.data, {}) },
+    settings: { ...DEFAULT_SETTINGS, ...json<PlayerSettings>((settingsRow!.results[0] as { data?: string } | undefined)?.data, {}), age16 },
     trip,
     flags: c.var.flags,
     teleport: c.var.cfg.teleportTravel === 1,
     serverTime: c.var.now,
     unreadNotifications: (unread!.results[0] as { n: number }).n,
     pendingRewards: (pending!.results[0] as { n: number }).n,
+    unreadChats: age16 ? (chats!.results[0] as { n: number }).n : 0,
   };
   return c.json(body);
 });
 
 me.put('/settings', async (c) => {
   const user = requireUser(c);
-  const patch = await parseBody(c, SettingsSchema);
+  const { age16, ...patch } = await parseBody(c, SettingsSchema);
   const db = c.var.db;
-  const row = await db.prepare('SELECT data FROM player_settings WHERE user_id = ?').bind(user.id).first<{ data: string }>();
-  const cur = { ...DEFAULT_SETTINGS, ...json<PlayerSettings>(row?.data, {}) };
+  const [row, prof] = await db.batch<{ data?: string; age16_at?: number | null }>([
+    db.prepare('SELECT data FROM player_settings WHERE user_id = ?').bind(user.id),
+    db.prepare('SELECT age16_at FROM player_profiles WHERE user_id = ?').bind(user.id),
+  ]);
+  const cur = { ...DEFAULT_SETTINGS, ...json<PlayerSettings>(row!.results[0]?.data, {}) };
+  delete cur.age16;
   const next: PlayerSettings = { ...cur, ...patch, notifications: { ...cur.notifications, ...(patch.notifications ?? {}) } };
-  await db
-    .prepare('INSERT INTO player_settings (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at')
-    .bind(user.id, JSON.stringify(next), c.var.now)
-    .run();
-  return c.json({ settings: next });
+  const p = prof!.results[0];
+  let declared = p?.age16_at !== null && p?.age16_at !== undefined;
+  const tx = new Tx(db, c.var.now);
+  tx.sql('INSERT INTO player_settings (user_id, data, updated_at) VALUES (?, ?, ?) ON CONFLICT (user_id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at', user.id, JSON.stringify(next), c.var.now);
+  // 16+ is a self-declaration (not verified). It lives on the profile so chat checks can read it in SQL; clearing it
+  // turns private chat off for this player. Each change is kept in the audit log.
+  if (age16 !== undefined && p && age16 !== declared) {
+    if (age16) requireActive(c);
+    tx.sql('UPDATE player_profiles SET age16_at = ? WHERE user_id = ?', age16 ? c.var.now : null, user.id);
+    tx.audit(user.id, age16 ? 'chat.age16_declared' : 'chat.age16_cleared', 'user', user.id);
+    declared = age16;
+  }
+  await tx.commit();
+  return c.json({ settings: { ...next, age16: declared } });
 });
 
 me.post('/onboarding', async (c) => {

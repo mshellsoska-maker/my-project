@@ -1,14 +1,14 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Rocket, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase, Home, Store } from 'lucide-react';
+import { Bell, Building2, Crown, Flag, Gem, HelpCircle, Landmark, Medal, Rocket, Settings, Shield, Sparkles, Trophy, Users, Wallet, Hammer, ArrowLeftRight, Briefcase, Home, Store, MessageCircle } from 'lucide-react';
 import { BOOST_PCT, FOUNDER_CAPITAL, LanguageSchema, VIP_PERKS, type BoostKind, type LedgerRowDTO, type NotificationDTO, type PlayerSettings, type ProductContents, type ProjectDTO } from '@parallel/shared';
 import { post } from '../lib/api';
 import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { setLanguage } from '../lib/i18n';
 import { nameOf } from '../lib/names';
 import { bus, useStore } from '../lib/store';
-import { getPref, perfOverlay, setPerfOverlay, setPref, type QualityPref } from '../game/quality';
+import { cityIcons, getPref, perfOverlay, setCityIcons, setPerfOverlay, setPref, type QualityPref } from '../game/quality';
 import { openInvoice } from '../lib/telegram';
 import { showTutorial } from '../ui/Tutorial';
 import { Bar, Btn, Card, Empty, Input, Num, Row, Sheet, Spinner, Tabs, duration, fmt } from '../ui/kit';
@@ -34,6 +34,7 @@ export function MoreScreen() {
     { id: 'season', icon: Sparkles, label: t('more.season'), badge: me?.pendingRewards },
     { id: 'championships', icon: Medal, label: t('more.championships'), hidden: !me?.flags.championships },
     { id: 'friends', icon: Users, label: t('more.friends'), hidden: !me?.flags.friends },
+    { id: 'chats', icon: MessageCircle, label: t('chat.list'), badge: me?.unreadChats },
     { id: 'trades', icon: ArrowLeftRight, label: t('more.trades') },
     { id: 'notifications', icon: Bell, label: t('more.notifications'), badge: me?.unreadNotifications },
     { id: 'premium', icon: Gem, label: t('more.premium') },
@@ -480,6 +481,11 @@ export function SettingsScreen() {
           <Toggle key={k} on={notif[k] !== false} onChange={(v) => set({ notifications: { [k]: v } })} label={human(k)} />
         ))}
       </Card>
+      <Card className="mb-3">
+        <div className="mb-1 text-xs uppercase text-white/50">{t('chat.age16Section')}</div>
+        <Toggle on={!!s.age16} onChange={(v) => set({ age16: v })} label={t('chat.age16')} />
+        <p className="text-xs text-muted">{t('chat.age16Hint')}</p>
+      </Card>
       <LogoutAll />
     </>
   );
@@ -491,6 +497,7 @@ function GraphicsSettings() {
   const open = useStore((st) => st.open);
   const [pref, setP] = useState<QualityPref>(getPref());
   const [fps, setFps] = useState(perfOverlay());
+  const [icons, setIcons] = useState(cityIcons());
   const apply = (p: QualityPref) => {
     setPref(p);
     setP(p);
@@ -510,6 +517,16 @@ function GraphicsSettings() {
         }}
         label={t('settings.showFps')}
       />
+      <Toggle
+        on={icons}
+        onChange={(v) => {
+          setCityIcons(v);
+          setIcons(v);
+          bus.dispatchEvent(new Event('markers'));
+        }}
+        label={t('markers.cityIcons')}
+      />
+      <p className="mb-2 text-xs text-muted">{t('markers.hint')}</p>
       <Btn small tone="ghost" className="mt-2 w-full" onClick={() => open({ kind: 'screen', screen: 'catalog' })}>
         {t('catalog.open')}
       </Btn>

@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import type { MeDTO } from '@parallel/shared';
 import { ApiError, hasToken, post, setToken } from './lib/api';
 import { refreshMe } from './lib/hooks';
-import { setLanguage } from './lib/i18n';
+import i18n, { setLanguage } from './lib/i18n';
 import { bus, useStore } from './lib/store';
 import { startParam, tg } from './lib/telegram';
 import { GameCanvas } from './game/GameCanvas';
@@ -16,6 +16,9 @@ import { Nav } from './ui/Nav';
 import { Toasts } from './ui/Toasts';
 import { Sheets } from './screens/Sheets';
 import { CreateCharacter } from './screens/CreateCharacter';
+
+/** Known error codes (maintenance, network…) in the player's language; the server's text otherwise. */
+const errText = (e: unknown) => (e instanceof ApiError && i18n.exists(`errors.${e.code}`) ? i18n.t(`errors.${e.code}`) : e instanceof Error ? e.message : String(e));
 
 type Phase = 'boot' | 'login' | 'create' | 'play' | 'error';
 
@@ -49,7 +52,7 @@ export function App() {
       handleDeepLink(startParam());
     } catch (e) {
       if (e instanceof ApiError && e.status === 401) return setPhase('login');
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errText(e));
       setPhase('error');
     }
   }, []);
@@ -64,7 +67,7 @@ export function App() {
       if (hasToken()) return enter();
       setPhase('login');
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errText(e));
       setPhase('error');
     }
   }, [enter]);
@@ -101,7 +104,7 @@ export function App() {
       setToken(r.token);
       await enter();
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e));
+      setErr(errText(e));
       setPhase('error');
     }
   };

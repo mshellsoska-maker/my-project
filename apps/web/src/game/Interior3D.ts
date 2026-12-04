@@ -390,6 +390,12 @@ export class Interior3D {
   private cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 200);
   private roomGroup = new THREE.Group();
   private people = new THREE.Group();
+  /** Work mission overlay: target marker, product signs over displays, a box in the hands. */
+  private marks = new THREE.Group();
+  private mission: { signs: Record<string, string>; target: string | null; carry: boolean } = { signs: {}, target: null, carry: false };
+  private marker: THREE.Sprite | null = null;
+  private drawMarksSoon = false;
+  private carried: THREE.Mesh | null = null;
   private mats: { solid: THREE.Material; lit: THREE.Material; glass: THREE.Material; char: THREE.Material; slot: THREE.Material };
   private plan: InteriorPlan | null = null;
   private room: RoomDef | null = null;
@@ -433,7 +439,7 @@ export class Interior3D {
       char: std({ roughness: 0.7 }),
       slot: new THREE.MeshBasicMaterial({ color: '#22d3ee', transparent: true, opacity: 0.6, depthWrite: false }),
     };
-    this.scene.add(this.roomGroup, this.people);
+    this.scene.add(this.roomGroup, this.people, this.marks);
     this.ro = new ResizeObserver(() => this.resize());
     this.ro.observe(canvas);
     canvas.addEventListener('pointerdown', this.onDown);
@@ -620,6 +626,15 @@ export class Interior3D {
     return true;
   }
 
+  /** Walk to an object of the current room and use it, as if it was tapped (mission "Go" button). */
+  useObject(id: string): boolean {
+    const room = this.room;
+    const ob = room?.objects.find((o) => o.id === id);
+    if (!room || !ob) return false;
+    this.tapCell(room, ob.x, ob.y);
+    return true;
+  }
+
   private byId(id: string): Walker | undefined {
     return this.walkers.find((w) => w.id === id);
   }
@@ -632,7 +647,39 @@ export class Interior3D {
     }
   }
 
+  /**
+   * Work mission overlay. `signs` = text above objects (product category on each display), `target` = object to
+   * go to next (a bouncing arrow), `carry` = the local player holds a box.
+   */
+  setMission(signs: Record<string, string>, target: string | null, carry: boolean) {
+    this.mission = { signs, target, carry };
+    this.drawMarks();
+  }
+
+  private drawMarks() {
+    this.clear(this.marks);
+    this.marker = null;
+    const room = this.room;
+    if (!room) return;
+    for (const ob of room.objects) {
+      const text = this.mission.signs[ob.id];
+      if (!text) continue;
+      const sp = labelSprite(text, '#ffffff', 'rgba(16,24,40,0.82)');
+      sp.position.set(ob.x + ob.w / 2, 1.75, ob.y + ob.d / 2);
+      this.marks.add(sp);
+    }
+    const tgt = this.mission.target ? room.objects.find((o) => o.id === this.mission.target) : undefined;
+    if (tgt) {
+      const sp = labelSprite('▼', '#06222b', '#ffd36b');
+      sp.position.set(tgt.x + tgt.w / 2, 1.45, tgt.y + tgt.d / 2);
+      sp.scale.multiplyScalar(1.3);
+      this.marks.add(sp);
+      this.marker = sp;
+    }
+  }
+
   private buildRoom(room: RoomDef, plan: InteriorPlan) {
+    this.drawMarksSoon = true;
     const st = plan.style;
     const s = new Builder();
     const l = new Builder();
@@ -1080,6 +1127,26 @@ export class Interior3D {
         (w.bubble.sp.material as THREE.SpriteMaterial).map?.dispose();
         w.bubble = undefined;
       }
+    }
+    if (this.drawMarksSoon) {
+      this.drawMarksSoon = false;
+      this.drawMarks();
+    }
+    if (this.marker) this.marker.position.y = 1.45 + Math.abs(Math.sin(t / 260)) * 0.22;
+    // the box in my hands follows whichever walker is me (it is rebuilt when the room changes)
+    const holder = this.mission.carry ? this.me : null;
+    if (this.carried && this.carried.parent !== holder?.ch.root) {
+      this.carried.parent?.remove(this.carried);
+      if (!holder) this.carried = null;
+    }
+    if (holder) {
+      if (!this.carried) {
+        this.carried = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.12, 0.13), new THREE.MeshStandardMaterial({ color: '#c08a52', roughness: 0.85 }));
+        this.carried.position.set(0, 0.27, 0.13);
+      }
+      if (this.carried.parent !== holder.ch.root) holder.ch.root.add(this.carried);
+      holder.ch.armL.rotation.x = -1.2;
+      holder.ch.armR.rotation.x = -1.2;
     }
     this.r.render(this.scene, this.cam);
   };

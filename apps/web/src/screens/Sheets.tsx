@@ -4,6 +4,7 @@ import { useStore } from '../lib/store';
 import { Sheet } from '../ui/kit';
 import { BusinessMarketScreen } from './business';
 import { CatalogScreen } from './catalog';
+import { ChatScreen, ChatsScreen } from './chat';
 import { HomesScreen } from './homes';
 import { InteriorScreen } from './interior';
 import { CharacterScreen } from './character';
@@ -29,6 +30,8 @@ const SCREENS: Record<string, ScreenDef> = {
   season: { title: 'more.season', tall: true, render: () => <SeasonScreen /> },
   championships: { title: 'more.championships', tall: true, render: (p) => <ChampionshipsScreen param={p} /> },
   friends: { title: 'more.friends', tall: true, render: () => <FriendsScreen /> },
+  chats: { title: 'chat.list', tall: true, render: () => <ChatsScreen /> },
+  chat: { title: 'chat.title', tall: true, render: (p) => <ChatScreen param={p} /> },
   trades: { title: 'more.trades', tall: true, render: (p) => <TradesScreen param={p} /> },
   notifications: { title: 'more.notifications', tall: true, render: () => <NotificationsScreen /> },
   premium: { title: 'more.premium', tall: true, render: () => <PremiumScreen /> },

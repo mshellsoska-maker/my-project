@@ -158,6 +158,8 @@ export function ShiftPanel({ buildingId, buildingType }: { buildingId: number; b
   const me = useStore((s) => s.me);
   const jobs = useApi<JobsDTO>('/jobs');
   const prof = me?.profile?.profession ? getProfession(me.profile.profession) : undefined;
+  const open = useStore((s) => s.open);
+  // missions are played inside the building: starting one walks the player in
   const start = useAction<{ shift: ShiftTaskDTO }>('POST', '/jobs/shift/start', { invalidate: [['/jobs']] });
   const finish = useAction<{ pay: number; score: number }>('POST', '/jobs/shift/complete', { invalidate: [['/jobs']], ok: (r) => t('work.shiftDone', { pay: r.pay, score: Math.round((r.score ?? 0) * 100) }) });
   const [answer, setAnswer] = useState<number[] | null>(null);
@@ -178,9 +180,18 @@ export function ShiftPanel({ buildingId, buildingType }: { buildingId: number; b
         <span className="text-xs text-white/60">{t('work.energyCost', { n: jobs.data?.energyCost ?? 10 })}</span>
       </div>
       {!shift ? (
-        <Btn className="w-full" disabled={start.isPending} onClick={() => start.mutate({ buildingId } as never, { onSuccess: () => setAnswer(null) })}>
+        <Btn className="w-full" disabled={start.isPending} onClick={() => start.mutate({ buildingId } as never, { onSuccess: (r) => (setAnswer(null), r.shift.template && open({ kind: 'interior', id: buildingId })) })}>
           {t('work.startShift')}
         </Btn>
+      ) : shift.template ? (
+        <>
+          <p className="mb-2 text-sm text-white/70">
+            {t('mission.label')}: <b>{t(`mission.t.${shift.template}`)}</b> · {t('mission.stepsDone', { n: shift.progress?.length ?? 0, of: (shift.mission as { steps: unknown[] } | undefined)?.steps.length ?? 0 })}
+          </p>
+          <Btn tone="gold" className="w-full" onClick={() => open({ kind: 'interior', id: buildingId })}>
+            {t('mission.continue')}
+          </Btn>
+        </>
       ) : (
         <>
           <p className="mb-2 text-sm text-white/70">{t(`work.task${shift.kind[0]!.toUpperCase()}${shift.kind.slice(1)}`)}</p>
@@ -245,7 +256,11 @@ export function WorkScreen() {
     if (!j?.jobCenterId) return;
     void at(`p:${profession}`, j.jobCenterId, () => post('/jobs/profession', { profession }), t('work.chosen', { name: nameOf(profession) }));
   };
-  const work = (b: { id: number }) => void at(`w:${b.id}`, b.id, () => post('/jobs/shift/start', { buildingId: b.id }), '');
+  const work = (b: { id: number }) =>
+    void at(`w:${b.id}`, b.id, async () => {
+      const r = await post<{ shift: ShiftTaskDTO }>('/jobs/shift/start', { buildingId: b.id });
+      if (r.shift.template) open({ kind: 'interior', id: b.id });
+    }, '');
   const shift = j?.activeShift ?? null;
   return (
     <Sheet title={t('nav.work')} onClose={() => close('world')} tall>
