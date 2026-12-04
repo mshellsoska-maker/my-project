@@ -17,6 +17,13 @@ working, quick messages and emotes.
   (`UPDATE … WHERE COALESCE(pos_at,0) <= ticket issue time`), so a teleport made meanwhile always wins.
 - Quick messages, emotes and paired emotes (with consent) work as in rooms, scoped to who can see you; blocked
   players never see each other.
+- **Client** (`apps/web/src/ui/StreetLive.tsx` owns the socket and relays every message on the `street` bus event;
+  `World3D.onStreet` draws it): players around appear, walk along the server's path at `RT_STREET_SPEED` (times
+  are server times, offset taken from `welcome.now`), and leave; quick messages and emotes show as bubbles above
+  their name for 6 s. Live players are not touched by the 15 s presence poll. A tap on an open street tile shows a
+  ring and sends `move` (or offers a teleport when too far / no way); my own character follows my street path and
+  the camera follows while I walk. On disconnect the client falls back to polled positions and re-reads my saved
+  tile. E2E: `tests/e2e/street.spec.ts` (two browsers).
 
 # Rooms inside buildings
 

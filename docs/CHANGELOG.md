@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- Live streets in the 3D world: players nearby appear and walk in real time (server paths), quick messages and
+  emotes pop up above their heads, and tapping the street walks you there (a ring marks the spot); too far → the
+  teleport offer. Two-browser E2E.
 - Admin panel right in the Telegram bot: `/admin` opens an inline menu (overview, maintenance on/off in one tap,
   feature flags, open reports, owner's self grants, web admin code); `/p` finds a player and shows a card with
   grant and ban buttons; `/grant`, `/ban`, `/unban`, `/maint on|off`. Same roles, checks and audit as the web panel;

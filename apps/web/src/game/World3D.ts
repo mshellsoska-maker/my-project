@@ -5,10 +5,13 @@
  */
 import * as THREE from 'three';
 import { gameClock, pointAlong, weatherAt, type Weather } from '@parallel/game-engine';
-import { CHUNK_SIZE, DEFAULT_APPEARANCE, WORLD_SEED, chunkKey, getProfession, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
-import { chunkBiome, roadEndsAt } from '@parallel/world-generator';
+import { CHUNK_SIZE, DEFAULT_APPEARANCE, RT_STREET_SPEED, Tile, WORLD_SEED, chunkKey, getProfession, pathPos, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type RtMember, type ServerMsg, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
+import { chunkBiome, resolveTile, roadEndsAt } from '@parallel/world-generator';
 import { get, serverNow } from '../lib/api';
+import { refreshMe } from '../lib/hooks';
+import i18n from '../lib/i18n';
 import { bus, useStore } from '../lib/store';
+import { EMOTE_ICON } from '../screens/interior';
 import { NPC_LOOKS } from './looks';
 import { Markers, type Personal } from './markers';
 import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
@@ -66,6 +69,10 @@ interface PlayerView {
   phase: number;
   /** Time the character materialized after a teleport (scale-in animation). */
   appearAt?: number;
+  /** Live streets: the walk the street server announced (server time), instead of polled positions. */
+  live?: { path: [number, number][]; t0: number };
+  /** A quick message or emote shown above the head until `until` (performance.now()). */
+  bubble?: { el: HTMLSpanElement; until: number };
 }
 
 /** A teleport flash: light column + expanding ground ring, fading out. */
@@ -185,6 +192,11 @@ export class World3D {
   private markersKey = '';
   private workIds: number[] = [];
   private offs: (() => void)[] = [];
+  private walkRing: { mesh: THREE.Mesh; t0: number } | null = null;
+  private walkFrom: { x: number; y: number } | null = null;
+  private myWalk: { path: [number, number][]; t0: number } | null = null;
+  /** Connected to the street server: my id there and the offset from local to server time. */
+  private street: { you: string; off: number } | null = null;
 
   constructor(
     private host: HTMLElement,
@@ -306,6 +318,9 @@ export class World3D {
     const markers = () => {
       this.markersDirty = true;
     };
+    const street = (e: Event) => this.onStreet((e as CustomEvent<ServerMsg>).detail);
+    bus.addEventListener('street', street);
+    this.offs.push(() => bus.removeEventListener('street', street));
     bus.addEventListener('markers', markers);
     bus.addEventListener('focus', focus);
     bus.addEventListener('follow', follow);
@@ -505,7 +520,112 @@ export class World3D {
     if (!g) return;
     const cx = Math.floor(g.x / CHUNK_SIZE);
     const cy = Math.floor(g.z / CHUNK_SIZE);
-    if (this.statusOf(cx, cy) !== 'developed') useStore.getState().open({ kind: 'screen', screen: 'territory', param: `${cx}:${cy}` });
+    if (this.statusOf(cx, cy) !== 'developed') return useStore.getState().open({ kind: 'screen', screen: 'territory', param: `${cx}:${cy}` });
+    // a street tile: walk there (StreetLive sends it to the street server, or offers a teleport when too far)
+    const x = Math.floor(g.x);
+    const y = Math.floor(g.z);
+    const tile = resolveTile(WORLD_SEED, x, y, this.statusOf).tile;
+    let open = tile !== Tile.WATER && tile !== Tile.DEEP_WATER;
+    for (const c of this.chunks.values()) for (const b of c.buildings) if (x >= b.dto.x && x < b.dto.x + b.dto.w && y >= b.dto.y && y < b.dto.y + b.dto.d) open = false;
+    if (open) this.walkMark(x, y);
+    bus.dispatchEvent(new CustomEvent('ground', { detail: { x, y, open } }));
+  }
+
+  /** A short fading ring where the player tapped to walk. */
+  private walkMark(x: number, y: number) {
+    this.selection.visible = false;
+    if (!this.walkRing) {
+      const m = new THREE.Mesh(new THREE.RingGeometry(0.22, 0.34, 28), new THREE.MeshBasicMaterial({ color: '#67e8f9', transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide }));
+      m.rotation.x = -Math.PI / 2;
+      m.renderOrder = 2;
+      this.scene.add(m);
+      this.walkRing = { mesh: m, t0: 0 };
+    }
+    this.walkRing.mesh.position.set(x + 0.5, 0.1, y + 0.5);
+    this.walkRing.t0 = performance.now();
+  }
+
+  // ---------------------------------------------------------------- live streets
+  /** Street server messages (relayed by StreetLive): people around appear, walk, talk and leave in real time. */
+  private onStreet(m: ServerMsg) {
+    switch (m.t) {
+      case 'welcome':
+        if (m.space !== 'street') return;
+        this.street = { you: m.you, off: m.now - Date.now() };
+        for (const x of m.members) this.liveMember(x);
+        return;
+      case 'player_join':
+        return this.liveMember(m.m);
+      case 'player_move':
+      case 'player_update': {
+        if (this.street && m.id === this.street.you) this.myWalk = { path: m.path, t0: m.t0 };
+        else {
+          const pv = this.players.get(m.id);
+          if (pv?.live) pv.live = { path: m.path, t0: m.t0 };
+        }
+        return;
+      }
+      case 'player_leave': {
+        const pv = this.players.get(m.id);
+        if (pv?.live) this.dropPlayer(m.id, pv);
+        return;
+      }
+      case 'chat_message':
+        return this.say(m.id, i18n.t(`rt.quick.${m.q}`));
+      case 'player_emote':
+        this.say(m.id, EMOTE_ICON[m.e] ?? '✨');
+        if (m.to) this.say(m.to, EMOTE_ICON[m.e] ?? '✨');
+        return;
+      case 'kick':
+        // the connection is gone: back to polled positions
+        this.street = null;
+        this.myWalk = null;
+        if (this.me) this.me.live = undefined;
+        for (const [id, pv] of this.players) if (pv.live) this.dropPlayer(id, pv);
+        this.lastPresence = 0;
+        // the street server saved where I stopped: pick it up so I do not jump back to the old spot
+        setTimeout(() => void refreshMe().catch(() => undefined), 800);
+        return;
+      default:
+        return;
+    }
+  }
+
+  private livePv(id: string): PlayerView | undefined {
+    return this.street && id === this.street.you ? (this.me ?? undefined) : this.players.get(id);
+  }
+
+  private liveMember(x: RtMember) {
+    if (this.street && x.id === this.street.you) {
+      this.myWalk = { path: x.path, t0: x.t0 };
+      return;
+    }
+    const pv = this.ensurePlayer(x.id, x.name, x.look ?? DEFAULT_APPEARANCE, false);
+    const first = x.path[0];
+    if (!pv.live && first) this.jumpTo(pv, first[0] + 0.5, first[1] + 0.5, false);
+    pv.live = { path: x.path, t0: x.t0 };
+    pv.trip = null;
+  }
+
+  private dropPlayer(id: string, pv: PlayerView) {
+    this.scene.remove(pv.ch.root);
+    pv.label.remove();
+    this.players.delete(id);
+  }
+
+  /** A speech bubble (quick message or emote) above a player's name for a few seconds. */
+  private say(id: string, text: string) {
+    const pv = this.livePv(id);
+    if (!pv) return;
+    if (!pv.bubble) {
+      const el = document.createElement('span');
+      el.className = 'world-bubble';
+      pv.label.appendChild(el);
+      pv.bubble = { el, until: 0 };
+    }
+    pv.bubble.el.textContent = text;
+    pv.bubble.el.style.display = '';
+    pv.bubble.until = performance.now() + 6000;
   }
 
   private makeSelection() {
@@ -775,7 +895,14 @@ export class World3D {
     let x = pv.x;
     let y = pv.y;
     let moving = false;
-    if (pv.trip && now < pv.trip.arriveAt) {
+    if (pv.live && this.street) {
+      // street walks: the server's path and start time, at the street walking speed
+      const p = pathPos(pv.live.path, pv.live.t0, Date.now() + this.street.off, RT_STREET_SPEED);
+      pv.x = x = p.x + 0.5;
+      pv.y = y = p.y + 0.5;
+      moving = !p.done;
+      if (moving && (p.dx || p.dy)) pv.heading = Math.atan2(p.dx, p.dy);
+    } else if (pv.trip && now < pv.trip.arriveAt) {
       const t = Math.max(0, Math.min(1, (now - pv.trip.departAt) / (pv.trip.arriveAt - pv.trip.departAt)));
       const p = pointAlong(pv.trip.path, t);
       x = p.x + 0.5;
@@ -808,6 +935,10 @@ export class World3D {
   }
 
   private placeLabel(pv: PlayerView, w: number, h: number) {
+    if (pv.bubble && pv.bubble.until && performance.now() > pv.bubble.until) {
+      pv.bubble.el.style.display = 'none';
+      pv.bubble.until = 0;
+    }
     const v = new THREE.Vector3(pv.ch.root.position.x, 0.95, pv.ch.root.position.z).project(this.camera);
     const vis = v.z < 1 && v.x > -1.2 && v.x < 1.2 && v.y > -1.2 && v.y < 1.2;
     pv.label.style.display = vis ? '' : 'none';
@@ -827,6 +958,7 @@ export class World3D {
       if (meCell) taken.set(meCell, 1);
       for (const p of [...r.players].sort((a, b) => (a.publicId < b.publicId ? -1 : 1))) {
         seen.add(p.publicId);
+        if (this.players.get(p.publicId)?.live) continue; // the street server already moves them
         const known = this.players.has(p.publicId);
         const pv = this.ensurePlayer(p.publicId, p.name, p.appearance ?? DEFAULT_APPEARANCE, false);
         const cell = `${p.x},${p.y}`;
@@ -837,12 +969,7 @@ export class World3D {
         this.jumpTo(pv, p.x + 0.5 + Math.sin(ang) * rad, p.y + 0.5 + Math.cos(ang) * rad, known && !p.trip);
         pv.trip = p.trip;
       }
-      for (const [id, pv] of this.players)
-        if (!seen.has(id)) {
-          this.scene.remove(pv.ch.root);
-          pv.label.remove();
-          this.players.delete(id);
-        }
+      for (const [id, pv] of this.players) if (!seen.has(id) && !pv.live) this.dropPlayer(id, pv);
     } catch {
       /* ignore */
     }
@@ -1077,7 +1204,10 @@ export class World3D {
     const me = useStore.getState().me;
     if (me?.profile) {
       const pv = this.ensurePlayer('me', me.profile.name, me.profile.appearance, true);
-      if (me.trip?.id !== pv.trip?.id || !pv.trip) {
+      if (this.street && this.myWalk) pv.live = this.myWalk;
+      if (pv.live && this.street) {
+        // walking on the live street: the street server's path is where I am
+      } else if (me.trip?.id !== pv.trip?.id || !pv.trip) {
         pv.trip = me.trip && me.trip.arriveAt > now ? me.trip : null;
         if (!pv.trip) {
           const nx = me.profile.location.x + 0.5;
@@ -1091,8 +1221,11 @@ export class World3D {
           }
         }
       }
+      const wasAt = this.walkFrom;
       const pos = this.placePlayer(pv, now, dt);
-      if (this.followMe && pv.trip && !this.tween) {
+      this.walkFrom = pos;
+      const walking = !!pv.live && !!wasAt && (Math.abs(wasAt.x - pos.x) > 1e-4 || Math.abs(wasAt.y - pos.y) > 1e-4);
+      if (this.followMe && (pv.trip || walking) && !this.tween) {
         this.target.x = lerp(this.target.x, pos.x, 0.08);
         this.target.z = lerp(this.target.z, pos.y, 0.08);
         this.updateCamera();
@@ -1100,6 +1233,12 @@ export class World3D {
     }
     for (const pv of this.players.values()) this.placePlayer(pv, now, dt);
     if (this.tpFx.length) this.updateTeleportFx(t);
+    if (this.walkRing) {
+      const k = (performance.now() - this.walkRing.t0) / 700;
+      const mat = this.walkRing.mesh.material as THREE.MeshBasicMaterial;
+      mat.opacity = k < 1 ? 0.9 * (1 - k) : 0;
+      this.walkRing.mesh.scale.setScalar(1 + Math.min(1, k) * 0.8);
+    }
     this.updateMarkers(t);
 
     this.renderer.render(this.scene, this.camera);
