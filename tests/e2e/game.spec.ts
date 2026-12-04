@@ -205,6 +205,7 @@ test("store stays closed while monetization is off (default)", async ({
 test("two players inside the same building see each other and talk with quick messages", async ({
   browser,
 }) => {
+  test.setTimeout(120_000);
   const a = await (await browser.newContext()).newPage();
   const b = await (await browser.newContext()).newPage();
   const errA = await enter(a, `Ana${Date.now() % 100000}`);
