@@ -218,3 +218,229 @@ export function pose(ch: Character, phase: number, amount: number) {
   ch.body.position.y = Math.abs(Math.cos(phase)) * 0.012 * amount;
   ch.body.updateMatrix();
 }
+
+// ---------------------------------------------------------------- instanced crowd (ambient townsfolk)
+/**
+ * Ambient people (sidewalk walkers, park visitors) drawn as ONE crowd: five instanced meshes (body, head, hair,
+ * legs, arms) plus one for hand-held balloons, whatever the number of people, instead of five meshes per person.
+ * Models are white and take their colours from the instance colour (top, skin, hair, trousers); small dark
+ * details (eyes, shoes) are darker vertex colours. Purely decorative: never a player, no names.
+ */
+export interface CrowdLook {
+  top: THREE.Color;
+  bottom: THREE.Color;
+  skin: THREE.Color;
+  hair: THREE.Color;
+  /** Long hair (a second hair instance: a panel down the back of the head). */
+  long: boolean;
+}
+export const crowdLook = (a: Appearance): CrowdLook => {
+  const c = colors(a);
+  const lin = (s: string) => new THREE.Color(s);
+  return { top: lin(c.top), bottom: lin(a.top === 'dress' ? c.top : c.bottom), skin: lin(c.skin), hair: lin(a.hair === 'bald' ? c.skin : c.hair), long: a.hair === 'long' || a.hair === 'bun' };
+};
+
+/** Bright balloon colours (instance colours of the balloon mesh). */
+export const BALLOON_COLORS = ['#ff4d6d', '#ffd23f', '#3ec1ff', '#7bdc65', '#c77dff', '#ff8c42'].map((c) => new THREE.Color(c));
+
+/** How a crowd member stands this frame. */
+export interface CrowdPose {
+  x: number;
+  y: number;
+  z: number;
+  heading: number;
+  scale: number;
+  /** Walk cycle phase (radians) and amount 0 (idle) … 1 (walking). */
+  phase: number;
+  walk: number;
+  /** 0 standing … 1 seated (on a bench). */
+  sit: number;
+  /** Balloon colour index held in the right hand, or -1. */
+  balloon: number;
+  /** Seconds, for idle sway and balloon drift. */
+  t: number;
+}
+
+const crowdGeo = (make: (b: Builder) => void) => {
+  const b = new Builder();
+  make(b);
+  return b.geometry()!;
+};
+const CROWD = {
+  body: () =>
+    crowdGeo((b) => {
+      b.box(-0.09, HIP - 0.02, -0.055, 0.18, 0.06, 0.11, '#9a9a9a');
+      b.box(-0.1, HIP + 0.02, -0.06, 0.2, 0.17, 0.12, '#ffffff');
+      b.box(-0.105, SHOULDER - 0.03, -0.062, 0.21, 0.04, 0.124, '#e6e6e6');
+    }),
+  head: () =>
+    crowdGeo((b) => {
+      const hy = SHOULDER + 0.12;
+      b.box(-0.03, SHOULDER, -0.03, 0.06, 0.03, 0.06, '#e0e0e0');
+      b.add('box', 0, hy, 0, 0.17, 0.17, 0.16, '#ffffff');
+      b.box(-0.05, hy, 0.08, 0.025, 0.03, 0.004, '#202020');
+      b.box(0.025, hy, 0.08, 0.025, 0.03, 0.004, '#202020');
+      b.box(-0.02, hy - 0.045, 0.08, 0.04, 0.008, 0.004, '#8a6a60');
+    }),
+  hair: () =>
+    crowdGeo((b) => {
+      const top = SHOULDER + 0.12 + 0.085;
+      b.box(-0.09, top - 0.04, -0.086, 0.18, 0.05, 0.172, '#ffffff');
+      b.box(-0.09, SHOULDER + 0.11, -0.086, 0.18, 0.05, 0.06, '#ffffff');
+    }),
+  leg: () =>
+    crowdGeo((b) => {
+      b.box(-0.04, -0.17, -0.04, 0.08, 0.17, 0.08, '#ffffff');
+      b.box(-0.042, -HIP, -0.05, 0.084, 0.04, 0.11, '#3a3a3a');
+    }),
+  arm: () =>
+    crowdGeo((b) => {
+      b.box(-0.032, -0.14, -0.035, 0.064, 0.14, 0.07, '#ffffff');
+      b.box(-0.03, -0.18, -0.03, 0.06, 0.045, 0.06, '#f0d2b8');
+    }),
+  balloon: () =>
+    crowdGeo((b) => {
+      b.box(-0.004, 0, -0.004, 0.008, 0.62, 0.008, '#f4f4f4');
+      b.add('cone6', 0, 0.63, 0, 0.04, 0.03, 0.04, '#ffffff', 0, Math.PI);
+      b.add('ico1', 0, 0.71, 0, 0.15, 0.18, 0.15, '#ffffff');
+    }),
+};
+
+const cM = new THREE.Matrix4();
+const cP = new THREE.Matrix4();
+const cR = new THREE.Matrix4();
+const cO = new THREE.Matrix4();
+
+export class Crowd {
+  readonly group = new THREE.Group();
+  private parts: Record<'body' | 'head' | 'hair' | 'leg' | 'arm' | 'balloon', THREE.InstancedMesh>;
+  private list: [THREE.InstancedMesh, number][];
+  private n = 0;
+  private nh = 0;
+  private nb = 0;
+  constructor(
+    mat: THREE.Material,
+    readonly capacity: number,
+    readonly balloonCapacity: number,
+    shadows: boolean,
+  ) {
+    const mk = (geo: THREE.BufferGeometry, count: number) => {
+      const m = new THREE.InstancedMesh(geo, mat, count);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(count * 3), 3);
+      m.instanceColor.setUsage(THREE.DynamicDrawUsage);
+      m.frustumCulled = false;
+      m.castShadow = shadows;
+      m.count = 0;
+      this.group.add(m);
+      return m;
+    };
+    this.parts = {
+      body: mk(CROWD.body(), capacity),
+      head: mk(CROWD.head(), capacity),
+      hair: mk(CROWD.hair(), capacity * 2),
+      leg: mk(CROWD.leg(), capacity * 2),
+      arm: mk(CROWD.arm(), capacity * 2),
+      balloon: mk(CROWD.balloon(), balloonCapacity),
+    };
+    // instances per person (hair (-1) and balloons (0) are counted as they are added)
+    const P = this.parts;
+    this.list = [[P.body, 1], [P.head, 1], [P.hair, -1], [P.leg, 2], [P.arm, 2], [P.balloon, 0]];
+  }
+
+  get full() {
+    return this.n >= this.capacity;
+  }
+
+  /** Start a frame: everyone added after this call is drawn. */
+  begin() {
+    this.n = 0;
+    this.nh = 0;
+    this.nb = 0;
+  }
+
+  private put(m: THREE.InstancedMesh, i: number, mat: THREE.Matrix4, c: THREE.Color) {
+    mat.toArray(m.instanceMatrix.array, i * 16);
+    c.toArray(m.instanceColor!.array, i * 3);
+  }
+
+  /** Adds one person (allocation-free). */
+  person(p: CrowdPose, look: CrowdLook) {
+    if (this.n >= this.capacity) return;
+    const i = this.n++;
+    cM.makeRotationY(p.heading);
+    cP.makeScale(p.scale, p.scale, p.scale);
+    cM.multiply(cP);
+    cM.setPosition(p.x, p.y, p.z);
+    const sw = Math.sin(p.phase) * 0.7 * p.walk;
+    const drop = 0.08 * p.sit;
+    const bob = Math.abs(Math.cos(p.phase)) * 0.012 * p.walk - drop;
+    // body, head and hair share the trunk transform (a little idle sway when standing still)
+    const sway = (1 - p.walk) * (1 - p.sit) * Math.sin(p.t * 1.3 + p.x * 3) * 0.04;
+    cR.makeRotationY(sway).setPosition(0, bob, 0);
+    cO.multiplyMatrices(cM, cR);
+    this.put(this.parts.body, i, cO, look.top);
+    this.put(this.parts.head, i, cO, look.skin);
+    this.put(this.parts.hair, this.nh++, cO, look.hair);
+    if (look.long) {
+      // long hair: the same cap squashed into a panel down the back of the head
+      cP.makeScale(1.02, 1.6, 0.4).setPosition(0, -0.408, -0.07);
+      cO.multiply(cP);
+      this.put(this.parts.hair, this.nh++, cO, look.hair);
+    }
+    // legs swing about the hips (forward when seated), arms about the shoulders
+    for (let k = 0; k < 2; k++) {
+      const s = k ? -1 : 1;
+      cR.makeRotationX(p.sit > 0 ? -1.1 * p.sit : s * sw).setPosition(s * 0.05, HIP - drop, 0);
+      cO.multiplyMatrices(cM, cR);
+      this.put(this.parts.leg, i * 2 + k, cO, look.bottom);
+      const holds = k === 1 && p.balloon >= 0;
+      const ax = holds ? -0.5 : p.sit > 0 ? -0.6 * p.sit : -s * sw * 0.8;
+      cR.makeRotationX(ax);
+      cP.makeRotationZ(s * 0.06);
+      cR.multiply(cP).setPosition(s * 0.135, SHOULDER - 0.005 + bob, 0);
+      cO.multiplyMatrices(cM, cR);
+      this.put(this.parts.arm, i * 2 + k, cO, look.top);
+      if (holds && this.nb < this.balloonCapacity) {
+        // the string leaves the hand and leans back a little, drifting in the breeze
+        cO.multiply(cP.makeTranslation(0, -0.18, 0));
+        cR.makeRotationX(0.5 - 0.25 + Math.sin(p.t * 1.7 + p.z * 5) * 0.12);
+        cO.multiply(cR);
+        cR.makeRotationZ(Math.sin(p.t * 1.1 + p.x * 4) * 0.12);
+        cO.multiply(cR);
+        this.put(this.parts.balloon, this.nb++, cO, BALLOON_COLORS[p.balloon % BALLOON_COLORS.length]!);
+      }
+    }
+  }
+
+  /** A loose balloon on a string anchored at (x, y, z) — e.g. a seller's bunch. */
+  balloon(x: number, y: number, z: number, tiltX: number, tiltZ: number, len: number, color: number) {
+    if (this.nb >= this.balloonCapacity) return;
+    cO.makeRotationZ(tiltZ);
+    cO.multiply(cR.makeRotationX(tiltX));
+    cO.multiply(cP.makeScale(1, len, 1));
+    cO.setPosition(x, y, z);
+    this.put(this.parts.balloon, this.nb++, cO, BALLOON_COLORS[color % BALLOON_COLORS.length]!);
+  }
+
+  /** Ends a frame: uploads what was added. */
+  end() {
+    for (let k = 0; k < this.list.length; k++) {
+      const [m, per] = this.list[k]!;
+      const c = per > 0 ? this.n * per : per < 0 ? this.nh : this.nb;
+      m.count = c;
+      m.visible = c > 0;
+      if (c > 0) {
+        m.instanceMatrix.needsUpdate = true;
+        m.instanceColor!.needsUpdate = true;
+      }
+    }
+  }
+
+  dispose() {
+    for (const m of Object.values(this.parts)) {
+      m.geometry.dispose();
+      m.dispose();
+    }
+  }
+}

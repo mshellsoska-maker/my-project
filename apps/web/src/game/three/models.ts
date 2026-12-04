@@ -1622,27 +1622,29 @@ function carousel(B: Batch, box: Box, y0: number, variant: number, pal: readonly
   G.add('cyl8', 0, 0.5, 0, 0.32, 0.5, 0.32, a1);
   const gold = '#d9b24c';
   const nh = DETAIL === 0 ? 6 : 8;
-  const horse = ['#f8f4ec', '#6b4a35', '#f2e3c4', '#3a3f4a'];
+  const coats = ['#f8f4ec', '#8a5d40', '#f2e3c4', '#4a505c'];
+  // horses: one white model tinted per horse (instance colour); they ride up and down their poles (placeHorses)
+  const H = new Builder();
+  H.add('box', 0, 0, 0, 0.24, 0.09, 0.07, '#ffffff');
+  H.add('box', 0.11, 0.08, 0, 0.06, 0.13, 0.05, '#ffffff', 0, 0, -0.5);
+  H.add('box', 0.15, 0.14, 0, 0.1, 0.05, 0.05, '#ffffff');
+  H.add('box', 0, 0.055, 0, 0.1, 0.02, 0.08, '#ff5a5a');
+  H.add('box', 0.12, 0.17, 0, 0.03, 0.03, 0.055, '#2a2420');
+  if (DETAIL > 1) {
+    H.add('box', 0.08, -0.08, 0, 0.03, 0.12, 0.05, '#ffffff', 0, 0, 0.45);
+    H.add('box', -0.08, -0.08, 0, 0.03, 0.12, 0.05, '#ffffff', 0, 0, -0.45);
+    H.add('box', -0.14, 0.01, 0, 0.06, 0.03, 0.03, '#3a2a20', 0, 0, 0.6);
+  }
+  const at: number[] = [];
+  const hc: string[] = [];
   for (let i = 0; i < nh; i++) {
     const a = (i / nh) * Math.PI * 2;
     const hr = pr * 0.68;
     const px = Math.cos(a) * hr;
     const pz = Math.sin(a) * hr;
-    const tx = -Math.sin(a);
-    const tz = Math.cos(a);
-    const ry = -a - Math.PI / 2;
-    const hy = 0.36 + (i % 2) * 0.07;
     G.add('cyl6', px, 0.48, pz, 0.025, 0.86, 0.025, gold);
-    const hc = horse[(i + variant) % horse.length]!;
-    G.add('box', px, hy, pz, 0.24, 0.09, 0.07, hc, ry);
-    G.add('box', px + tx * 0.11, hy + 0.08, pz + tz * 0.11, 0.06, 0.13, 0.05, hc, ry, 0, -0.5);
-    G.add('box', px + tx * 0.15, hy + 0.14, pz + tz * 0.15, 0.1, 0.05, 0.05, hc, ry);
-    G.add('box', px, hy + 0.055, pz, 0.1, 0.02, 0.08, i % 2 ? a1 : a2, ry);
-    if (DETAIL > 1) {
-      G.add('box', px + tx * 0.08, hy - 0.08, pz + tz * 0.08, 0.03, 0.12, 0.05, hc, ry, 0, 0.45);
-      G.add('box', px - tx * 0.08, hy - 0.08, pz - tz * 0.08, 0.03, 0.12, 0.05, hc, ry, 0, -0.45);
-      G.add('box', px - tx * 0.14, hy + 0.01, pz - tz * 0.14, 0.06, 0.03, 0.03, '#3a2a20', ry, 0, 0.6);
-    }
+    at.push(px, 0.4, pz, -a - Math.PI / 2);
+    hc.push(coats[(i + variant) % coats.length]!);
   }
   // striped conical roof: one triangle per segment + a dark underside, a valance with bulbs, a finial
   const ry0 = 0.92;
@@ -1669,13 +1671,13 @@ function carousel(B: Batch, box: Box, y0: number, variant: number, pal: readonly
   G.add('cyl8', 0, ry0 + 0.52, 0, 0.06, 0.1, 0.06, gold);
   G.add('octa', 0, ry0 + 0.62, 0, 0.1, 0.16, 0.1, gold);
   GL.add('box', 0, ry0 - 0.02, 0, 0.3, 0.02, 0.3, '#fff1d6');
-  B.spinners?.push({ geo: G, lit: GL, x: cx, y: y0 + 0.1, z: cz, axis: 'y', speed: 0.55 });
+  B.spinners?.push({ geo: G, lit: GL, x: cx, y: y0 + 0.1, z: cz, axis: 'y', speed: 0.55, horses: { geo: H, at, coats: hc } });
   B.pools?.push([cx, cz, R * 1.6, '#ffcf8a']);
 }
 
 /**
  * Roller coaster on a 5×4 lot: a closed Catmull-Rom track (lift hill, drop, vertical loop, camel hill) on support
- * columns, a station with a train, and chasing lights on the loop and lift hill. Static.
+ * columns, a station, and chasing lights on the loop and lift hill. The trains are a `Ride` (moved by the world).
  */
 function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant: number, pal: readonly string[]) {
   const S = B.solid;
@@ -1710,7 +1712,6 @@ function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant
   const curve = new CatmullRomCurve3(pts, true, 'centripetal');
   const N = DETAIL === 0 ? 64 : DETAIL === 1 ? 84 : 100;
   const sp = curve.getSpacedPoints(N);
-  const T: Vector3[] = [];
   const L: Vector3[] = [];
   const U: Vector3[] = [];
   let prevL: Vector3 | null = null;
@@ -1720,7 +1721,6 @@ function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant
     let l: Vector3 = h > 0.3 || !prevL ? new Vector3(-t.z, 0, t.x).normalize() : prevL.clone();
     if (prevL && l.dot(prevL) < 0) l = l.negate();
     prevL = l;
-    T.push(t);
     L.push(l);
     U.push(new Vector3().crossVectors(l, t).normalize());
   }
@@ -1758,40 +1758,8 @@ function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant
   glowOn(B, 1).box(st.x0 + 0.2, ry - 0.01, st.z0 + 0.2, st.x1 - st.x0 - 0.4, 0.01, st.z1 - st.z0 - 0.4, '#fff1d6');
   signBoard(B, '+z', { x0: st.x0, z0: st.z0 - 0.08, x1: st.x1, z1: st.z1 + 0.08 }, (st.x1 - st.x0) / 2, ry + 0.24, 1.2, 0.26, railC, 'ring', -0.15);
   for (const s of [-1, 1]) S.box(bx + (st.x0 - bx + st.x1 - bx) / 2 + s * 0.42 - 0.015, ry + 0.07, st.z1 - 0.05, 0.03, 0.1, 0.03, DARK);
-  // trains: one at the station, one at the top of the lift hill
-  const car = (i: number, front: boolean, riders: boolean) => {
-    const p = sp[i]!;
-    const t = T[i]!;
-    const u = U[i]!;
-    const yaw2 = Math.atan2(-t.z, t.x);
-    const pitch = Math.asin(Math.max(-1, Math.min(1, t.y)));
-    const c = p.clone().addScaledVector(u, 0.1);
-    S.add('box', c.x, c.y, c.z, 0.26, 0.1, 0.22, pal[(variant + 1) % pal.length]!, yaw2, 0, pitch);
-    S.add('box', c.x - t.x * 0.06 + u.x * 0.08, c.y - t.y * 0.06 + u.y * 0.08, c.z - t.z * 0.06 + u.z * 0.08, 0.05, 0.08, 0.2, '#2a2f38', yaw2, 0, pitch);
-    if (front) S.add('box', c.x + t.x * 0.14, c.y + t.y * 0.14, c.z + t.z * 0.14, 0.06, 0.08, 0.2, '#f2c94c', yaw2, 0, pitch);
-    if (riders && DETAIL > 0)
-      for (const s of [-0.05, 0.05]) {
-        const q = c.clone().addScaledVector(u, 0.12).addScaledVector(L[i]!, s);
-        S.add('ico0', q.x, q.y, q.z, 0.07, 0.08, 0.07, s < 0 ? '#e0b48a' : '#a8714a');
-      }
-  };
-  const near = (x: number, y: number, z: number) => {
-    let best = 0;
-    let bd = 1e9;
-    for (let i = 0; i < N; i++) {
-      const d = sp[i]!.distanceToSquared(new Vector3(bx + x, y0 + y, bz + z));
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
-    }
-    return best;
-  };
-  const step = Math.max(1, Math.round(0.3 / (curve.getLength() / N)));
-  const i0 = near(2.1, 0.55, 0.78);
-  for (let k = 0; k < 4; k++) car((i0 + k * step) % N, k === 0, k > 0 && k < 3);
-  const i1 = near(0.7, 2.5, 2.8);
-  for (let k = 0; k < 3; k++) car((i1 - k * step + N) % N, k === 0, true);
+  // trains run along the track (World3D moves them: placeRide)
+  B.rides?.push(coasterRide(curve, P(2.1, 0.55, 0.78), pal, variant, bx + bz * 0.37));
   // queue rails and lamps
   if (DETAIL > 0) {
     for (let k = 0; k < 3; k++) S.box(st.x0 + 1.5 + k * 0.4, y0, bz + 1.6, 0.03, 0.2, 0.03, '#3a3f4a');
@@ -1799,6 +1767,154 @@ function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant
     lamp(B, box.x1 - 0.2, box.z1 - 0.2, y0, Math.PI);
   }
   B.pools?.push([(st.x0 + st.x1) / 2, st.z1 + 0.35, 1.3, '#ffd59a'], [bx + lc.x, bz + 3.2, 1.2, tone(railC, 0.3).getStyle()]);
+}
+
+/** Lift-hill chain speed, gravity, rolling friction and station braking of the coaster (tiles, seconds). */
+const LIFT_V = 0.55;
+const COASTER_G = 2.5;
+const FRICTION = 0.15;
+const BRAKE_A = 1.6;
+
+/**
+ * The coaster's trains: the track is resampled densely from the station stop, with a gravity-ish speed profile
+ * (slow chain up the lift hill, energy from the height after the crest minus friction, braking into the station)
+ * turned into a time table, so a train's place is a pure function of time.
+ */
+function coasterRide(curve: CatmullRomCurve3, stop: Vector3, pal: readonly string[], variant: number, offset: number): Ride {
+  const n = 256;
+  const sp = curve.getSpacedPoints(n);
+  let i0 = 0;
+  let bd = Infinity;
+  for (let i = 0; i < n; i++) {
+    const d = sp[i]!.distanceToSquared(stop);
+    if (d < bd) {
+      bd = d;
+      i0 = i;
+    }
+  }
+  const pts = Array.from({ length: n }, (_, i) => sp[(i0 + i) % n]!);
+  const ds = curve.getLength() / n;
+  const frames = new Float32Array(n * 12);
+  const t = new Vector3();
+  const u = new Vector3();
+  let prevL: Vector3 | null = null;
+  for (let i = 0; i < n; i++) {
+    t.subVectors(pts[(i + 1) % n]!, pts[(i + n - 1) % n]!).normalize();
+    let l: Vector3 = Math.hypot(t.x, t.z) > 0.3 || !prevL ? new Vector3(-t.z, 0, t.x).normalize() : prevL.clone();
+    if (prevL && l.dot(prevL) < 0) l = l.negate();
+    // keep the side vector square to the tangent (inside the loop it is carried over from the last sample)
+    l.addScaledVector(t, -l.dot(t)).normalize();
+    prevL = l;
+    u.crossVectors(l, t).normalize();
+    const p = pts[i]!;
+    frames.set([p.x, p.y, p.z, t.x, t.y, t.z, u.x, u.y, u.z, l.x, l.y, l.z], i * 12);
+  }
+  // speed per sample
+  let top = 0;
+  for (let i = 0; i < n; i++) if (pts[i]!.y > pts[top]!.y) top = i;
+  const yTop = pts[top]!.y;
+  const L = n * ds;
+  const v = new Float32Array(n + 1);
+  for (let i = 0; i <= n; i++) {
+    const s = i * ds;
+    if (i <= top) v[i] = Math.max(0.2, Math.min(LIFT_V, Math.sqrt(2 * 0.5 * s)));
+    else {
+      const e = LIFT_V * LIFT_V + 2 * COASTER_G * (yTop - pts[i % n]!.y) - FRICTION * COASTER_G * (s - top * ds);
+      v[i] = Math.max(0.3, Math.min(Math.sqrt(Math.max(0, e)), 0.2 + Math.sqrt(2 * BRAKE_A * Math.max(0, L - s))));
+    }
+  }
+  const time = new Float32Array(n + 1);
+  for (let i = 0; i < n; i++) time[i + 1] = time[i]! + (2 * ds) / (v[i]! + v[i + 1]!);
+  const dwell = 3;
+  // car: a tub with a dark backrest and a yellow lip, two riders with their hands up (not culled: it moves)
+  const car = new Builder();
+  const body = pal[(variant + 1) % pal.length]!;
+  car.add('box', 0, 0.1, 0, 0.26, 0.1, 0.22, body);
+  car.add('box', -0.1, 0.18, 0, 0.05, 0.1, 0.2, '#2a2f38');
+  car.add('box', 0.135, 0.1, 0, 0.03, 0.08, 0.2, '#f2c94c');
+  car.add('box', 0, 0.045, 0, 0.2, 0.03, 0.18, '#3a3f4a');
+  const shirts = ['#e05a8a', '#2fb3a3', '#f2a03d', '#5b7fe0'];
+  for (const [k, s] of [[0, -0.05], [1, 0.05]] as const) {
+    car.add('box', 0, 0.19, s, 0.06, 0.08, 0.06, shirts[(k + variant) % shirts.length]!);
+    car.add('ico0', 0, 0.27, s, 0.075, 0.085, 0.075, k ? '#a8714a' : '#e8b88f');
+    car.add('box', 0.01, 0.3, s + (s < 0 ? -0.04 : 0.04), 0.025, 0.1, 0.025, k ? '#a8714a' : '#e8b88f', 0, s < 0 ? -0.35 : 0.35);
+  }
+  return { car, frames, n, ds, time, dwell, lap: time[n]! + dwell, trains: DETAIL === 0 ? 1 : 2, cars: 3, gap: 0.3, offset: offset % 37 };
+}
+
+const rideM = new Float32Array(16);
+/**
+ * Writes the instance matrices of all cars of a ride for time t (s) into `out` (16 floats per car, train by train).
+ * Trains run half a lap (in time) apart. Allocation-free.
+ */
+export function placeRide(r: Ride, t: number, out: Float32Array) {
+  const L = r.n * r.ds;
+  for (let k = 0; k < r.trains; k++) {
+    let tt = (t + r.offset + (k * r.lap) / r.trains) % r.lap;
+    if (tt < 0) tt += r.lap;
+    let head = 0;
+    if (tt > r.dwell) {
+      tt -= r.dwell;
+      // binary search in the time table
+      let lo = 0;
+      let hi = r.n;
+      while (hi - lo > 1) {
+        const mid = (lo + hi) >> 1;
+        if (r.time[mid]! <= tt) lo = mid;
+        else hi = mid;
+      }
+      const t0 = r.time[lo]!;
+      const f = Math.min(1, (tt - t0) / Math.max(1e-6, r.time[lo + 1]! - t0));
+      head = (lo + f) * r.ds;
+    }
+    for (let j = 0; j < r.cars; j++) {
+      let s = (head - (j + 0.5) * r.gap) % L;
+      if (s < 0) s += L;
+      const x = s / r.ds;
+      const i = Math.floor(x) % r.n;
+      const i2 = (i + 1) % r.n;
+      const f = x - Math.floor(x);
+      const F = r.frames;
+      const a = i * 12;
+      const b = i2 * 12;
+      // columns: tangent (x), up (y), side (z), position
+      for (let c = 0; c < 3; c++) {
+        rideM[c] = F[a + 3 + c]! + (F[b + 3 + c]! - F[a + 3 + c]!) * f;
+        rideM[4 + c] = F[a + 6 + c]! + (F[b + 6 + c]! - F[a + 6 + c]!) * f;
+        rideM[8 + c] = F[a + 9 + c]! + (F[b + 9 + c]! - F[a + 9 + c]!) * f;
+        rideM[12 + c] = F[a + c]! + (F[b + c]! - F[a + c]!) * f;
+      }
+      rideM[3] = rideM[7] = rideM[11] = 0;
+      rideM[15] = 1;
+      out.set(rideM, (k * r.cars + j) * 16);
+    }
+  }
+}
+
+/** Writes the carousel horses' instance matrices for time t (s): odd and even horses bob in opposite phase. */
+export function placeHorses(h: Horses, t: number, out: Float32Array) {
+  for (let i = 0; i < h.at.length / 4; i++) {
+    const y = h.at[i * 4 + 1]! + 0.05 * Math.sin(t * 2.4 + (i % 2) * Math.PI);
+    const c = Math.cos(h.at[i * 4 + 3]!);
+    const s = Math.sin(h.at[i * 4 + 3]!);
+    const o = i * 16;
+    out[o] = c;
+    out[o + 1] = 0;
+    out[o + 2] = -s;
+    out[o + 3] = 0;
+    out[o + 4] = 0;
+    out[o + 5] = 1;
+    out[o + 6] = 0;
+    out[o + 7] = 0;
+    out[o + 8] = s;
+    out[o + 9] = 0;
+    out[o + 10] = c;
+    out[o + 11] = 0;
+    out[o + 12] = h.at[i * 4]!;
+    out[o + 13] = y;
+    out[o + 14] = h.at[i * 4 + 2]!;
+    out[o + 15] = 1;
+  }
 }
 
 // ---------------- vehicles ----------------

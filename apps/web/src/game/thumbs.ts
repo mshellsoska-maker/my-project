@@ -3,9 +3,9 @@
  * results are cached as data URLs and produced one per animation frame so the UI never stalls.
  */
 import * as THREE from 'three';
-import { appearanceKey, makeCharacter } from './three/character';
+import { Crowd, appearanceKey, crowdLook, makeCharacter, type CrowdPose } from './three/character';
 import type { Builder } from './three/geo';
-import { getSeason, newBatch, setSeason, type Batch, type Season } from './three/models';
+import { getSeason, newBatch, placeHorses, placeRide, setSeason, type Batch, type Season } from './three/models';
 import { NPC_LOOKS } from './looks';
 import type { Appearance } from '@parallel/shared';
 
@@ -63,7 +63,25 @@ export function batchObject(B: Batch): THREE.Object3D {
     if (geo) sg.add(new THREE.Mesh(geo, c.solid));
     const lg = sp.lit?.geometry();
     if (lg) sg.add(new THREE.Mesh(lg, c.lit));
+    // carousel horses (instanced in the world, bobbing): at rest here
+    const hg = sp.horses?.geo.geometry();
+    if (sp.horses && hg) {
+      const h = new THREE.InstancedMesh(hg, c.solid, sp.horses.at.length / 4);
+      placeHorses(sp.horses, 0, h.instanceMatrix.array as Float32Array);
+      sp.horses.coats.forEach((cc, i) => h.setColorAt(i, new THREE.Color(cc)));
+      sg.add(h);
+    }
     g.add(sg);
+  }
+  // ride trains (moving in the world): placed once, part-way round the lap
+  for (const rd of B.rides ?? []) {
+    const cg = rd.car.geometry();
+    if (!cg) continue;
+    const m = new THREE.InstancedMesh(cg, c.solid, rd.trains * rd.cars);
+    placeRide(rd, rd.lap * 0.35 - rd.offset, m.instanceMatrix.array as Float32Array);
+    m.computeBoundingBox();
+    m.computeBoundingSphere();
+    g.add(m);
   }
   return g;
 }
@@ -90,6 +108,24 @@ export function characterThumb(a: Appearance = NPC_LOOKS[0]!) {
   };
 }
 export const charKey = (a: Appearance) => `ch:${appearanceKey(a)}`;
+
+/** Ambient crowd figures (instanced in the world): 'walker', 'sitter', 'balloon' (holds one) or 'seller' (a bunch). */
+export function crowdThumb(kind: 'walker' | 'sitter' | 'balloon' | 'seller', a: Appearance = NPC_LOOKS[0]!) {
+  return (): THREE.Object3D => {
+    const crowd = new Crowd(setup().solid, 1, 8, false);
+    const p: CrowdPose = { x: 0, y: 0, z: 0, heading: 0.3, scale: 1, phase: kind === 'walker' || kind === 'balloon' ? 1.1 : 0, walk: kind === 'walker' || kind === 'balloon' ? 1 : 0, sit: kind === 'sitter' ? 1 : 0, balloon: kind === 'balloon' ? 0 : -1, t: 0 };
+    crowd.begin();
+    crowd.person(p, crowdLook(a));
+    if (kind === 'seller')
+      for (let k = 0; k < 7; k++) {
+        const ang = k * 2.4;
+        const lean = 0.12 + (k % 3) * 0.07;
+        crowd.balloon(Math.cos(0.3) * 0.12, 0.3, -Math.sin(0.3) * 0.12, Math.cos(ang) * lean, Math.sin(ang) * lean, 0.8 + (k % 2) * 0.16, k);
+      }
+    crowd.end();
+    return crowd.group;
+  };
+}
 
 function render(make: () => THREE.Object3D): string {
   const c = setup();

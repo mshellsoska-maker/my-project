@@ -5,8 +5,8 @@
  */
 import * as THREE from 'three';
 import { gameClock, pointAlong, weatherAt, type Weather } from '@parallel/game-engine';
-import { CHUNK_SIZE, DEFAULT_APPEARANCE, RT_STREET_SPEED, Tile, WORLD_SEED, chunkKey, getProfession, pathPos, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type RtMember, type ServerMsg, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
-import { chunkBiome, resolveTile, roadEndsAt } from '@parallel/world-generator';
+import { BLOCK_SIZE, BLOCK_START, CHUNK_SIZE, DEFAULT_APPEARANCE, GRID_PERIOD, RT_STREET_SPEED, Tile, WORLD_SEED, chunkKey, getProfession, pathPos, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type RtMember, type ServerMsg, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
+import { FLAT_DECOR, chunkBiome, chunkDecor, generateChunk, novaBlockAt, resolveTile, roadEndsAt, type DecorItem, type WorldObject } from '@parallel/world-generator';
 import { get, serverNow } from '../lib/api';
 import { refreshMe } from '../lib/hooks';
 import i18n from '../lib/i18n';
@@ -15,8 +15,8 @@ import { EMOTE_ICON } from '../screens/interior';
 import { NPC_LOOKS } from './looks';
 import { Markers, type Personal } from './markers';
 import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
-import { makeCharacter, pose, restyle, type Character } from './three/character';
-import { getSeason, seasonFor, setFacadeDetail, setSeason, vehicle, type Season } from './three/models';
+import { Crowd, crowdLook, makeCharacter, pose, restyle, type Character, type CrowdLook, type CrowdPose } from './three/character';
+import { getSeason, placeHorses, placeRide, seasonFor, setFacadeDetail, setSeason, vehicle, type Horses, type Ride, type Season } from './three/models';
 import { patchLitMaterial, patchVertexEmissive, poolTexture, windowShare, type NightUniforms } from './three/nightglow';
 import { GREEN, YELLOW, beforeCrosswalk, bikeGeo, BIKE_VARIANTS, signals, stopLineAhead, updateSignals } from './three/street';
 import { TUNNEL_RUN } from './three/tunnels';
@@ -109,6 +109,57 @@ interface Vehicle {
 /** Braking deceleration and acceleration of ambient traffic (tiles/s²). */
 const BRAKE = 3.5;
 const ACCEL = 1.6;
+
+/** One ambient person drawn by the instanced crowd (decoration only: never a player, no name, no stats). */
+interface Folk {
+  chunk: string;
+  look: CrowdLook;
+  scale: number;
+  /** Sidewalk walker: position, heading and walk phase come from its traffic Mover. */
+  mover?: Mover;
+  lastPhase: number;
+  walk: number;
+  /** Park visitor: own little state machine (updateParkLife). */
+  v?: Visitor;
+}
+
+/** A park visitor: strolls between free tiles, pauses to watch the rides, queues, sits, or sells balloons. */
+interface Visitor {
+  zone: ParkZone;
+  mode: 'walk' | 'pause' | 'queue' | 'sit' | 'sell';
+  x: number;
+  z: number;
+  y: number;
+  heading: number;
+  phase: number;
+  speed: number;
+  timer: number;
+  /** Walk target, and an optional second leg after it (into / out of the ride queue). */
+  tx: number;
+  tz: number;
+  next: [number, number] | null;
+  /** Join the queue on arrival. */
+  toQueue: boolean;
+  /** Balloon colour held in hand (-1 = none). */
+  balloon: number;
+  /** Rank 0..1: at quiet hours only visitors with a low rank stay in the park. */
+  rank: number;
+}
+
+/** A park block (kind 'park'): walkable tiles, things to look at, an optional ride queue. */
+interface ParkZone {
+  chunk: string;
+  x0: number;
+  z0: number;
+  /** BLOCK_SIZE² cells, 1 = free to walk (no building, tree, bench or water). */
+  free: Uint8Array;
+  /** Cells on a park path (visitors prefer to stroll along them). */
+  path: Uint8Array;
+  cells: number[];
+  pathCells: number[];
+  sights: [number, number][];
+  queue: { x: number; z: number; y: number; exitZ: number; max: number; members: Visitor[]; timer: number } | null;
+}
 
 interface PlayerView {
   ch: Character;
@@ -821,8 +872,14 @@ export class World3D {
     c.group.traverse((o) => {
       if (o instanceof THREE.Mesh && o.geometry !== undefined && !o.userData.shared && o.parent === c.group && !(o.userData.baseY !== undefined)) o.geometry.dispose();
     });
-    // spinners carry their bulbs as a child mesh: dispose both
-    for (const sp of c.spinners) sp.traverse((o) => o instanceof THREE.Mesh && o.parent !== c.group && o.geometry.dispose());
+    // spinners carry their bulbs (and carousel horses) as child meshes: dispose both; instanced meshes free their buffers
+    for (const sp of c.spinners)
+      sp.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        if (o.parent !== c.group) o.geometry.dispose();
+        if (o instanceof THREE.InstancedMesh) o.dispose();
+      });
+    this.dropParkLife(key);
     this.chunks.delete(key);
     this.markersDirty = true;
     this.movers = this.movers.filter((m) => {
@@ -910,15 +967,17 @@ export class World3D {
       const n = walkers > 1 && rnd() < q.pairs ? 2 : 1;
       const lat0 = across + inner + (n === 2 ? 0.02 : rnd() * 0.22);
       for (let k = 0; k < n; k++) {
-        const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, shadow);
-        ch.root.scale.setScalar(0.92);
+        // drawn by the instanced crowd (addFolk): the mover's object only carries position and heading
+        const look = pick(NPC_LOOKS);
         const lat = lat0 + k * 0.22;
         const a = along + k * 0.06;
-        this.movers.push({ obj: ch.root, ch, chunk: c.key, x: axis === 'x' ? a : lat, y: axis === 'x' ? lat : a, dx: axis === 'x' ? dir : 0, dy: axis === 'y' ? dir : 0, speed, bounds: [base, base + CHUNK_SIZE], axis, phase: rnd() * 10 + k * 1.7 });
-        this.scene.add(ch.root);
+        const m: Mover = { obj: new THREE.Object3D(), chunk: c.key, x: axis === 'x' ? a : lat, y: axis === 'x' ? lat : a, dx: axis === 'x' ? dir : 0, dy: axis === 'y' ? dir : 0, speed, bounds: [base, base + CHUNK_SIZE], axis, phase: rnd() * 10 + k * 1.7 };
+        this.movers.push(m);
+        this.addFolk(c.key, look, 0.92, m);
       }
       walkers -= n;
     }
+    this.spawnVisitors(c);
   }
 
   /**
@@ -1001,6 +1060,384 @@ export class World3D {
       m.obj.rotation.y = alongX ? (m.dx > 0 ? 0 : Math.PI) : m.dy > 0 ? -Math.PI / 2 : Math.PI / 2;
       if (veh.lights && veh.lights.visible !== lightsOn) veh.lights.visible = lightsOn;
     }
+  }
+
+  // ---------------------------------------------------------------- park life & rides (purely visual)
+  /** Instanced crowd: sidewalk walkers and park visitors (a fixed handful of draw calls for everyone). */
+  private crowd: Crowd | null = null;
+  private folk: Folk[] = [];
+  private parkZones: ParkZone[] = [];
+  private parkBusy = 1;
+  private parkBusyAt = -1e9;
+  private readonly crowdPose: CrowdPose = { x: 0, y: 0, z: 0, heading: 0, scale: 1, phase: 0, walk: 0, sit: 0, balloon: -1, t: 0 };
+  private readonly crowdNdc = new THREE.Vector3();
+  private crowdLooks: CrowdLook[] | null = null;
+
+  private ensureCrowd(): Crowd {
+    if (!this.crowd) {
+      this.crowd = new Crowd(this.charMat, 240, 64, this.shadows && this.quality.crowdShadows);
+      this.scene.add(this.crowd.group);
+      this.offs.push(() => this.crowd?.dispose());
+    }
+    return this.crowd;
+  }
+
+  private addFolk(chunk: string, look: Appearance, scale: number, mover?: Mover, v?: Visitor) {
+    this.ensureCrowd();
+    this.crowdLooks ??= NPC_LOOKS.map(crowdLook);
+    const i = NPC_LOOKS.indexOf(look);
+    this.folk.push({ chunk, look: i >= 0 ? this.crowdLooks[i]! : crowdLook(look), scale, mover, lastPhase: mover?.phase ?? 0, walk: 0, v });
+  }
+
+  private dropParkLife(key: string) {
+    this.folk = this.folk.filter((f) => f.chunk !== key);
+    this.parkZones = this.parkZones.filter((z) => z.chunk !== key);
+  }
+
+  /** Spinners turn, carousel horses bob, coaster trains run: all from the frame time, allocation-free. */
+  private animateSpinner(sp: THREE.Object3D, ts: number) {
+    const u = sp.userData.spin as { axis: 'x' | 'y' | 'z'; speed: number; phase: number } | undefined;
+    if (u) {
+      sp.rotation[u.axis] = ts * u.speed + u.phase;
+      const h = sp.userData.horses as THREE.InstancedMesh | undefined;
+      if (h) {
+        placeHorses(h.userData.horses as Horses, ts + u.phase, h.instanceMatrix.array as Float32Array);
+        h.instanceMatrix.needsUpdate = true;
+      }
+      return;
+    }
+    const ride = sp.userData.ride as Ride | undefined;
+    if (ride && sp instanceof THREE.InstancedMesh) {
+      placeRide(ride, ts, sp.instanceMatrix.array as Float32Array);
+      sp.instanceMatrix.needsUpdate = true;
+    }
+  }
+
+  /** Visitors for the park blocks (kind 'park', the amusement park included) of a freshly built chunk. */
+  private spawnVisitors(c: ChunkMeta) {
+    let seed = ((c.cx * 2654435761) ^ (c.cy * 40503) ^ 0x5eed) >>> 0;
+    const rnd = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    const q = this.quality;
+    const per = CHUNK_SIZE / GRID_PERIOD;
+    let objects: WorldObject[] | null = null;
+    let decor: DecorItem[] | null = null;
+    for (let j = 0; j < per; j++)
+      for (let i = 0; i < per; i++) {
+        const X0 = (c.cx * per + i) * GRID_PERIOD + BLOCK_START;
+        const Z0 = (c.cy * per + j) * GRID_PERIOD + BLOCK_START;
+        if (novaBlockAt(X0, Z0)?.kind !== 'park') continue;
+        objects ??= generateChunk(WORLD_SEED, c.cx, c.cy, this.statusOf).objects;
+        const zone: ParkZone = { chunk: c.key, x0: X0, z0: Z0, free: new Uint8Array(BLOCK_SIZE * BLOCK_SIZE), path: new Uint8Array(BLOCK_SIZE * BLOCK_SIZE), cells: [], pathCells: [], sights: [], queue: null };
+        const inZone = (x: number, z: number) => x >= X0 && z >= Z0 && x < X0 + BLOCK_SIZE && z < Z0 + BLOCK_SIZE;
+        for (let z = 0; z < BLOCK_SIZE; z++) for (let x = 0; x < BLOCK_SIZE; x++) zone.free[z * BLOCK_SIZE + x] = resolveTile(WORLD_SEED, X0 + x, Z0 + z, this.statusOf).tile === Tile.PARK ? 1 : 0;
+        const seats: [number, number, number, number][] = [];
+        for (const o of objects) {
+          if (!inZone(o.x, o.y)) continue;
+          zone.free[(o.y - Z0) * BLOCK_SIZE + (o.x - X0)] = 0;
+          if (o.kind === 'bench') seats.push([o.x + 0.5, o.y + 0.5, 0.035, o.v === 0 ? Math.PI : -Math.PI / 2]);
+        }
+        // block decoration: paths to stroll along, benches to sit on; beds, props and the pond are in the way
+        decor ??= chunkDecor(WORLD_SEED, c.cx, c.cy, this.statusOf, objects);
+        for (const it of decor) {
+          if (!inZone(Math.floor(it.x), Math.floor(it.y))) continue;
+          if (it.kind === 'parkpath') {
+            zone.path[(Math.floor(it.y) - Z0) * BLOCK_SIZE + (Math.floor(it.x) - X0)] = 1;
+            continue;
+          }
+          if (FLAT_DECOR.has(it.kind) && it.kind !== 'pond') continue;
+          for (let z = Math.floor(it.y); z < Math.ceil(it.y + it.d - 1e-3); z++) for (let x = Math.floor(it.x); x < Math.ceil(it.x + it.w - 1e-3); x++) if (inZone(x, z)) zone.free[(z - Z0) * BLOCK_SIZE + (x - X0)] = 0;
+          if (it.kind === 'bench' && it.tier <= q.decor) seats.push([it.x + it.w / 2, it.y + it.d / 2, 0.035, it.w > it.d ? Math.PI : -Math.PI / 2]);
+        }
+        let water = 0;
+        for (let k = 0; k < zone.free.length; k++) if (!zone.free[k] && resolveTile(WORLD_SEED, X0 + (k % BLOCK_SIZE), Z0 + Math.floor(k / BLOCK_SIZE), this.statusOf).tile !== Tile.PARK) water++;
+        if (water) zone.sights.push([X0 + 6, Z0 + 6]);
+        let seller: [number, number] | null = null;
+        for (const { dto: b } of c.buildings) {
+          if (!inZone(b.x, b.y)) continue;
+          for (let z = b.y; z < b.y + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) if (inZone(x, z)) zone.free[(z - Z0) * BLOCK_SIZE + (x - X0)] = 0;
+          zone.sights.push([b.x + b.w / 2, b.y + b.d / 2]);
+          const x1 = b.x + b.w;
+          const z1 = b.y + b.d;
+          if (b.type === 'ferris_wheel') {
+            // the ticket booth queue runs along the rail inside the wheel's plaza (models.ts ferrisWheel)
+            zone.queue = { x: x1 - 0.95, z: z1 - 0.78, y: 0.065, exitZ: z1 + 0.4, max: q.walkers > 2 ? q.walkers - 2 : 2, members: [], timer: 6 };
+            if (q.facadeDetail > 0) seats.push([b.x + 0.95, z1 - 0.21, 0.065, Math.PI], [x1 - 0.21, b.y + 1.0, 0.065, -Math.PI / 2]);
+            seller = [x1 + 0.5, z1 + 0.6];
+          }
+        }
+        for (let k = 0; k < zone.free.length; k++) if (zone.free[k]) (zone.path[k] ? zone.pathCells : zone.cells).push(k);
+        zone.cells.push(...zone.pathCells);
+        if (!zone.cells.length) continue;
+        this.parkZones.push(zone);
+        const amusement = !!zone.queue;
+        const visitor = (mode: Visitor['mode'], x: number, z: number, y: number, heading: number, rank: number): Visitor => ({ zone, mode, x, z, y, heading, phase: rnd() * 6, speed: 0.32 + rnd() * 0.22, timer: rnd() * 4, tx: x, tz: z, next: null, toQueue: false, balloon: -1, rank });
+        const look = () => NPC_LOOKS[Math.floor(rnd() * NPC_LOOKS.length)]!;
+        // strollers
+        const roam = amusement ? q.walkers * 2 + 2 : q.walkers;
+        for (let k = 0; k < roam; k++) {
+          const cell = zone.cells[Math.floor(rnd() * zone.cells.length)]!;
+          const v = visitor('pause', X0 + (cell % BLOCK_SIZE) + 0.2 + rnd() * 0.6, Z0 + Math.floor(cell / BLOCK_SIZE) + 0.2 + rnd() * 0.6, 0.035, rnd() * 6.28, rnd());
+          if (amusement && rnd() < 0.35) v.balloon = Math.floor(rnd() * 6);
+          this.addFolk(c.key, look(), 0.88 + rnd() * 0.08, undefined, v);
+        }
+        // a queue at the ticket booth
+        const qu = zone.queue;
+        if (qu)
+          for (let k = 0; k < qu.max; k++) {
+            const v = visitor('queue', qu.x - k * 0.28, qu.z, qu.y, Math.PI / 2, rnd() * 0.8);
+            qu.members.push(v);
+            this.addFolk(c.key, look(), 0.9, undefined, v);
+          }
+        // people on the benches
+        for (const [k, st] of seats.entries()) {
+          if (!amusement && k > 1) break;
+          if (rnd() < 0.25) continue;
+          this.addFolk(c.key, look(), 0.9, undefined, visitor('sit', st[0], st[1], st[2], st[3], rnd() * 0.7));
+        }
+        // the balloon seller by the wheel
+        if (seller) {
+          // on the free tile nearest to the wheel's corner
+          let best = 1e9;
+          let at = seller;
+          for (const cell of zone.cells) {
+            const x = X0 + (cell % BLOCK_SIZE) + 0.5;
+            const z = Z0 + Math.floor(cell / BLOCK_SIZE) + 0.5;
+            const dd = Math.hypot(x - seller[0], z - seller[1]);
+            if (dd < best) {
+              best = dd;
+              at = [x, z];
+            }
+          }
+          zone.free[(Math.floor(at[1]) - Z0) * BLOCK_SIZE + (Math.floor(at[0]) - X0)] = 0;
+          zone.cells = zone.cells.filter((k) => zone.free[k]);
+          zone.pathCells = zone.pathCells.filter((k) => zone.free[k]);
+          const sv = visitor('sell', at[0], at[1], 0.035, Math.PI * 0.25, 0);
+          this.addFolk(c.key, look(), 0.95, undefined, sv);
+        }
+      }
+  }
+
+  /** Is the straight walk from (ax, az) to (bx, bz) clear of trees, benches, water and buildings? */
+  private parkClear(zn: ParkZone, ax: number, az: number, bx: number, bz: number) {
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.25);
+    for (let k = 1; k <= n; k++) {
+      const x = Math.floor(ax + ((bx - ax) * k) / n) - zn.x0;
+      const z = Math.floor(az + ((bz - az) * k) / n) - zn.z0;
+      if (x < 0 || z < 0 || x >= BLOCK_SIZE || z >= BLOCK_SIZE || !zn.free[z * BLOCK_SIZE + x]) return false;
+    }
+    return true;
+  }
+
+  /** Pick the next free spot in sight (a few tries, then a neighbouring tile). */
+  private parkWander(v: Visitor) {
+    const zn = v.zone;
+    // on a path: mostly keep to it, walking a few tiles along it in some direction
+    const px = Math.floor(v.x) - zn.x0;
+    const pz = Math.floor(v.z) - zn.z0;
+    if (px >= 0 && pz >= 0 && px < BLOCK_SIZE && pz < BLOCK_SIZE && zn.path[pz * BLOCK_SIZE + px] && Math.random() < 0.8) {
+      const d0 = Math.floor(Math.random() * 4);
+      for (let k = 0; k < 4; k++) {
+        const d = (d0 + k) % 4;
+        const sx = d === 0 ? 1 : d === 1 ? -1 : 0;
+        const sz = d === 2 ? 1 : d === 3 ? -1 : 0;
+        let n = 0;
+        while (n < 6) {
+          const nx = px + sx * (n + 1);
+          const nz = pz + sz * (n + 1);
+          if (nx < 0 || nz < 0 || nx >= BLOCK_SIZE || nz >= BLOCK_SIZE || !zn.path[nz * BLOCK_SIZE + nx] || !zn.free[nz * BLOCK_SIZE + nx]) break;
+          n++;
+        }
+        if (!n) continue;
+        const len = 1 + Math.floor(Math.random() * n);
+        // keep to one side of the path, like people do
+        v.tx = zn.x0 + px + sx * len + 0.5 + (sz ? 0.18 * sz : 0) + (Math.random() - 0.5) * 0.12;
+        v.tz = zn.z0 + pz + sz * len + 0.5 - (sx ? 0.18 * sx : 0) + (Math.random() - 0.5) * 0.12;
+        v.mode = 'walk';
+        return;
+      }
+    }
+    for (let k = 0; k < 10; k++) {
+      const list = k < 6 && zn.pathCells.length ? zn.pathCells : zn.cells;
+      const cell = list[Math.floor(Math.random() * list.length)]!;
+      const x = zn.x0 + (cell % BLOCK_SIZE) + 0.2 + Math.random() * 0.6;
+      const z = zn.z0 + Math.floor(cell / BLOCK_SIZE) + 0.2 + Math.random() * 0.6;
+      if (Math.hypot(x - v.x, z - v.z) > 0.8 && this.parkClear(zn, v.x, v.z, x, z)) {
+        v.tx = x;
+        v.tz = z;
+        v.mode = 'walk';
+        return;
+      }
+    }
+    const cx = Math.floor(v.x) - zn.x0;
+    const cz = Math.floor(v.z) - zn.z0;
+    const k0 = Math.floor(Math.random() * 4);
+    for (let k = 0; k < 4; k++) {
+      const d = (k + k0) % 4;
+      const nx = cx + (d === 0 ? 1 : d === 1 ? -1 : 0);
+      const nz = cz + (d === 2 ? 1 : d === 3 ? -1 : 0);
+      if (nx < 0 || nz < 0 || nx >= BLOCK_SIZE || nz >= BLOCK_SIZE || !zn.free[nz * BLOCK_SIZE + nx]) continue;
+      v.tx = zn.x0 + nx + 0.5;
+      v.tz = zn.z0 + nz + 0.5;
+      v.mode = 'walk';
+      return;
+    }
+    v.timer = 2;
+  }
+
+  private stepVisitor(v: Visitor, dt: number) {
+    const zn = v.zone;
+    if (v.mode === 'sit' || v.mode === 'sell') return;
+    let tx = v.tx;
+    let tz = v.tz;
+    if (v.mode === 'queue' && zn.queue) {
+      const i = zn.queue.members.indexOf(v);
+      tx = zn.queue.x - i * 0.28;
+      tz = zn.queue.z;
+    }
+    if (v.mode === 'pause') {
+      v.timer -= dt;
+      if (v.timer > 0) return;
+      const qu = zn.queue;
+      if (qu && qu.members.length < qu.max && Math.random() < 0.3) {
+        // join the back of the queue: walk to the plaza edge below the slot, then step in
+        const sx = qu.x - qu.members.length * 0.28;
+        if (this.parkClear(zn, v.x, v.z, sx, qu.exitZ)) {
+          v.tx = sx;
+          v.tz = qu.exitZ;
+          v.next = null;
+          v.toQueue = true;
+          v.mode = 'walk';
+          qu.members.push(v);
+          return;
+        }
+      }
+      this.parkWander(v);
+      return;
+    }
+    const dx = tx - v.x;
+    const dz = tz - v.z;
+    const d = Math.hypot(dx, dz);
+    const step = v.speed * dt;
+    if (d > 0.03) {
+      v.x += (dx / d) * Math.min(step, d);
+      v.z += (dz / d) * Math.min(step, d);
+      v.heading = Math.atan2(dx, dz);
+      v.phase += dt * 8 * v.speed * 1.4;
+      // in the queue they shuffle forward; a joiner steps onto the plaza on the last leg
+      if (v.mode === 'queue') v.y = zn.queue?.y ?? v.y;
+      return;
+    }
+    if (v.mode === 'queue') {
+      v.heading = Math.PI / 2;
+      return;
+    }
+    // arrived
+    if (v.next) {
+      v.tx = v.next[0];
+      v.tz = v.next[1];
+      v.next = null;
+      v.y = 0.035;
+      return;
+    }
+    if (v.toQueue) {
+      v.toQueue = false;
+      v.mode = 'queue';
+      return;
+    }
+    v.mode = 'pause';
+    v.timer = 1.5 + Math.random() * 4;
+    // face the nearest ride (or the pond) while pausing
+    let best = 1e9;
+    for (const [sx, sz] of zn.sights) {
+      const dd = Math.hypot(sx - v.x, sz - v.z);
+      if (dd < best && dd < 5) {
+        best = dd;
+        v.heading = Math.atan2(sx - v.x, sz - v.z);
+      }
+    }
+  }
+
+  /** Steps the visitors, then writes everyone on screen (walkers + visitors) into the instanced crowd. */
+  private updateParkLife(dt: number, ts: number, now: number) {
+    const crowd = this.crowd;
+    if (!crowd) return;
+    // the park is busy by day and quiet late at night (re-read every few seconds)
+    if (now - this.parkBusyAt > 3000 || now < this.parkBusyAt) {
+      this.parkBusyAt = now;
+      const dayMs = this.meta?.dayLengthMs ?? 2 * 3600_000;
+      let h = gameClock(now, dayMs, this.meta?.epoch).hour;
+      if (Number.isFinite(DEV_HOUR)) h = DEV_HOUR;
+      this.parkBusy = h >= 8 && h < 22 ? 1 : h >= 6 && h < 23 ? 0.6 : 0.25;
+    }
+    for (const zn of this.parkZones) {
+      const qu = zn.queue;
+      if (!qu || !qu.members.length) continue;
+      qu.timer -= dt;
+      const front = qu.members[0]!;
+      if (qu.timer <= 0 && front.mode === 'queue') {
+        // the first in line has a ticket: off they go (back out of the plaza, then into the park)
+        qu.members.shift();
+        front.mode = 'walk';
+        front.tx = front.x;
+        front.tz = qu.exitZ;
+        front.next = [front.x - 0.6 - Math.random() * 1.5, qu.exitZ + 0.3 + Math.random() * 0.8];
+        qu.timer = 5 + Math.random() * 6;
+      }
+    }
+    const P = this.crowdPose;
+    const ndc = this.crowdNdc;
+    P.t = ts;
+    crowd.begin();
+    for (const f of this.folk) {
+      if (f.mover) {
+        const m = f.mover;
+        const moving = m.phase !== f.lastPhase;
+        f.lastPhase = m.phase;
+        f.walk += Math.max(-dt * 6, Math.min(dt * 6, (moving ? 1 : 0) - f.walk));
+        P.x = m.obj.position.x;
+        P.y = m.obj.position.y;
+        P.z = m.obj.position.z;
+        P.heading = m.obj.rotation.y;
+        P.phase = m.phase;
+        P.walk = f.walk;
+        P.sit = 0;
+        P.balloon = -1;
+      } else if (f.v) {
+        const v = f.v;
+        this.stepVisitor(v, dt);
+        if (v.rank > this.parkBusy && v.mode !== 'queue') continue;
+        const moving = v.phase !== f.lastPhase;
+        f.lastPhase = v.phase;
+        f.walk += Math.max(-dt * 6, Math.min(dt * 6, (moving ? 1 : 0) - f.walk));
+        P.x = v.x;
+        P.y = v.y;
+        P.z = v.z;
+        P.heading = v.heading;
+        P.phase = v.phase;
+        P.walk = f.walk;
+        P.sit = v.mode === 'sit' ? 1 : 0;
+        P.balloon = v.balloon;
+      } else continue;
+      // only people on screen go into the instance buffers
+      ndc.set(P.x, P.y + 0.3, P.z).project(this.camera);
+      if (ndc.x < -1.1 || ndc.x > 1.1 || ndc.y < -1.1 || ndc.y > 1.1) continue;
+      P.scale = f.scale;
+      crowd.person(P, f.look);
+      if (f.v?.mode === 'sell') {
+        // the seller's bunch: balloons on strings fanning out above the hand
+        const hx = P.x + Math.cos(P.heading) * 0.12;
+        const hz = P.z - Math.sin(P.heading) * 0.12;
+        for (let k = 0; k < 7; k++) {
+          const a = k * 2.4 + Math.sin(ts * 0.9 + k) * 0.08;
+          const lean = 0.12 + (k % 3) * 0.07;
+          crowd.balloon(hx, P.y + 0.3, hz, Math.cos(a) * lean, Math.sin(a) * lean, 0.8 + (k % 2) * 0.16, k);
+        }
+      }
+    }
+    crowd.end();
   }
 
   // ---------------------------------------------------------------- players
@@ -1364,14 +1801,12 @@ export class World3D {
     this.updateRain(dt);
 
     this.updateMovers(dt, now);
+    this.updateParkLife(dt, t / 1000, now);
 
-    // plot markers bob and spin; ferris wheels and carousels turn slowly (rotation from time, no allocations)
+    // plot markers bob and spin; wheels and carousels turn, horses bob, coaster trains run (all from time, no allocations)
     const ts = t / 1000;
     for (const c of this.chunks.values()) {
-      for (const sp of c.spinners) {
-        const u = sp.userData.spin as { axis: 'x' | 'y' | 'z'; speed: number; phase: number };
-        sp.rotation[u.axis] = ts * u.speed + u.phase;
-      }
+      for (const sp of c.spinners) this.animateSpinner(sp, ts);
       for (const p of c.plots) {
         p.marker.rotation.y = t / 900;
         p.marker.position.y = (p.marker.userData.baseY as number) + Math.sin(t / 400 + p.id) * 0.08;

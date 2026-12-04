@@ -1,11 +1,11 @@
 /** Turns one server chunk (tiles from the deterministic generator + buildings/plots from the API) into meshes. */
 import * as THREE from 'three';
 import { CHUNK_SIZE, GRID_PERIOD, Tile, WORLD_SEED, type BuildingDTO, type ChunkDTO, type ChunkStatus } from '@parallel/shared';
-import { STREET_KINDS, generateChunk, roadLane, type StreetKind } from '@parallel/world-generator';
+import { STREET_KINDS, generateChunk, isNovaChunk, roadLane, type StreetKind } from '@parallel/world-generator';
 import { Builder, col, hash2, tone } from './geo';
 import { SNOW, bench, building, getSeason, lamp, newBatch, tree, type Batch, type Season } from './models';
 import { buildMountains } from './tunnels';
-import { addBlockDecor } from './decor';
+import { addBlockDecor, bareFarmTiles, chunkDecorItems } from './decor';
 import { decorLevel, type DecorLevel } from '../quality';
 import { ROAD_NX, ROAD_NZ, ROAD_PX, ROAD_PZ, roadMarkings, sidewalkTile, signalMaterial, streetFurniture, type StreetCtx } from './street';
 
@@ -36,6 +36,39 @@ export const TILE_COLORS: Record<number, string> = {
 };
 
 const isWater = (t: number) => t === Tile.WATER || t === Tile.DEEP_WATER;
+
+/** Smooth value noise in [-1, 1] on a 6-tile lattice: slow colour drift so big lawns, snow fields and squares never read as one flat sheet. */
+function groundNoise(x: number, z: number): number {
+  const g = 6;
+  const fx = x / g;
+  const fz = z / g;
+  const ix = Math.floor(fx);
+  const iz = Math.floor(fz);
+  const tx = fx - ix;
+  const tz = fz - iz;
+  const sx = tx * tx * (3 - 2 * tx);
+  const sz = tz * tz * (3 - 2 * tz);
+  const v = (a: number, b: number) => (hash2(a * 7 + 3, b * 13 + 5) % 1000) / 500 - 1;
+  const top = v(ix, iz) + (v(ix + 1, iz) - v(ix, iz)) * sx;
+  const bot = v(ix, iz + 1) + (v(ix + 1, iz + 1) - v(ix, iz + 1)) * sx;
+  return top + (bot - top) * sz;
+}
+/** Tiles that get soft patches (drifts, clover, worn grass, leaves): open natural ground. */
+const PATCHY = new Set<number>([Tile.GRASS, Tile.PARK, Tile.LOT, Tile.FOREST, Tile.SNOW, Tile.DIRT]);
+const PATCH_COLORS: Record<Season, string[]> = {
+  spring: ['#9ad870', '#78c052', '#b2dd84'],
+  summer: ['#6fb54f', '#8fcf68', '#a3c56a'],
+  autumn: ['#bba14e', '#b08c45', '#a7a64f', '#c4a95a'],
+  winter: ['#f8fbfd', '#d5dfe9', '#e2e9f0'],
+};
+/** Flat upward hexagon (6 triangles) for ground patches. */
+const FLAT6 = (() => {
+  const g = new THREE.CircleGeometry(0.5, 6).rotateX(-Math.PI / 2).toNonIndexed();
+  g.deleteAttribute('uv');
+  return g;
+})();
+/** Park ponds freeze over in winter (ice at the water surface, drawn with the ground; the rink is decor). */
+const ICE = '#d3e8f3';
 export function tileHeight(t: number): number {
   switch (t) {
     case Tile.WATER:
@@ -81,11 +114,18 @@ export interface ChunkMeta {
   walks: [number, number][];
   /** Bus stops: the road lane tile line (y for roads along X, x for roads along Y) and the bus's stop position. */
   stops: { axis: 'x' | 'y'; line: number; at: number }[];
-  /** Rotating parts (ferris wheels, carousels): own meshes with `userData.spin = { axis, speed, phase }`, turned by the world each frame. */
+  /**
+   * Animated parts, animated by the world each frame: rotating parts (ferris wheels, carousels) with
+   * `userData.spin = { axis, speed, phase }` (a carousel also carries its bobbing horses as an instanced child in
+   * `userData.horses`), and ride trains (roller coaster) as instanced meshes with `userData.ride` (a `Ride`).
+   */
   spinners: THREE.Object3D[];
 }
 
-/** One mesh per spinner (solid, with its bulbs as a child mesh on the night-glow material). */
+/**
+ * One mesh per spinner (solid, with its bulbs as a child mesh on the night-glow material; carousel horses as an
+ * instanced child), and one instanced mesh per ride holding every car of its trains. None of them is culled.
+ */
 export function spinnerMeshes(B: Batch, solid: THREE.Material, lit: THREE.Material, shadows: boolean): THREE.Object3D[] {
   const out: THREE.Object3D[] = [];
   for (const s of B.spinners ?? []) {
@@ -99,7 +139,27 @@ export function spinnerMeshes(B: Batch, solid: THREE.Material, lit: THREE.Materi
     mesh.userData.spin = { axis: s.axis, speed: s.speed, phase: (Math.abs(s.x * 1.7 + s.z * 2.3) % 6.283) };
     const lg = s.lit?.geometry();
     if (lg) mesh.add(new THREE.Mesh(lg, lit));
+    const hg = s.horses?.geo.geometry();
+    if (s.horses && hg) {
+      const n = s.horses.at.length / 4;
+      const h = new THREE.InstancedMesh(hg, solid, n);
+      h.castShadow = shadows;
+      h.frustumCulled = false;
+      for (let i = 0; i < n; i++) h.setColorAt(i, col(s.horses.coats[i]!));
+      h.userData.horses = s.horses;
+      mesh.add(h);
+      mesh.userData.horses = h;
+    }
     out.push(mesh);
+  }
+  for (const r of B.rides ?? []) {
+    const g = r.car.geometry();
+    if (!g) continue;
+    const m = new THREE.InstancedMesh(g, solid, r.trains * r.cars);
+    m.castShadow = shadows;
+    m.frustumCulled = false;
+    m.userData.ride = r;
+    out.push(m);
   }
   return out;
 }
@@ -151,6 +211,10 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   const occupied = new Set<number>();
   for (const b of d.buildings) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) occupied.add(hash2(x, y));
   const glow: [number, number, number][] = [];
+  const nova = isNovaChunk(d.cx, d.cy);
+  // block decoration is placed once per build; farm yards, tracks and ponds lie on bare soil
+  const decorItems = chunkDecorItems(d, gen.objects, statusOf);
+  const bare = bareFarmTiles(decorItems);
   const rowsX = new Set<number>();
   const colsY = new Set<number>();
   // wild land next to streets: a mountain band with tunnel portals where the roads end
@@ -174,11 +238,14 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
       const season = getSeason();
       let c = col(SEASON_GROUND[season][t] ?? TILE_COLORS[t] ?? '#ff00ff');
       const jitter = ((hv % 1000) / 1000 - 0.5) * 0.07;
+      const frozen = t === Tile.WATER && season === 'winter' && nova;
+      // slow drift on open ground and squares (no extra triangles)
+      if (PATCHY.has(t) || t === Tile.PLAZA || t === Tile.FARMLAND) c = tone(c, groundNoise(x, z) * (season === 'winter' ? 0.035 : 0.06));
       if (t === Tile.PLAZA) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
 
       else if (isWater(t) || t === Tile.BRIDGE) c = col('#3d6f7e');
       else c = tone(c, jitter);
-      if (t === Tile.FARMLAND && season !== 'winter') {
+      if (t === Tile.FARMLAND && season !== 'winter' && !bare.has(hv)) {
         ground.flat(x, z, x + 1, z + 1, h, tone(c, -0.08));
         for (let k = 0; k < 3; k++) ground.box(x + 0.06, h, z + 0.1 + k * 0.32, 0.88, 0.05, 0.16, k % 2 ? tone('#8fbf4a', jitter) : tone('#a7cc5a', jitter));
       } else if (t === Tile.SIDEWALK) {
@@ -189,6 +256,13 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
         if (run) run.x1 = x + 1;
         else run = { x0: x, x1: x + 1, z, h, c };
       } else ground.flat(x, z, x + 1, z + 1, h, c);
+      // soft patches: snow drifts and shadows, clover and worn grass, fallen leaves (one hexagon, ~1 tile in 7)
+      if (PATCHY.has(t) && (hv >>> 7) % 100 < 14) {
+        const pc = PATCH_COLORS[season];
+        const r1 = ((hv >>> 12) % 100) / 100;
+        const r2 = ((hv >>> 19) % 100) / 100;
+        ground.add(FLAT6, x + 0.3 + r1 * 0.4, h + 0.002, z + 0.3 + r2 * 0.4, 0.55 + r1 * 0.6, 1, 0.45 + r2 * 0.5, tone(pc[(hv >>> 3) % pc.length]!, jitter), r1 * 3);
+      }
       if (t === Tile.PLAZA) ground.flat(x + 0.05, z + 0.05, x + 0.95, z + 0.95, h + 0.002, tone(c, hv % 3 === 0 ? 0.07 : hv % 3 === 1 ? 0.02 : -0.04));
       const side = tone(c, -0.22);
       const nb: [number, number, number[][]][] = [
@@ -203,7 +277,8 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
         if (nh >= h || (t === Tile.SIDEWALK && nt === Tile.ROAD)) continue;
         ground.quad(...(q.map((p) => [p[0]!, p[1] === 0 ? nh : h, p[2]!]) as [number[], number[], number[], number[]]), side);
       }
-      if (isWater(t) || t === Tile.BRIDGE) B.water.flat(x, z, x + 1, z + 1, WATER_LEVEL, t === Tile.DEEP_WATER ? '#2f8fca' : '#47b0dc');
+      if (frozen) ground.flat(x, z, x + 1, z + 1, WATER_LEVEL, tone(ICE, jitter * 1.5));
+      else if (isWater(t) || t === Tile.BRIDGE) B.water.flat(x, z, x + 1, z + 1, WATER_LEVEL, t === Tile.DEEP_WATER ? '#2f8fca' : '#47b0dc');
       if (t === Tile.BRIDGE) {
         ground.box(x, 0.0, z, 1, 0.06, 1, '#a8835c');
         for (let k = 0; k < 4; k++) ground.box(x + 0.02 + k * 0.25, 0.06, z, 0.21, 0.005, 1, tone('#a8835c', k % 2 ? -0.06 : 0.04));
@@ -302,7 +377,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   }
 
   // ---- block decoration (fences, driveways, parked cars, terraces, containers, crops, lot fences): three/decor.ts
-  addBlockDecor(d, gen.objects, statusOf, B, ground, occupied, (x, y) => tileHeight(tileAt(x - X0, y - Z0)), opts.decor ?? decorLevel());
+  addBlockDecor(d, gen.objects, statusOf, B, ground, occupied, (x, y) => tileHeight(tileAt(x - X0, y - Z0)), opts.decor ?? decorLevel(), decorItems);
 
   // ---- plots for sale: corner stakes + a sign; a floating marker is animated by the scene
   for (const pl of d.plots) {

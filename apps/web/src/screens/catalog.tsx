@@ -6,7 +6,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as THREE from 'three';
 import { BUILDINGS } from '@parallel/shared';
-import { batchThumb, characterThumb, charKey, thumbnail } from '../game/thumbs';
+import { batchThumb, characterThumb, charKey, crowdThumb, thumbnail } from '../game/thumbs';
 import { TILE_COLORS } from '../game/three/chunk';
 import { bench, building, lamp, tree, vehicle, type Season } from '../game/three/models';
 import { NPC_LOOKS } from '../game/looks';
@@ -167,7 +167,7 @@ export function CatalogScreen() {
         {DECOR_SAMPLES.map(([label, it]) => (
           <Thumb key={label} k={`d:${label}`} label={label} sub={it.kind} make={batchThumb(`d:${label}`, (B) => decorSample(B, it), 'summer')} />
         ))}
-        {DECOR_SAMPLES.filter(([l]) => l === 'parked car' || l === 'cafe terrace' || l === 'shed' || l === 'hay bales').map(([label, it]) => (
+        {DECOR_SAMPLES.filter(([l]) => ['parked car', 'cafe terrace', 'shed', 'hay bales', 'barn', 'orchard tree', 'harvest corner', 'farm pond', 'crops', 'snowman / leaves / picnic', 'sled / birdhouse', 'Christmas tree / big bed', 'flower bed', 'lot for sale'].includes(l)).map(([label, it]) => (
           <Thumb key={`w:${label}`} k={`dw:${label}`} label={label} sub={t('catalog.winter')} make={batchThumb(`dw:${label}`, (B) => decorSample(B, it), 'winter')} />
         ))}
       </Section>
@@ -182,6 +182,9 @@ export function CatalogScreen() {
       <Section title={t('catalog.people')} cols={4}>
         {NPC_LOOKS.slice(0, 8).map((a, i) => (
           <Thumb key={i} k={charKey(a)} label={`#${i + 1}`} sub={`${a.hair} · ${a.top}`} make={characterThumb(a)} />
+        ))}
+        {(['walker', 'sitter', 'balloon', 'seller'] as const).map((kind, i) => (
+          <Thumb key={kind} k={`crowd:${kind}`} label={kind} sub="crowd" make={crowdThumb(kind, NPC_LOOKS[i + 2])} />
         ))}
       </Section>
       <Section title={t('catalog.ground')} cols={4}>

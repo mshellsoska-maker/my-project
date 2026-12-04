@@ -810,8 +810,9 @@ function park(c: Ctx, b: NovaBlock) {
       () => rng.next(),
     );
     if (t) {
-      const [dx, dy] = DIRS.find(([ddx, ddy]) => c.inside(t[0] + ddx, t[1] + ddy) && parkPathAt(b, t[0] + ddx, t[1] + ddy)) ?? [0, 1];
-      c.prop('bench', t[0], t[1], 0.5, 0.16, dx !== 0 ? 0 : 1, 0, 1);
+      const [dx] = DIRS.find(([ddx, ddy]) => c.inside(t[0] + ddx, t[1] + ddy) && parkPathAt(b, t[0] + ddx, t[1] + ddy)) ?? [0, 1];
+      // the bench's long side runs along the path
+      c.prop('bench', t[0], t[1], 0.5, 0.16, dx !== 0 ? 1 : 0, 0, 1);
     }
   }
   seasonal(c, b.buildings.length ? 3 : 4, (x, y) => (pathNear(x, y) ? 1 : 0));

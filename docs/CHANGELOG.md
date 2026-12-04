@@ -2,6 +2,40 @@
 
 ## Unreleased
 ### Added
+- Seasonal decoration so no district looks like a blank sheet (visual only, deterministic, no new draw calls):
+  - farms: a farmyard with a red barn (gable roof, X-braced doors, hayloft), a silo and the tractor; a dirt track
+    from the yard to a fence gate (tyre ruts in snow); a small pond (frozen in winter, reeds, jetty, ducks); an
+    orchard row (blossom in spring, fruit in summer/autumn, bare snowy branches in winter); harvest corners (seedling
+    trays, veg crates, pumpkins and apple crates, firewood under snow); irrigation lines with sprinklers. Winter
+    fields show dark furrows and stubble between thin snow ridges; hay stacks get tarps and round bales wrap in
+    white/green plastic.
+  - lots for sale: mown lawn stripes with a stepping-stone path (leaves in autumn, flowers in spring), saplings and
+    small firs, a "for sale" board (no text: green header, house pictogram, price strip) on every other lot, pink
+    surveyor stakes; in winter snow drifts, a trodden path, footprints, sled tracks, a snowman or a sled. Everything
+    on a lot is one item and disappears when a building stands on it.
+  - parks & squares: gravel footpaths (a ring and four spokes; trees keep off them), flower beds, benches along
+    paths, seasonal props (snowman / sled, leaf piles with a rake, birdhouse and tulips, picnic blanket); the pond
+    becomes an ice rink in winter (boards, skaters, scratches) and has lily pads, reeds and ducks otherwise; a
+    Christmas tree with gifts, glowing star, baubles and a light pool in winter (a big flower bed the rest of the
+    year) in pond-less parks and on squares; string lights glow in park and square trees on winter nights.
+  - ground: slow colour drift (value noise) on lawns, snow, squares and fields plus soft patches (drifts, clover,
+    worn grass, leaves) on about one open tile in six; park ponds freeze over in winter.
+- Living amusement park and parks (decoration only, client-side):
+  - roller coaster trains (1 on Low, 2 on Medium/High, three cars with riders, hands up) run the track: slow chain
+    up the lift hill, gravity-ish speed down the drop, through the loop and over the camel hill, braking into the
+    station and waiting there 3 s. A train's place is a pure function of time (time table over a densely sampled
+    track, `placeRide()`), no per-frame allocation. The static trains were removed from the baked model.
+  - carousel horses bob up and down their poles while the carousel turns (odd and even horses in opposite phase).
+  - park visitors in the amusement park and in every park block: they stroll between free tiles (along the park
+    paths where there are some), stop to watch the rides or the pond, queue at the ferris wheel ticket booth (the
+    first one leaves every few seconds, others join), sit on benches; a balloon seller with a bunch of balloons
+    stands by the wheel and some visitors carry a balloon. Fewer of them late at night. Counts follow the quality
+    tier (amusement park 6 / 10 / 14 strollers + queue, other parks 2 / 4 / 6). They are anonymous scenery: no
+    names, no stats, never shown as players.
+- Ambient people (sidewalk walkers and park visitors) are drawn as one instanced crowd (`Crowd` in
+  `game/three/character.ts`): 6 draw calls for everyone instead of 5 per person, which brings the busiest High
+  views back under the 60-call budget. Crowd figures are simplified (no hats, glasses or backpacks; long hair is a
+  panel); players keep their full characters.
 - Rides: the ferris wheel, carousel and roller coaster can be ridden (`POST /rides/:buildingId`, card button
   "Ride · price · +energy"). The ticket (15–40 PC) goes to the city treasury through the ledger, the player gets
   4–8 energy back; up to 4 rides a day. No random rewards. The building card's travel button now says "Teleport".

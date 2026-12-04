@@ -164,3 +164,30 @@ All three tiers are inside the 150k / 60-call budgets again. (three.js does not 
   the new districts — downtown 61,58 · 57,42 · 74,57, park 42,57, villas 9,57 — main-pass triangles / draw calls:
   Low 77–102k / 22–36, Medium 103–113k / 30–52, High 113–125k / 34–47 (budgets 150k / 60). A first version measured up to 178k on High; balconies on towers were slimmed (slab +
   rail), bulbs became octahedra, track segments and the coaster spine / inner wheel rings are tier-dependent.
+
+## Rides, park visitors and the instanced crowd (2026-12-04)
+- **Instanced crowd** (`Crowd`, `game/three/character.ts`): every ambient person (sidewalk walkers and park
+  visitors) is drawn by 6 instanced meshes in total (body, head, hair, legs, arms, balloons), whatever their number.
+  Before, each walker was 5 meshes (5 draw calls), up to 30 calls for six walkers on screen on High; at the
+  amusement park High measured 60–69 calls before this change. Only people on screen are written to the instance
+  buffers (a projection test per person), so off-screen people cost neither triangles nor vertices. A figure is
+  216 triangles (240 with long hair), a balloon 104. Capacity 240 people / 64 balloons, allocated once.
+- **Coaster trains**: one instanced mesh per coaster (all cars of all trains, +1 draw call); 136 triangles per
+  car × 3 cars × 1 train (Low) or 2 trains (Medium/High) = 408 / 816 triangles. Removing the baked trains saved
+  96 / 196 / 196 static triangles (the coaster is now 1396 / 1966 / 2894 static).
+- **Carousel horses**: one instanced child mesh per carousel (+1 draw call each); 60 (Low, Medium) / 96 (High)
+  triangles per horse × 6 / 8 / 8. The carousel spinner without horses is 620 / 860 / 860.
+- CPU (browser, SwiftShader, 1000 iterations): `updateParkLife()` (visitor steps + crowd buffers for 24 people on
+  Low / 64 on High) 0.022 / 0.042 ms per frame; `animateSpinner()` for all spinners, horses and trains of the loaded
+  chunks 0.003 / 0.006 ms. Both allocation-free per frame (trains and horses are pure functions of time:
+  `placeRide()` / `placeHorses()` write straight into the instance matrices).
+- Measured in the browser (SwiftShader, Pixel 7 viewport, summer 13:00, default zoom, 6 samples after loading),
+  main-pass triangles / draw calls:
+
+  | Spot | Low | Medium | High |
+  |---|---|---|---|
+  | amusement park 42,57 | 70k / 36 | 94k / 37–39 | 108k / 41 |
+  | amusement park 40,58 | 70k / 36 | 96k / 38–39 | 140k / 48 |
+
+  At 40,58 on High the chunks themselves are 125k (block decor, facades); the crowd adds 6.6k, horses 1.5k, trains
+  0.8k. Real players standing in view still cost 5 meshes each (10 with the x-ray silhouette).
