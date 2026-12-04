@@ -1,10 +1,11 @@
 /** Turns one server chunk (tiles from the deterministic generator + buildings/plots from the API) into meshes. */
 import * as THREE from 'three';
 import { CHUNK_SIZE, GRID_PERIOD, Tile, WORLD_SEED, type BuildingDTO, type ChunkDTO, type ChunkStatus } from '@parallel/shared';
-import { generateChunk, roadLane } from '@parallel/world-generator';
+import { STREET_KINDS, generateChunk, roadLane, type StreetKind } from '@parallel/world-generator';
 import { Builder, col, hash2, tone } from './geo';
 import { SNOW, bench, building, getSeason, lamp, newBatch, tree, type Batch, type Season } from './models';
 import { buildMountains } from './tunnels';
+import { ROAD_NX, ROAD_NZ, ROAD_PX, ROAD_PZ, roadMarkings, sidewalkTile, signalMaterial, streetFurniture, type StreetCtx } from './street';
 
 const SEASON_GROUND: Record<Season, Partial<Record<number, string>>> = {
   spring: { [Tile.GRASS]: '#86cf5e', [Tile.PARK]: '#92d566', [Tile.FOREST]: '#68b450', [Tile.LOT]: '#a9d47c' },
@@ -23,7 +24,7 @@ export const TILE_COLORS: Record<number, string> = {
   [Tile.ROCK]: '#9a9893',
   [Tile.DIRT]: '#b98d5e',
   [Tile.ROAD]: '#4b515c',
-  [Tile.SIDEWALK]: '#c9ced6',
+  [Tile.SIDEWALK]: '#c3bcb0',
   [Tile.PLAZA]: '#e2d3b6',
   [Tile.PARK]: '#86cc5f',
   [Tile.LOT]: '#a7cf7c',
@@ -76,14 +77,22 @@ export interface ChunkMeta {
   roadsX: { y: number; lane: number; x0: number; x1: number }[];
   roadsY: { x: number; lane: number; y0: number; y1: number }[];
   walks: [number, number][];
+  /** Bus stops: the road lane tile line (y for roads along X, x for roads along Y) and the bus's stop position. */
+  stops: { axis: 'x' | 'y'; line: number; at: number }[];
 }
 
-/** Soft additive light pools under street lamps (one quad each, with UVs for the radial texture). */
-function glowGeometry(spots: [number, number, number][]) {
+/**
+ * Soft additive light pools under street lamps and in front of lit shops/doors (one quad each, with UVs for
+ * the radial texture and a vertex colour for the tint).
+ */
+const LAMP_POOL = '#ffad55';
+function glowGeometry(spots: [number, number, number, string?][]) {
   if (!spots.length) return null;
   const pos: number[] = [];
   const uv: number[] = [];
-  for (const [x, z, r] of spots) {
+  const cl: number[] = [];
+  for (const [x, z, r, tint] of spots) {
+    const c = col(tint ?? LAMP_POOL);
     const y = 0.085;
     const v = [
       [x - r, y, z - r, 0, 0],
@@ -94,11 +103,13 @@ function glowGeometry(spots: [number, number, number][]) {
     for (const i of [0, 1, 2, 0, 2, 3]) {
       pos.push(v[i]![0]!, v[i]![1]!, v[i]![2]!);
       uv.push(v[i]![3]!, v[i]![4]!);
+      cl.push(c.r, c.g, c.b);
     }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3));
   g.computeBoundingSphere();
   return g;
 }
@@ -109,7 +120,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   const Z0 = d.cy * CHUNK_SIZE;
   const ground = new Builder();
   const B: Batch = newBatch();
-  const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [] };
+  const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [], stops: [] };
   const tileAt = (lx: number, ly: number) => (lx < 0 || ly < 0 || lx >= CHUNK_SIZE || ly >= CHUNK_SIZE ? -1 : gen.tiles[ly * CHUNK_SIZE + lx]!);
   const occupied = new Set<number>();
   for (const b of d.buildings) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) occupied.add(hash2(x, y));
@@ -130,13 +141,17 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
       const season = getSeason();
       let c = col(SEASON_GROUND[season][t] ?? TILE_COLORS[t] ?? '#ff00ff');
       const jitter = ((hv % 1000) / 1000 - 0.5) * 0.07;
-      if (t === Tile.PLAZA || t === Tile.SIDEWALK) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
+      if (t === Tile.PLAZA) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
       else if (t === Tile.ROAD) c = tone(c, jitter * 0.4);
       else if (isWater(t) || t === Tile.BRIDGE) c = col('#3d6f7e');
       else c = tone(c, jitter);
       if (t === Tile.FARMLAND && season !== 'winter') {
         ground.flat(x, z, x + 1, z + 1, h, tone(c, -0.08));
         for (let k = 0; k < 3; k++) ground.box(x + 0.06, h, z + 0.1 + k * 0.32, 0.88, 0.05, 0.16, k % 2 ? tone('#8fbf4a', jitter) : tone('#a7cc5a', jitter));
+      } else if (t === Tile.SIDEWALK) {
+        // streets (street.ts): pavers + raised curbs toward the road
+        const isRoad = (nx: number, ny: number) => tileAt(nx, ny) === Tile.ROAD;
+        sidewalkTile(ground, x, z, h, (isRoad(lx + 1, ly) ? ROAD_PX : 0) | (isRoad(lx - 1, ly) ? ROAD_NX : 0) | (isRoad(lx, ly + 1) ? ROAD_PZ : 0) | (isRoad(lx, ly - 1) ? ROAD_NZ : 0), season, hv);
       } else ground.flat(x, z, x + 1, z + 1, h, c);
       if (t === Tile.PLAZA) ground.flat(x + 0.05, z + 0.05, x + 0.95, z + 0.95, h + 0.002, tone(c, hv % 3 === 0 ? 0.07 : hv % 3 === 1 ? 0.02 : -0.04));
       const side = tone(c, -0.22);
@@ -149,7 +164,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
       for (const [nx, ny, q] of nb) {
         const nt = tileAt(nx, ny);
         const nh = nt === -1 ? Math.min(h, 0) : nt === Tile.BRIDGE ? tileHeight(Tile.WATER) : tileHeight(nt);
-        if (nh >= h) continue;
+        if (nh >= h || (t === Tile.SIDEWALK && nt === Tile.ROAD)) continue;
         ground.quad(...(q.map((p) => [p[0]!, p[1] === 0 ? nh : h, p[2]!]) as [number[], number[], number[], number[]]), side);
       }
       if (isWater(t) || t === Tile.BRIDGE) B.water.flat(x, z, x + 1, z + 1, WATER_LEVEL, t === Tile.DEEP_WATER ? '#2f8fca' : '#47b0dc');
@@ -266,7 +281,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   add(B.lit.geometry(), M.lit, false, false);
   add(B.water.geometry(), M.water, false, true, 1);
   add(B.glass.geometry(), M.glass, false, false, 2);
-  const gg = glowGeometry(glow);
+  const gg = glowGeometry([...glow, ...(B.pools ?? [])]);
   if (gg) add(gg, M.glow, false, false, 3);
   return meta;
 }

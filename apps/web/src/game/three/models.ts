@@ -212,16 +212,6 @@ function parapet(b: Builder, box: Box, y: number, color: THREE.Color | string, h
   b.box(box.x1 - t, y, box.z0, t, h, box.z1 - box.z0, color);
 }
 
-function roofStuff(b: Builder, box: Box, y: number, r: () => number, n = 2) {
-  for (let k = 0; k < n; k++) {
-    const w = 0.18 + r() * 0.12;
-    const x = box.x0 + 0.15 + r() * (box.x1 - box.x0 - 0.3 - w);
-    const z = box.z0 + 0.15 + r() * (box.z1 - box.z0 - 0.3 - w);
-    b.box(x, y, z, w, 0.12, w * 0.8, '#c3c8cf');
-    b.box(x + 0.03, y + 0.12, z + 0.03, w - 0.06, 0.015, w * 0.8 - 0.06, '#8e959e');
-  }
-}
-
 // ---------------- facade kit (signs, awnings, canopies, balconies, rooftops) ----------------
 const DARK = '#2a2f38';
 const FLOWERS = ['#ff6fae', '#ffd23f', '#ff8a3d', '#e04848', '#b04cff'];
@@ -387,13 +377,13 @@ function awning(B: Batch, face: Face, box: Box, u0: number, u1: number, y: numbe
 }
 
 /** Flat entrance canopy with a warm downlight and a light pool in front. */
-function canopy(B: Batch, face: Face, box: Box, u: number, y: number, w: number, depth: number, c: THREE.Color | string, posts = false) {
+function canopy(B: Batch, face: Face, box: Box, u: number, y: number, w: number, depth: number, c: THREE.Color | string, groundY?: number) {
   fadd(B.solid, 'box', face, box, u, depth / 2, y + 0.02, w, 0.04, depth, c);
   fadd(glowOn(B, 1.1), 'box', face, box, u, depth / 2, y - 0.002, w * 0.6, 0.01, depth * 0.5, '#fff1d6');
-  if (posts && DETAIL > 0)
+  if (groundY !== undefined && DETAIL > 0)
     for (const s of [-1, 1]) {
       const [x, z] = facePt(face, box, u + s * (w / 2 - 0.03), depth - 0.03);
-      B.solid.box(x - 0.015, y - (y - 0.03), z - 0.015, 0.03, y - 0.03, 0.03, FRAME);
+      B.solid.box(x - 0.015, groundY, z - 0.015, 0.03, y - groundY, 0.03, FRAME);
     }
   pool(B, face, box, u, depth + 0.25, 0.85, '#ffc98a');
 }
@@ -572,7 +562,8 @@ function fountainModel(B: Batch, cx: number, cz: number, y: number, r0: number) 
 
 /**
  * Bakes one building. Coordinates are world tiles (x→X, y→Z). Returns the picking box height.
- * Faces toward +x/+z are the ones the camera sees, so doors and shopfronts go there.
+ * Faces toward +x/+z are the ones the camera sees, so doors, shopfronts and signs go there.
+ * Everything is deterministic per (type, variant, level, position): the same building always looks the same.
  */
 export function building(B: Batch, type: string, variant: number, level: number, construction: boolean, bx: number, bz: number, y0 = 0.03) {
   const def = getBuilding(type);
@@ -586,6 +577,8 @@ export function building(B: Batch, type: string, variant: number, level: number,
   const inset = style === 'garden' || style === 'fountain' || style === 'statue' ? 0.04 : 0.14;
   const box: Box = { x0: bx + inset, z0: bz + inset, x1: bx + w - inset, z1: bz + d - inset };
   const S = B.solid;
+  const lenZ = box.x1 - box.x0;
+  const lenX = box.z1 - box.z0;
 
   if (construction) {
     const h = Math.max(0.5, floors * FLOOR * 0.55);
@@ -610,6 +603,9 @@ export function building(B: Batch, type: string, variant: number, level: number,
     S.box(cx - 0.12, y0 + ch - 0.2, cz - 0.1, 0.24, 0.2, 0.2, '#e8e2d6');
     S.box(cx + 1.4, y0 + ch - 0.9, cz - 0.005, 0.01, 0.9, 0.01, '#333');
     S.box(cx + 1.33, y0 + ch - 1.0, cz - 0.07, 0.14, 0.1, 0.14, '#c0392b');
+    // a red warning light on the jib tip
+    glowOn(B, 1.6).add('ico0', cx + 1.66, y0 + ch + 0.12, cz, 0.06, 0.06, 0.06, '#ff4a3a');
+    mark(B, 0, -1);
     return buildingHeight(type, level, true);
   }
 
@@ -624,7 +620,10 @@ export function building(B: Batch, type: string, variant: number, level: number,
     }
     case 'fountain': {
       S.box(box.x0, y0, box.z0, box.x1 - box.x0, 0.03, box.z1 - box.z0, '#e6dcc8');
-      fountainModel(B, (box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, y0, Math.min(w, d) * 0.38);
+      const cx = (box.x0 + box.x1) / 2;
+      const cz = (box.z0 + box.z1) / 2;
+      fountainModel(B, cx, cz, y0, Math.min(w, d) * 0.38);
+      B.pools?.push([cx, cz, Math.min(w, d) * 0.6, '#7fd8ff']);
       break;
     }
     case 'statue': {
@@ -638,6 +637,9 @@ export function building(B: Batch, type: string, variant: number, level: number,
       S.add('ico1', cx, y0 + 1.0, cz, 0.14, 0.15, 0.14, gold);
       S.box(cx + 0.05, y0 + 0.85, cz - 0.02, 0.05, 0.35, 0.05, gold);
       S.add('octa', cx + 0.075, y0 + 1.25, cz, 0.1, 0.14, 0.1, '#ffe08a');
+      // floodlights at the plinth corners
+      for (const [sx, sz] of [[0.28, 0.28], [-0.28, 0.28], [0.28, -0.28]]) glowOn(B, 1.2).add('box', cx + sx! - 0.03, y0 + 0.11, cz + sz! - 0.03, 0.06, 0.03, 0.06, '#fff1d0');
+      B.pools?.push([cx, cz, 0.95, '#ffd59a']);
       break;
     }
     case 'house':
@@ -648,23 +650,52 @@ export function building(B: Batch, type: string, variant: number, level: number,
       S.box(box.x0, y0 + 0.08, box.z0, box.x1 - box.x0, H - 0.08, box.z1 - box.z0, wl);
       const roof = style === 'farm' ? '#5b4334' : ROOFS[(variant + level) % ROOFS.length]!;
       gable(S, box, y0 + H, 0.5, roof, wl);
-      windows(B, '+z', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.6 });
-      windows(B, '+x', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.6 });
-      windows(B, '-z', box, y0 + 0.05, floors, r, { perTile: 1.3 });
-      windows(B, '-x', box, y0 + 0.05, floors, r, { perTile: 1.3 });
       if (style === 'farm') {
-        faceRect(S, '+z', box, (box.x1 - box.x0) / 2 - 0.25, (box.x1 - box.x0) / 2 + 0.25, y0 + 0.08, y0 + 0.55, '#f1ede6', 0.014);
-        faceRect(S, '+z', box, (box.x1 - box.x0) / 2 - 0.21, (box.x1 - box.x0) / 2 + 0.21, y0 + 0.08, y0 + 0.5, '#7c3328', 0.018);
+        windows(B, '+z', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.6, skip: (f, u) => f === 0 && Math.abs(u - lenZ / 2) < 0.4 });
+        windows(B, '+x', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.6 });
+        const u = lenZ / 2;
+        faceRect(S, '+z', box, u - 0.25, u + 0.25, y0 + 0.08, y0 + 0.55, '#f1ede6', 0.014);
+        faceRect(S, '+z', box, u - 0.21, u + 0.21, y0 + 0.08, y0 + 0.5, '#7c3328', 0.018);
+        if (DETAIL > 0) {
+          // white X braces on the barn doors
+          fadd(S, 'box', '+z', box, u, 0.022, y0 + 0.29, 0.5, 0.035, 0.01, '#f1ede6', 0, 0.75);
+          fadd(S, 'box', '+z', box, u, 0.022, y0 + 0.29, 0.5, 0.035, 0.01, '#f1ede6', 0, -0.75);
+        }
+        fadd(glowOn(B, 1.2), 'box', '+z', box, u, 0.04, y0 + 0.62, 0.1, 0.05, 0.06, '#ffe2a8');
+        pool(B, '+z', box, u, 0.5, 0.9, '#ffbf70');
         S.add('cyl12', box.x1 + 0.05, y0 + 0.8, box.z0 + 0.3, 0.45, 1.6, 0.45, '#cfd4da');
         S.add('cap', box.x1 + 0.05, y0 + 1.6, box.z0 + 0.3, 0.47, 0.4, 0.47, '#8e959e');
       } else {
-        const u = (box.x1 - box.x0) * 0.3;
-        door(B, '+z', box, u, y0 + 0.08);
-        S.box(box.x0 + u - 0.2, y0, box.z1, 0.4, 0.06, 0.18, '#b0aaa0');
-        // chimney
-        S.box(box.x0 + (box.x1 - box.x0) * 0.7, y0 + H + 0.1, box.z0 + 0.2, 0.14, 0.5, 0.14, '#8a5a44');
-        // little front garden
+        const du = lenZ * (r() < 0.5 ? 0.3 : 0.7);
+        const shutter = r() < 0.65 ? SHUTTERS[(variant + bx) % SHUTTERS.length] : undefined;
+        windows(B, '+z', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.7, shutter, flowers: true, skip: (f, u) => f === 0 && Math.abs(u - du) < 0.3 });
+        windows(B, '+x', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.7, shutter, flowers: true });
+        door(B, '+z', box, du, y0 + 0.08, DOORS[(variant + bz) % DOORS.length]);
+        S.box(box.x0 + du - 0.2, y0, box.z1, 0.4, 0.06, 0.18, '#b0aaa0');
+        // porch roof on two posts, a porch light and its warm pool
+        const py = y0 + 0.08 + FLOOR * 0.88;
+        if (DETAIL > 0) {
+          fadd(S, 'box', '+z', box, du, 0.15, py, 0.5, 0.035, 0.32, tone(col(roof), -0.05), 0.18);
+          for (const s of [-1, 1]) fadd(S, 'box', '+z', box, du + s * 0.22, 0.27, (y0 + py) / 2, 0.03, py - y0, 0.03, FRAME);
+        }
+        fadd(glowOn(B, 1.3), 'box', '+z', box, du + 0.17, 0.025, y0 + 0.08 + FLOOR * 0.58, 0.04, 0.06, 0.04, '#ffd89a');
+        pool(B, '+z', box, du, 0.45, 0.75, '#ffb866');
+        // chimney with a cap, on the side away from the door
+        const chx = box.x0 + lenZ * (du < lenZ / 2 ? 0.72 : 0.22);
+        S.box(chx, y0 + H + 0.1, box.z0 + 0.2, 0.14, 0.5, 0.14, '#8a5a44');
+        S.box(chx - 0.02, y0 + H + 0.6, box.z0 + 0.18, 0.18, 0.04, 0.18, SEASON === 'winter' ? SNOW : '#5e3d2f');
+        if (style === 'cottage' && DETAIL > 0) {
+          // a second, slimmer chimney and a bench by the door
+          S.box(box.x0 + lenZ * 0.5, y0 + H + 0.1, box.z0 + 0.16, 0.1, 0.42, 0.1, '#9a6a52');
+          bench(S, box.x0 + du + (du < lenZ / 2 ? 0.45 : -0.45), box.z1 + 0.12, y0, true);
+        }
+        // little front garden and a mailbox
         tree(S, box.x1 + 0.02, box.z1 + 0.02, y0, 'bush', variant, 0.7);
+        if (DETAIL > 1) {
+          const mx = box.x0 + du + (du < lenZ / 2 ? -0.32 : 0.32);
+          S.box(mx - 0.01, y0, box.z1 + 0.06, 0.02, 0.2, 0.02, '#5a5f68');
+          S.box(mx - 0.04, y0 + 0.2, box.z1 + 0.02, 0.08, 0.06, 0.1, DOORS[(variant + 2) % DOORS.length]!);
+        }
       }
       break;
     }
@@ -674,40 +705,59 @@ export function building(B: Batch, type: string, variant: number, level: number,
         const z = box.z0 + 0.25 + k * ((box.z1 - box.z0 - 0.5) / 2);
         S.box(box.x0 + 0.15, y0 + 0.12, z - 0.06, box.x1 - box.x0 - 0.3, 0.06, 0.12, '#6a4f3a');
         for (let x = box.x0 + 0.25; x < box.x1 - 0.2; x += 0.22) S.add('ico0', x, y0 + 0.24, z, 0.14, 0.14, 0.14, '#4caf50', x);
+        // grow lights: pink-violet strips that glow through the glass at night
+        glowOn(B, 0.9).box(box.x0 + 0.2, y0 + H * 0.7, z - 0.02, box.x1 - box.x0 - 0.4, 0.02, 0.04, '#ff7ad9');
       }
       B.glass.box(box.x0, y0 + 0.12, box.z0, box.x1 - box.x0, H * 0.8, box.z1 - box.z0, '#cdf3ea');
       gable(B.glass, box, y0 + 0.12 + H * 0.8, 0.45, '#e2fbf4', '#cdf3ea');
+      B.pools?.push([(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, 1.5, '#d77cff']);
       break;
     }
     case 'shop':
     case 'cafe':
     case 'market': {
-      S.box(box.x0, y0, box.z0, box.x1 - box.x0, H, box.z1 - box.z0, wall);
-      S.box(box.x0 - 0.02, y0 + H - 0.06, box.z0 - 0.02, box.x1 - box.x0 + 0.04, 0.08, box.z1 - box.z0 + 0.04, tone(wall, -0.25));
+      const look = SHOP_LOOK[type] ?? { c: SHOP_COLORS[(variant + bx + bz) % SHOP_COLORS.length]!, icon: style === 'cafe' ? 'cup' : style === 'market' ? 'basket' : 'bag' };
+      const aw = look.c;
+      const showroom = type === 'car_dealer';
+      S.box(box.x0, y0, box.z0, lenZ, H, lenX, wall);
+      S.box(box.x0 - 0.02, y0 + H - 0.06, box.z0 - 0.02, lenZ + 0.04, 0.08, lenX + 0.04, tone(wall, -0.25));
       parapet(S, box, y0 + H, tone(wall, -0.15));
-      roofStuff(S, box, y0 + H, r, 1 + Math.floor(r() * 2));
-      // shopfronts on both visible faces
+      roofKit(B, box, y0 + H, r, showroom ? ['ac', 'solar', 'ac'] : r() < 0.5 ? ['ac', 'vent'] : ['ac', 'solar']);
+      // storefronts on both visible faces: lit while the shop is open (most close late at night)
+      const sfH = showroom ? FLOOR * 1.55 : FLOOR * 0.82;
+      const du = lenZ * (variant % 2 ? 0.28 : 0.5);
       for (const f of ['+z', '+x'] as Face[]) {
         const len = faceLen(f, box);
-        faceRect(B.lit, f, box, 0.12, len - 0.12, y0 + 0.06, y0 + FLOOR * 0.82, '#3d5873', 0.012);
-        for (let u = 0.12; u <= len - 0.1; u += (len - 0.24) / Math.max(1, Math.round(len * 1.5))) faceRect(S, f, box, u - 0.015, u + 0.015, y0 + 0.06, y0 + FLOOR * 0.82, '#2a2f38', 0.02);
+        mark(B, r(), 1.6);
+        faceRect(B.lit, f, box, 0.12, len - 0.12, y0 + 0.07, y0 + sfH, '#3d5873', 0.012);
+        faceRect(S, f, box, 0.1, len - 0.1, y0, y0 + 0.07, tone(aw, -0.45), 0.016);
+        const nm = Math.max(1, Math.round(len * 1.5));
+        for (let i = 0; i <= nm; i++) {
+          const u = 0.12 + (i / nm) * (len - 0.24);
+          if (f === '+z' && Math.abs(u - du) < 0.16) continue;
+          faceRect(S, f, box, u - 0.015, u + 0.015, y0 + 0.07, y0 + sfH, DARK, 0.02);
+        }
+        faceRect(S, f, box, 0.1, len - 0.1, y0 + sfH, y0 + sfH + 0.03, DARK, 0.02);
+        awning(B, f, box, 0.08, len - 0.08, y0 + sfH + 0.11, aw, showroom ? 0.26 : 0.32);
+        pool(B, f, box, len / 2, 0.6, Math.min(1.4, 0.45 + len * 0.35), '#ffc27a');
       }
-      if (floors > 1) {
-        windows(B, '+z', box, y0 + 0.05, floors, r, { skipGround: true });
-        windows(B, '+x', box, y0 + 0.05, floors, r, { skipGround: true });
+      // glass door with a dark frame and a step
+      faceRect(S, '+z', box, du - 0.14, du + 0.14, y0 + 0.07, y0 + FLOOR * 0.8, DARK, 0.022);
+      mark(B, r(), 1.6);
+      faceRect(B.lit, '+z', box, du - 0.11, du + 0.11, y0 + 0.08, y0 + FLOOR * 0.76, '#5b7d9e', 0.028);
+      faceRect(S, '+z', box, du + 0.06, du + 0.08, y0 + FLOOR * 0.3, y0 + FLOOR * 0.5, '#d9dde2', 0.032);
+      S.box(box.x0 + du - 0.18, y0, box.z1, 0.36, 0.04, 0.12, '#b0aaa0');
+      if (floors > 1 && !showroom) {
+        const glass = r() < 0.5 ? GLASS_DAY : '#6f8fb0';
+        windows(B, '+z', box, y0 + 0.05, floors, r, { skipGround: true, flowers: true, glass, skip: (_, u) => u > lenZ - 0.3 });
+        windows(B, '+x', box, y0 + 0.05, floors, r, { skipGround: true, flowers: true, glass });
       }
-      // awnings with stripes
-      const aw = ['#e04848', '#2f9b5c', '#2f7fd0', '#f08a24', '#8c5cf0'][variant % 5]!;
-      const ay = y0 + FLOOR * 0.92;
-      const n = Math.max(3, Math.round((box.x1 - box.x0) * 4));
-      const sl = (box.x1 - box.x0 - 0.1) / n;
-      for (let i = 0; i < n; i++) S.add('box', box.x0 + 0.05 + sl * (i + 0.5), ay, box.z1 + 0.13, sl, 0.03, 0.3, i % 2 ? '#f6f2ea' : aw, 0, -0.45);
-      const m = Math.max(3, Math.round((box.z1 - box.z0) * 4));
-      const sm = (box.z1 - box.z0 - 0.1) / m;
-      for (let i = 0; i < m; i++) S.add('box', box.x1 + 0.13, ay, box.z0 + 0.05 + sm * (i + 0.5), 0.3, 0.03, sm, i % 2 ? '#f6f2ea' : aw, 0, 0, 0.45);
-      // glowing sign
-      B.lit.box(box.x0 + (box.x1 - box.x0) * 0.25, y0 + H + 0.08, box.z1 - 0.06, (box.x1 - box.x0) * 0.5, 0.16, 0.05, '#ffffff');
-      S.box(box.x0 + (box.x1 - box.x0) * 0.25 - 0.02, y0 + H + 0.06, box.z1 - 0.08, (box.x1 - box.x0) * 0.5 + 0.04, 0.2, 0.03, aw);
+      // main sign standing on the parapet + a blade sign at the corner (multi-floor shops)
+      const sw = Math.min(lenZ * 0.66, 1.3);
+      for (const s of [-1, 1]) fadd(S, 'box', '+z', box, lenZ / 2 + s * sw * 0.35, -0.04, y0 + H + 0.06, 0.03, 0.12, 0.03, DARK);
+      signBoard(B, '+z', box, lenZ / 2, y0 + H + 0.2, sw, 0.26, aw, look.icon, -0.08);
+      if (lenX > 2) signBoard(B, '+x', box, lenX / 2, y0 + H + 0.2, Math.min(lenX * 0.5, 1.1), 0.24, aw, look.icon, -0.08);
+      if (floors > 1 && !showroom && DETAIL > 0) bladeSign(B, box, lenZ - 0.1, y0 + FLOOR * 1.55, aw, look.icon);
       if (style === 'cafe') {
         for (let k = 0; k < 2; k++) {
           const tx = box.x0 + 0.35 + k * 0.6;
@@ -717,6 +767,33 @@ export function building(B: Batch, type: string, variant: number, level: number,
           S.add('cyl6', tx, y0 + 0.4, tz, 0.02, 0.32, 0.02, '#3a3f4a');
           S.add('cone8', tx, y0 + 0.6, tz, 0.5, 0.14, 0.5, k ? aw : '#f6f2ea');
         }
+        if (DETAIL > 1) {
+          // string lights along the awning edge on the +x side
+          const nb = Math.max(4, Math.round(lenX * 4));
+          for (let i = 0; i < nb; i++) fadd(glowOn(B, 1.4), 'ico0', '+x', box, 0.15 + (i / (nb - 1)) * (lenX - 0.3), 0.3, y0 + sfH - 0.05 - (i % 2) * 0.025, 0.045, 0.045, 0.045, '#ffd27a');
+        }
+      } else if (style === 'market' && DETAIL > 0) {
+        // produce crates in front of the stalls
+        const fruit = ['#e8402f', '#f5a623', '#7cc243', '#ffd23f', '#8c4fd0'];
+        const nc = Math.max(2, Math.floor(lenZ / 0.6));
+        for (let i = 0; i < nc; i++) {
+          const u = 0.35 + (i / Math.max(1, nc - 1)) * (lenZ - 0.7);
+          if (Math.abs(u - du) < 0.3) continue;
+          fadd(S, 'box', '+z', box, u, 0.2, y0 + 0.08, 0.34, 0.16, 0.22, '#b07d48');
+          for (let k = 0; k < 3; k++) fadd(S, 'ico0', '+z', box, u - 0.1 + k * 0.1, 0.2, y0 + 0.19, 0.1, 0.08, 0.14, fruit[(i + k + variant) % fruit.length]!);
+        }
+      } else if (showroom && DETAIL > 0) {
+        // a car on display in front and two flags
+        const [cx, cz] = facePt('+z', box, lenZ * 0.62, 0.32);
+        S.box(cx - 0.42, y0, cz - 0.24, 0.84, 0.04, 0.48, '#d9dde2');
+        S.box(cx - 0.34, y0 + 0.09, cz - 0.17, 0.68, 0.14, 0.34, aw);
+        S.box(cx - 0.18, y0 + 0.23, cz - 0.15, 0.36, 0.12, 0.3, '#2b3d52');
+        for (const ox of [-0.21, 0.21]) for (const oz of [-0.17, 0.17]) S.add('cyl8', cx + ox, y0 + 0.11, cz + oz, 0.15, 0.06, 0.15, '#1d2027', 0, Math.PI / 2);
+        for (const fz of [0.25, lenX - 0.25]) {
+          const [fx, fzz] = facePt('+x', box, fz, 0.22);
+          S.box(fx - 0.012, y0, fzz - 0.012, 0.024, 1.0, 0.024, '#d0d4da');
+          S.box(fx - 0.005, y0 + 0.72, fzz, 0.01, 0.26, 0.2, fz < 1 ? aw : '#f6f2ea');
+        }
       }
       break;
     }
@@ -725,14 +802,20 @@ export function building(B: Batch, type: string, variant: number, level: number,
       S.box(box.x0, y0, box.z0, box.x1 - box.x0, H, box.z1 - box.z0, wall);
       for (let u = 0.1; u < box.x1 - box.x0; u += 0.16) faceRect(S, '+z', box, u, u + 0.02, y0, y0 + H, tone(wall, -0.1), 0.006);
       for (let u = 0.1; u < box.z1 - box.z0; u += 0.16) faceRect(S, '+x', box, u, u + 0.02, y0, y0 + H, tone(wall, -0.1), 0.006);
-      // roller doors + small windows
+      // roller doors with a work lamp over each + small windows
       const dn = Math.max(1, Math.floor((box.x1 - box.x0) / 0.9));
+      const stripe = SHOP_LOOK[type]?.c ?? (style === 'industrial' ? '#e2b13c' : '#3a6ea5');
       for (let i = 0; i < dn; i++) {
         const u = ((i + 0.5) / dn) * (box.x1 - box.x0);
         faceRect(S, '+z', box, u - 0.24, u + 0.24, y0, y0 + 0.5, '#8e959e', 0.014);
         for (let k = 1; k < 6; k++) faceRect(S, '+z', box, u - 0.24, u + 0.24, y0 + k * 0.083, y0 + k * 0.083 + 0.01, '#6f767f', 0.016);
+        faceRect(S, '+z', box, u - 0.28, u + 0.28, y0 + 0.5, y0 + 0.54, stripe, 0.018);
+        fadd(glowOn(B, 1.2), 'box', '+z', box, u, 0.05, y0 + 0.6, 0.12, 0.03, 0.07, '#fff2d0');
+        pool(B, '+z', box, u, 0.45, 0.8, '#ffe2b0');
       }
       windows(B, '+x', box, y0 + H - FLOOR - 0.05, 1, r, { perTile: 1.2, sill: false, litShare: 0.4 });
+      // company sign on the side
+      signBoard(B, '+x', box, lenX / 2, y0 + 0.34, Math.min(lenX * 0.55, 1.2), 0.24, stripe, style === 'industrial' ? 'gear' : SHOP_LOOK[type]?.icon ?? 'crate', 0);
       if (style === 'industrial') {
         const n = Math.max(2, Math.round(box.x1 - box.x0));
         const sw = (box.x1 - box.x0) / n;
@@ -742,7 +825,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
           S.tri([x0, top, box.z1], [x0 + sw, top, box.z1], [x0 + sw, top + 0.3, box.z1], '#9aa1ab');
           S.tri([x0 + sw, top, box.z0], [x0, top, box.z0], [x0 + sw, top + 0.3, box.z0], '#9aa1ab');
           S.quad([x0, top, box.z1], [x0 + sw, top + 0.3, box.z1], [x0 + sw, top + 0.3, box.z0], [x0, top, box.z0], '#a3aab4');
-          B.lit.quad([x0 + sw, top, box.z0], [x0 + sw, top + 0.3, box.z0], [x0 + sw, top + 0.3, box.z1], [x0 + sw, top, box.z1], '#7fb3d8');
+          mark(B, r(), 0.8).quad([x0 + sw, top, box.z0], [x0 + sw, top + 0.3, box.z0], [x0 + sw, top + 0.3, box.z1], [x0 + sw, top, box.z1], '#7fb3d8');
         }
         S.flat(box.x0, box.z0, box.x1, box.z1, y0 + H + 0.001, '#8d949e');
         const cx = box.x1 - 0.35;
@@ -750,9 +833,10 @@ export function building(B: Batch, type: string, variant: number, level: number,
         S.add('cyl12', cx, y0 + H + 0.7, cz, 0.24, 1.4, 0.24, '#b55a46');
         S.add('cyl12', cx, y0 + H + 1.25, cz, 0.25, 0.1, 0.25, '#f2f2f2');
         S.add('cyl12', cx, y0 + H + 0.85, cz, 0.25, 0.1, 0.25, '#f2f2f2');
+        glowOn(B, 1.6).add('ico0', cx, y0 + H + 1.43, cz, 0.06, 0.06, 0.06, '#ff4a3a');
       } else {
         S.box(box.x0 - 0.04, y0 + H, box.z0 - 0.04, box.x1 - box.x0 + 0.08, 0.06, box.z1 - box.z0 + 0.08, '#8d949e');
-        roofStuff(S, box, y0 + H + 0.06, r, 2);
+        roofKit(B, box, y0 + H + 0.06, r, ['vent', 'ac', 'solar', 'vent'], '#a7aeb8');
         S.box(box.x0 + 0.1, y0, box.z1, box.x1 - box.x0 - 0.2, 0.14, 0.22, '#9b958c');
         for (let k = 0; k < 3; k++) S.box(box.x0 + 0.2 + k * 0.28, y0 + 0.14, box.z1 + 0.04, 0.22, 0.16, 0.16, k % 2 ? '#b0835a' : '#c49a6c');
       }
@@ -761,77 +845,84 @@ export function building(B: Batch, type: string, variant: number, level: number,
     case 'station': {
       S.box(box.x0 + 0.2, y0, box.z0 + 0.2, box.x1 - box.x0 - 0.4, H, box.z1 - box.z0 - 0.4, wall);
       const inner = { x0: box.x0 + 0.2, z0: box.z0 + 0.2, x1: box.x1 - 0.2, z1: box.z1 - 0.2 };
-      windows(B, '+z', inner, y0 + 0.05, floors, r, { perTile: 2, litShare: 0.8 });
-      windows(B, '+x', inner, y0 + 0.05, floors, r, { perTile: 2, litShare: 0.8 });
+      windows(B, '+z', inner, y0 + 0.05, floors, r, { perTile: 2, litShare: 1 });
+      windows(B, '+x', inner, y0 + 0.05, floors, r, { perTile: 2, litShare: 1 });
       const o = 0.05;
       S.box(box.x0 - o, y0 + H + 0.08, box.z0 - o, box.x1 - box.x0 + 2 * o, 0.08, box.z1 - box.z0 + 2 * o, '#3d7fc4');
+      glowOn(B, 0.9).box(box.x0 + 0.1, y0 + H + 0.07, box.z0 + 0.1, box.x1 - box.x0 - 0.2, 0.01, box.z1 - box.z0 - 0.2, '#fff1d6');
       for (const [x, z] of [[box.x0, box.z0], [box.x1 - 0.06, box.z0], [box.x0, box.z1 - 0.06], [box.x1 - 0.06, box.z1 - 0.06]]) S.box(x!, y0, z!, 0.06, H + 0.08, 0.06, '#e6e8ec');
       S.add('cyl12', (box.x0 + box.x1) / 2, y0 + H + 0.35, box.z1 - 0.1, 0.36, 0.04, 0.36, '#f4f4f6', 0, Math.PI / 2);
-      B.lit.add('cyl12', (box.x0 + box.x1) / 2, y0 + H + 0.35, box.z1 - 0.07, 0.3, 0.02, 0.3, '#fffbe8', 0, Math.PI / 2);
+      glowOn(B, 1).add('cyl12', (box.x0 + box.x1) / 2, y0 + H + 0.35, box.z1 - 0.07, 0.3, 0.02, 0.3, '#fffbe8', 0, Math.PI / 2);
+      B.pools?.push([(box.x0 + box.x1) / 2, (box.z0 + box.z1) / 2, Math.min(lenZ, lenX) * 0.75, '#ffd9a0']);
       break;
     }
     default: {
       // apartment, tower, office, civic, bank
       const glass = style === 'tower' || style === 'office';
       const civic = style === 'civic' || style === 'bank';
+      const homes = def?.category === 'residential';
       if (glass) {
-        // stone podium + glass shaft with floor bands
-        S.box(box.x0 - 0.04, y0, box.z0 - 0.04, box.x1 - box.x0 + 0.08, FLOOR, box.z1 - box.z0 + 0.08, '#d8d2c6');
-        faceRect(B.lit, '+z', { ...box, z1: box.z1 + 0.04 }, 0.2, box.x1 - box.x0 - 0.2, y0 + 0.05, y0 + FLOOR * 0.8, '#3d5873');
-        faceRect(B.lit, '+x', { ...box, x1: box.x1 + 0.04 }, 0.2, box.z1 - box.z0 - 0.2, y0 + 0.05, y0 + FLOOR * 0.8, '#3d5873');
+        // stone podium (lit lobby) + glass shaft with floor bands
+        S.box(box.x0 - 0.04, y0, box.z0 - 0.04, lenZ + 0.08, FLOOR, lenX + 0.08, '#d8d2c6');
+        mark(B, r(), 2.2);
+        faceRect(B.lit, '+z', { ...box, z1: box.z1 + 0.04 }, 0.2, lenZ - 0.2, y0 + 0.05, y0 + FLOOR * 0.8, '#3d5873');
+        faceRect(B.lit, '+x', { ...box, x1: box.x1 + 0.04 }, 0.2, lenX - 0.2, y0 + 0.05, y0 + FLOOR * 0.8, '#3d5873');
+        const pod = { x0: box.x0 - 0.04, z0: box.z0 - 0.04, x1: box.x1 + 0.04, z1: box.z1 + 0.04 };
+        canopy(B, '+z', pod, (lenZ + 0.08) / 2, y0 + FLOOR * 0.86, Math.min(1, lenZ * 0.45), 0.38, '#eef0f2');
+        if (!homes) signBoard(B, '+x', pod, (lenX + 0.08) / 2, y0 + FLOOR * 0.92 + 0.06, Math.min(lenX * 0.55, 1.1), 0.2, SHOP_COLORS[(variant + 2) % SHOP_COLORS.length]!, 'ring', 0);
         const tierH = style === 'tower' ? H * 0.72 : H;
-        S.box(box.x0, y0 + FLOOR, box.z0, box.x1 - box.x0, tierH - FLOOR, box.z1 - box.z0, tone(wall, -0.05));
-        for (let f = 1; f < Math.round(tierH / FLOOR); f++) {
-          const yy = y0 + f * FLOOR;
-          for (const fc of ['+z', '+x', '-z', '-x'] as Face[]) {
-            const len = faceLen(fc, box);
-            const n = Math.max(2, Math.round(len * 3));
+        const shaft = tone(wall, -0.05);
+        S.box(box.x0, y0 + FLOOR, box.z0, lenZ, tierH - FLOOR, lenX, shaft);
+        const fins = !homes && r() < 0.5;
+        const occ = homes ? 1.1 : 0.85;
+        const rows = Math.round(tierH / FLOOR);
+        for (const fc of ['+z', '+x'] as Face[]) {
+          const len = faceLen(fc, box);
+          const n = Math.max(2, Math.round(len * 3));
+          for (let f = 1; f < rows; f++) {
+            const yy = y0 + f * FLOOR;
             for (let i = 0; i < n; i++) {
-              const on = r() < 0.5;
-              faceRect(on ? B.lit : S, fc, box, (i / n) * len + 0.025, ((i + 1) / n) * len - 0.025, yy + 0.06, yy + FLOOR - 0.05, on ? '#2c4563' : tone(wall, 0.25));
+              const key = r();
+              faceRect(mark(B, key, occ), fc, box, (i / n) * len + 0.025, ((i + 1) / n) * len - 0.025, yy + 0.06, yy + FLOOR - 0.05, key < 0.5 ? '#2c4563' : tone(wall, 0.25));
             }
+            // residential towers: balconies on every other floor, alternating columns
+            if (homes && f % 2 === 0)
+              for (let i = (f / 2 + variant) % 2; i < n; i += 2) balcony(B, fc, box, ((i + 0.5) / n) * len, yy + 0.02, len / n - 0.06, '#eef0f2', tone(wall, 0.35), r() < 0.3);
           }
+          if (fins && DETAIL > 0) for (let i = 1; i < n; i++) fadd(S, 'box', fc, box, (i / n) * len, 0.04, y0 + (FLOOR + tierH) / 2, 0.035, tierH - FLOOR, 0.08, tone(wall, -0.3));
         }
         let top = y0 + tierH;
         if (style === 'tower') {
           const t2 = { x0: box.x0 + 0.25, z0: box.z0 + 0.25, x1: box.x1 - 0.25, z1: box.z1 - 0.25 };
           const h2 = H * 0.28 + 0.8;
           S.box(t2.x0, top, t2.z0, t2.x1 - t2.x0, h2, t2.z1 - t2.z0, tone(wall, -0.1));
+          parapet(S, box, top, '#7f8c99', 0.06, 0.04);
+          roofKit(B, { x0: box.x0, z0: box.z0, x1: box.x1, z1: t2.z0 + 0.1 }, top, r, ['ac', 'ac']);
           for (let f = 0; f < Math.round(h2 / FLOOR); f++)
             for (const fc of ['+z', '+x'] as Face[]) {
               const len = faceLen(fc, t2);
-              const on = r() < 0.6;
-              faceRect(on ? B.lit : S, fc, t2, 0.04, len - 0.04, top + f * FLOOR + 0.06, top + (f + 1) * FLOOR - 0.05, on ? '#2c4563' : tone(wall, 0.25));
+              const key = r();
+              faceRect(mark(B, key, occ), fc, t2, 0.04, len - 0.04, top + f * FLOOR + 0.06, top + (f + 1) * FLOOR - 0.05, key < 0.6 ? '#2c4563' : tone(wall, 0.25));
             }
           top += h2;
           S.box((t2.x0 + t2.x1) / 2 - 0.02, top, (t2.z0 + t2.z1) / 2 - 0.02, 0.04, 0.7, 0.04, '#d0d4da');
-          B.lit.add('ico0', (t2.x0 + t2.x1) / 2, top + 0.72, (t2.z0 + t2.z1) / 2, 0.08, 0.08, 0.08, '#ff5a5a');
+          glowOn(B, 1.6).add('ico0', (t2.x0 + t2.x1) / 2, top + 0.72, (t2.z0 + t2.z1) / 2, 0.08, 0.08, 0.08, '#ff5a5a');
           parapet(S, t2, top, '#7f8c99', 0.06, 0.04);
+          roofKit(B, t2, top, r, ['access', 'ac']);
         } else {
           parapet(S, box, top, '#7f8c99');
-          roofStuff(S, box, top, r, 2);
+          roofKit(B, box, top, r, r() < 0.5 ? ['access', 'ac', 'solar', 'ac', 'antenna'] : ['access', 'solar', 'solar', 'ac']);
         }
         break;
       }
-      S.box(box.x0, y0, box.z0, box.x1 - box.x0, H, box.z1 - box.z0, wall);
-      S.box(box.x0 - 0.02, y0, box.z0 - 0.02, box.x1 - box.x0 + 0.04, FLOOR * 0.25, box.z1 - box.z0 + 0.04, tone(wall, -0.22));
-      S.box(box.x0 - 0.04, y0 + H - 0.05, box.z0 - 0.04, box.x1 - box.x0 + 0.08, 0.07, box.z1 - box.z0 + 0.08, tone(wall, 0.35));
+      S.box(box.x0, y0, box.z0, lenZ, H, lenX, wall);
+      S.box(box.x0 - 0.02, y0, box.z0 - 0.02, lenZ + 0.04, FLOOR * 0.25, lenX + 0.04, tone(wall, -0.22));
+      S.box(box.x0 - 0.04, y0 + H - 0.05, box.z0 - 0.04, lenZ + 0.08, 0.07, lenX + 0.08, tone(wall, 0.35));
       parapet(S, box, y0 + H + 0.02, tone(wall, -0.18));
-      const perTile = civic ? 1.4 : 1.8;
-      for (const fc of ['+z', '+x', '-z', '-x'] as Face[]) windows(B, fc, box, y0, floors, r, { perTile, skipGround: fc === '+z' || civic, litShare: civic ? 0.35 : 0.55 });
-      if (!civic) {
-        // ground floor of the facade: entrance + shop windows
-        const u = (box.x1 - box.x0) / 2;
-        faceRect(B.lit, '+z', box, u - 0.16, u + 0.16, y0 + 0.02, y0 + FLOOR * 0.75, '#3d5873', 0.014);
-        S.add('box', box.x0 + u, y0 + FLOOR * 0.85, box.z1 + 0.12, 0.5, 0.04, 0.26, tone(wall, -0.3), 0, -0.15);
-        // balconies on the side
-        for (let f = 1; f < floors; f++) S.box(box.x1, y0 + f * FLOOR + 0.04, box.z0 + 0.25, 0.14, 0.03, Math.min(0.6, box.z1 - box.z0 - 0.5), '#e8e4dc');
-        roofStuff(S, box, y0 + H, r, 2 + Math.floor(r() * 2));
-        S.add('cyl8', box.x0 + 0.35, y0 + H + 0.22, box.z0 + 0.35, 0.28, 0.32, 0.28, '#9b6b4a');
-        S.add('cone8', box.x0 + 0.35, y0 + H + 0.44, box.z0 + 0.35, 0.3, 0.12, 0.3, '#7a5236');
-      } else {
+      if (civic) {
+        for (const fc of ['+z', '+x'] as Face[]) windows(B, fc, box, y0, floors, r, { perTile: 1.4, skipGround: true, litShare: 0.35 });
         // columns + pediment + steps on the +z facade
-        const len = box.x1 - box.x0;
+        const len = lenZ;
         S.box(box.x0 - 0.05, y0, box.z1, len + 0.1, 0.05, 0.3, '#e9e3d8');
         S.box(box.x0 + 0.05, y0 + 0.05, box.z1, len - 0.1, 0.05, 0.2, '#e9e3d8');
         const nc = Math.max(4, Math.round(len * 2.2));
@@ -840,6 +931,12 @@ export function building(B: Batch, type: string, variant: number, level: number,
         S.box(box.x0 - 0.05, y0 + H - 0.05, box.z1 - 0.02, len + 0.1, 0.1, 0.3, pc);
         S.tri([box.x0 - 0.05, y0 + H + 0.05, box.z1 + 0.28], [box.x1 + 0.05, y0 + H + 0.05, box.z1 + 0.28], [(box.x0 + box.x1) / 2, y0 + H + 0.45, box.z1 + 0.28], pc);
         door(B, '+z', box, len / 2, y0 + 0.1, '#5a3d2b');
+        // lanterns either side of the door, warm pools on the steps
+        for (const s of [-1, 1]) {
+          fadd(S, 'box', '+z', box, len / 2 + s * 0.3, 0.03, y0 + 0.36, 0.05, 0.12, 0.05, DARK);
+          fadd(glowOn(B, 1.3), 'box', '+z', box, len / 2 + s * 0.3, 0.035, y0 + 0.37, 0.035, 0.08, 0.045, '#ffe2a8');
+        }
+        pool(B, '+z', box, len / 2, 0.5, 1.1, '#ffd08a');
         if (style === 'civic') {
           const cx = (box.x0 + box.x1) / 2;
           const cz = (box.z0 + box.z1) / 2;
@@ -848,11 +945,51 @@ export function building(B: Batch, type: string, variant: number, level: number,
           S.box(cx - 0.01, y0 + H + 0.55, cz - 0.01, 0.02, 0.6, 0.02, '#666');
           S.box(cx + 0.01, y0 + H + 0.95, cz - 0.005, 0.25, 0.15, 0.01, '#3a8fe0');
         } else {
-          S.box(box.x0 + 0.2, y0 + H + 0.06, box.z1 - 0.1, len - 0.4, 0.14, 0.05, '#c9a54a');
+          glowOn(B, 0.45).box(box.x0 + 0.2, y0 + H + 0.06, box.z1 - 0.1, len - 0.4, 0.14, 0.05, '#e2bf55');
+          roofKit(B, box, y0 + H + 0.02, r, ['ac', 'ac']);
+        }
+        break;
+      }
+      // apartments: window rhythm, balconies, entrance canopy, optional shops on the ground floor, rooftop
+      const rhythm = r();
+      const wo: WinOpts = rhythm < 0.4 ? { perTile: 1.8 } : rhythm < 0.75 ? { perTile: 1.2, pair: true, w: 0.3 } : { perTile: 1.5, h: FLOOR * 0.6, w: 0.2 };
+      const mixed = floors >= 3 && r() < 0.55;
+      const balc = r();
+      const balcCol = (i: number, n: number) => (balc < 0.35 ? i % 2 === variant % 2 : balc < 0.7 ? i === 0 || i === n - 1 : false);
+      const du = lenZ / 2;
+      const rail = r() < 0.5 ? '#f1ede6' : tone(wall, -0.35);
+      for (const fc of ['+z', '+x'] as Face[]) {
+        const len = faceLen(fc, box);
+        const n = Math.max(1, Math.round(len * (wo.perTile ?? 1.6)));
+        const shopFloor = fc === '+x' && mixed;
+        const cols = windows(B, fc, box, y0, floors, r, {
+          ...wo,
+          skipGround: shopFloor,
+          skip: (f, u) => fc === '+z' && f === 0 && Math.abs(u - du) < 0.36,
+          tall: (f, i) => f > 0 && balcCol(i, n),
+        });
+        for (let f = 1; f < floors; f++) for (let i = 0; i < n; i++) if (balcCol(i, n)) balcony(B, fc, box, cols[i]!, y0 + f * FLOOR + 0.02, Math.min(0.42, len / n - 0.06), '#e8e4dc', rail, r() < 0.3);
+        if (shopFloor) {
+          const sc = SHOP_COLORS[(variant + bz) % SHOP_COLORS.length]!;
+          const ic = MIXED_ICONS[(variant + bx) % MIXED_ICONS.length]!;
+          mark(B, r(), 1.6);
+          faceRect(B.lit, fc, box, 0.14, len - 0.14, y0 + FLOOR * 0.25, y0 + FLOOR * 0.82, '#3d5873', 0.026);
+          for (let i = 0; i <= 3; i++) faceRect(S, fc, box, 0.14 + (i / 3) * (len - 0.28) - 0.015, 0.14 + (i / 3) * (len - 0.28) + 0.015, y0 + FLOOR * 0.25, y0 + FLOOR * 0.82, DARK, 0.03);
+          awning(B, fc, box, 0.1, len - 0.1, y0 + FLOOR * 0.92, sc, 0.26);
+          signBoard(B, fc, box, len / 2, y0 + FLOOR * 1.12, Math.min(len * 0.5, 0.9), 0.13, sc, ic, 0);
+          pool(B, fc, box, len / 2, 0.6, Math.min(1.3, 0.4 + len * 0.3), '#ffc27a');
         }
       }
+      // entrance: glass door (stairwell light mostly on), canopy with a downlight, house number
+      mark(B, r(), 2.5);
+      faceRect(B.lit, '+z', box, du - 0.16, du + 0.16, y0 + 0.02, y0 + FLOOR * 0.75, '#4b6c8c', 0.03);
+      faceRect(S, '+z', box, du - 0.012, du + 0.012, y0 + 0.02, y0 + FLOOR * 0.75, DARK, 0.034);
+      canopy(B, '+z', box, du, y0 + FLOOR * 0.86, 0.56, 0.3, tone(wall, -0.32));
+      if (DETAIL > 0) fadd(glowOn(B, 0.8), 'box', '+z', box, du + 0.25, 0.015, y0 + FLOOR * 0.6, 0.08, 0.06, 0.01, '#dfe9ff');
+      roofKit(B, box, y0 + H + 0.02, r, r() < 0.6 ? ['tank', 'access', 'ac', 'ac', 'antenna'] : ['access', 'ac', 'tank', 'solar']);
     }
   }
+  mark(B, 0, -1);
   return buildingHeight(type, level, false);
 }
 
@@ -879,6 +1016,8 @@ export function vehicle(kind: 'car' | 'bus' | 'van', colorIdx: number): [THREE.B
     for (const x of [-0.5, 0.45]) for (const z of [-0.18, 0.18]) wheel(x, z, 0.08);
     L.box(len / 2 - 0.01, 0.12, -0.17, 0.02, 0.05, 0.07, '#fff6d8');
     L.box(len / 2 - 0.01, 0.12, 0.1, 0.02, 0.05, 0.07, '#fff6d8');
+    L.box(-len / 2 - 0.01, 0.12, -0.17, 0.02, 0.05, 0.06, '#ff3a26');
+    L.box(-len / 2 - 0.01, 0.12, 0.11, 0.02, 0.05, 0.06, '#ff3a26');
   } else {
     const len = kind === 'van' ? 0.72 : 0.68;
     S.box(-len / 2, 0.06, -0.17, len, 0.15, 0.34, body);
@@ -890,8 +1029,8 @@ export function vehicle(kind: 'car' | 'bus' | 'van', colorIdx: number): [THREE.B
       S.add('box', -0.04, 0.335, 0, 0.3, 0.02, 0.28, body);
     }
     S.box(len / 2 - 0.02, 0.09, -0.15, 0.03, 0.05, 0.3, '#2a2f38');
-    S.box(-len / 2 - 0.01, 0.12, -0.15, 0.02, 0.04, 0.07, '#c0392b');
-    S.box(-len / 2 - 0.01, 0.12, 0.08, 0.02, 0.04, 0.07, '#c0392b');
+    L.box(-len / 2 - 0.01, 0.12, -0.15, 0.02, 0.04, 0.07, '#ff3a26');
+    L.box(-len / 2 - 0.01, 0.12, 0.08, 0.02, 0.04, 0.07, '#ff3a26');
     for (const x of [-len / 2 + 0.13, len / 2 - 0.13]) for (const z of [-0.16, 0.16]) wheel(x, z);
     L.box(len / 2 - 0.005, 0.15, -0.14, 0.02, 0.04, 0.07, '#fff6d8');
     L.box(len / 2 - 0.005, 0.15, 0.07, 0.02, 0.04, 0.07, '#fff6d8');

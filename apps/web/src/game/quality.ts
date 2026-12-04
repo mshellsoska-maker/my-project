@@ -4,6 +4,8 @@
  */
 export type QualityLevel = 'low' | 'medium' | 'high';
 export type QualityPref = 'auto' | QualityLevel;
+/** Block decoration detail (three/decor.ts): 0 = flat ground marks only, 1 = + main props, 2 = everything. */
+export type DecorLevel = 0 | 1 | 2;
 
 export interface Quality {
   level: QualityLevel;
@@ -20,12 +22,18 @@ export interface Quality {
   crowdShadows: boolean;
   /** Seasonal drift particles, glass blur in UI. */
   effects: boolean;
+  /** Additive warm light pools on the ground at night (street lamps, shopfronts, doors). */
+  lightPools: boolean;
+  /** Facade detail: 0 = simplest (no railings, icons, rooftop clutter), 1 = most, 2 = everything. */
+  facadeDetail: number;
+  /** Block decoration (fences, parked cars, terraces, containers…): 0 = flat ground marks only, 1 = + main props, 2 = all. */
+  decor: DecorLevel;
 }
 
 const PRESETS: Record<QualityLevel, Omit<Quality, 'pixelRatio'> & { maxRatio: number }> = {
-  low: { level: 'low', maxRatio: 1, antialias: false, shadows: false, shadowMap: 512, softShadows: false, cars: 2, walkers: 2, crowdShadows: false, effects: false },
-  medium: { level: 'medium', maxRatio: 1.5, antialias: true, shadows: true, shadowMap: 1024, softShadows: false, cars: 3, walkers: 4, crowdShadows: false, effects: true },
-  high: { level: 'high', maxRatio: 2, antialias: true, shadows: true, shadowMap: 2048, softShadows: true, cars: 5, walkers: 6, crowdShadows: true, effects: true },
+  low: { level: 'low', maxRatio: 1, antialias: false, shadows: false, shadowMap: 512, softShadows: false, cars: 2, walkers: 2, crowdShadows: false, effects: false, lightPools: false, facadeDetail: 0, decor: 0 },
+  medium: { level: 'medium', maxRatio: 1.5, antialias: true, shadows: true, shadowMap: 1024, softShadows: false, cars: 3, walkers: 4, crowdShadows: false, effects: true, lightPools: true, facadeDetail: 1, decor: 1 },
+  high: { level: 'high', maxRatio: 2, antialias: true, shadows: true, shadowMap: 2048, softShadows: true, cars: 5, walkers: 6, crowdShadows: true, effects: true, lightPools: true, facadeDetail: 2, decor: 2 },
 };
 
 const PREF_KEY = 'parallel.gfx';
@@ -75,9 +83,14 @@ export function detectLevel(): QualityLevel {
   return cores >= 8 && mem >= 6 ? 'high' : 'medium';
 }
 
+let activeDecor: DecorLevel = 1;
+/** Decor level of the last resolved quality (chunk building reads it when the caller passes none). */
+export const decorLevel = (): DecorLevel => activeDecor;
+
 export function resolveQuality(pref: QualityPref = getPref()): Quality {
   const level = pref === 'auto' ? detectLevel() : pref;
   const { maxRatio, ...p } = PRESETS[level];
+  activeDecor = p.decor;
   return { ...p, pixelRatio: Math.min(window.devicePixelRatio || 1, maxRatio) };
 }
 
