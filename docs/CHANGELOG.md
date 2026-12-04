@@ -2,6 +2,17 @@
 
 ## Unreleased
 ### Added
+- Road tunnels: wherever a street reaches the edge of developed land it runs into a mountain band with a lit
+  concrete portal; cars drive into the dark bore and come out of it (no more cars vanishing into nothing).
+  Moves outward automatically when a neighbouring territory is developed. Seasonal snow on the slopes.
+- Icons over buildings: my home, my work, my organization, my business (always shown) and city services (fade
+  with zoom, toggle in Settings → Graphics, hidden on Low). One draw call; tapping an icon opens the building.
+- Private text chat (16+, owner decision): tap a player (street card or the person menu inside a building) → Chat;
+  More → Chats lists conversations with unread badges. Works only when both players switched on "I am 16 or older"
+  in Settings (self-declared, not verified — said in the UI). Automatic filter (links, phone numbers, e-mails,
+  @names, messengers, ru/en abuse incl. spaced-out letters, shouting/spam) with the refusal reason shown, rate and
+  first-contact limits, block, report a message (moderators see a snapshot and can hide it, audited), in-app
+  notifications without text, messages deleted after 30 days (migration 0009).
 - Admin "Grants (owner)": the owner gives any player (by public id) PC, items, "each material ×N", a level and full
   energy; quick self-grant buttons for testing (+10k/100k/1M PC, level 10/20/50, energy, all materials). PC is
   minted through the double-entry ledger, every grant is audited and recorded once (idempotent), and the recipient

@@ -62,3 +62,9 @@ Total first load ≈ 390 KB.
 ## Known follow-ups
 - Lazy-load secondary screens (market, social, catalog) to shrink the 182 KB app chunk.
 - Instanced meshes for walkers if a chunk ever needs > 10 of them.
+
+## Tunnels and building icons (2026-12-04)
+- Mountain bands and tunnel portals are merged into each edge chunk's existing meshes: no new draw calls, no
+  textures, a few hundred triangles per edge chunk.
+- Building icons: one instanced draw call from a small canvas atlas; service icons fade out by zoom and are off on
+  the Low tier.

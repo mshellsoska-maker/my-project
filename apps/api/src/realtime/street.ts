@@ -172,7 +172,7 @@ export class StreetCore {
       case 'move':
         return this.move(conn, m, msg.to, now);
       case 'say':
-        for (const [c, o] of this.audience(m)) this.send(c, { t: 'chat_message', id: m.id, name: m.name, q: msg.q, at: now });
+        for (const [c] of this.audience(m)) this.send(c, { t: 'chat_message', id: m.id, name: m.name, q: msg.q, at: now });
         return;
       case 'emote':
         return this.emote(conn, m, msg.e, msg.to, now);
@@ -198,7 +198,7 @@ export class StreetCore {
     m.moved = true;
     this.changed(conn, m);
     this.send(conn, { t: 'player_move', id: m.id, path: m.path, t0: at });
-    for (const [c, o] of this.audience(m)) this.send(c, { t: 'player_move', id: m.id, path: m.path, t0: at });
+    for (const [c] of this.audience(m)) this.send(c, { t: 'player_move', id: m.id, path: m.path, t0: at });
     this.refresh(conn, m, at);
   }
 

@@ -10,6 +10,7 @@ import { batchThumb, characterThumb, charKey, thumbnail } from '../game/thumbs';
 import { TILE_COLORS } from '../game/three/chunk';
 import { bench, building, lamp, tree, vehicle, type Season } from '../game/three/models';
 import { NPC_LOOKS } from '../game/looks';
+import { portalPreview } from '../game/three/tunnels';
 import { nameOf } from '../lib/names';
 import { Tile } from '@parallel/shared';
 
@@ -121,6 +122,7 @@ export function CatalogScreen() {
       <Section title={t('catalog.props')}>
         <Thumb k="p:lamp" label="lamp" make={batchThumb('lamp', (B) => lamp(B, 0, 0, 0, 0))} />
         <Thumb k="p:bench" label="bench" make={batchThumb('bench', (B) => bench(B.solid, 0, 0, 0, true))} />
+        <Thumb k="p:tunnel" label="tunnel" make={batchThumb('tunnel', portalPreview, 'summer')} />
         <Thumb
           k="p:fountain"
           label="fountain"

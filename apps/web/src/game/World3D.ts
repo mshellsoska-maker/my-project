@@ -5,15 +5,17 @@
  */
 import * as THREE from 'three';
 import { gameClock, pointAlong, weatherAt, type Weather } from '@parallel/game-engine';
-import { CHUNK_SIZE, DEFAULT_APPEARANCE, WORLD_SEED, chunkKey, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
-import { chunkBiome } from '@parallel/world-generator';
+import { CHUNK_SIZE, DEFAULT_APPEARANCE, WORLD_SEED, chunkKey, getProfession, type Appearance, type ChunkDTO, type ChunkStatus, type PresenceDTO, type TripDTO, type WorldMetaDTO } from '@parallel/shared';
+import { chunkBiome, roadEndsAt } from '@parallel/world-generator';
 import { get, serverNow } from '../lib/api';
 import { bus, useStore } from '../lib/store';
 import { NPC_LOOKS } from './looks';
+import { Markers, type Personal } from './markers';
 import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
 import { makeCharacter, pose, restyle, type Character } from './three/character';
 import { getSeason, seasonFor, setSeason, vehicle, type Season } from './three/models';
-import { getPref, lowerLevel, perfOverlay, rememberAuto, resolveQuality, type Quality, type QualityLevel } from './quality';
+import { TUNNEL_RUN } from './three/tunnels';
+import { cityIcons, getPref, lowerLevel, perfOverlay, rememberAuto, resolveQuality, type Quality, type QualityLevel } from './quality';
 
 export interface PerfStats {
   fps: number;
@@ -178,6 +180,10 @@ export class World3D {
   private startedAt = performance.now();
   stats: PerfStats;
   private carGeos: [THREE.BufferGeometry, THREE.BufferGeometry][] = [];
+  private markers = new Markers();
+  private markersDirty = true;
+  private markersKey = '';
+  private workIds: number[] = [];
   private offs: (() => void)[] = [];
 
   constructor(
@@ -240,6 +246,7 @@ export class World3D {
     this.scene.add(bed);
     this.selection = this.makeSelection();
     this.scene.add(this.selection);
+    this.scene.add(this.markers.mesh);
 
     this.carGeos = [
       ...Array.from({ length: 8 }, (_, i) => vehicle(i % 4 === 3 ? 'van' : 'car', i)),
@@ -265,6 +272,7 @@ export class World3D {
     cancelAnimationFrame(this.raf);
     this.offs.forEach((f) => f());
     for (const k of [...this.chunks.keys()]) this.destroyChunk(k);
+    this.markers.dispose();
     this.renderer.dispose();
     this.host.replaceChildren();
   }
@@ -295,6 +303,10 @@ export class World3D {
     const follow = () => {
       this.followMe = true;
     };
+    const markers = () => {
+      this.markersDirty = true;
+    };
+    bus.addEventListener('markers', markers);
     bus.addEventListener('focus', focus);
     bus.addEventListener('follow', follow);
     bus.addEventListener('refresh-chunks', refresh);
@@ -302,6 +314,7 @@ export class World3D {
       bus.removeEventListener('focus', focus);
       bus.removeEventListener('follow', follow);
       bus.removeEventListener('refresh-chunks', refresh);
+      bus.removeEventListener('markers', markers);
     });
   }
 
@@ -425,9 +438,45 @@ export class World3D {
     });
   }
 
+  /** Candidate buildings for the "my work" marker, best first (active shift, last workplace, nearest one). */
+  setWork(ids: number[]) {
+    this.workIds = ids;
+  }
+
+  /** Personal markers depend on the player's home, organization, profession and workplace. */
+  private updateMarkers(t: number) {
+    const me = useStore.getState().me;
+    const p: Personal = {
+      userId: me?.user.id ?? null,
+      orgId: me?.profile?.orgId ?? null,
+      homeId: me?.profile?.homeBuildingId ?? null,
+      workIds: this.workIds,
+      workTypes: me?.profile?.profession ? (getProfession(me.profile.profession)?.workplaces ?? []) : [],
+    };
+    const key = JSON.stringify(p);
+    if (key !== this.markersKey) {
+      this.markersKey = key;
+      this.markersDirty = true;
+    }
+    if (this.markersDirty) {
+      this.markersDirty = false;
+      this.markers.rebuild([...this.chunks.values()].flatMap((c) => c.buildings), p, cityIcons());
+    }
+    this.markers.update((this.camera.top - this.camera.bottom) / (this.host.clientHeight || 1), this.view, t, this.quality.level !== 'low');
+  }
+
   /** Nearest hit among players, buildings and plots under the finger; else the tile (territory info). */
   private tap(sx: number, sy: number) {
     const r = this.renderer.domElement.getBoundingClientRect();
+    // a floating building icon is the easiest thing to hit
+    const marked = this.markers.hit(sx, sy, this.camera, r);
+    if (marked !== null) {
+      for (const c of this.chunks.values()) {
+        const bd = c.buildings.find((b) => b.dto.id === marked);
+        if (bd) this.select(bd.box);
+      }
+      return useStore.getState().open({ kind: 'building', id: marked });
+    }
     this.raycaster.setFromCamera(new THREE.Vector2(((sx - r.left) / r.width) * 2 - 1, -((sy - r.top) / r.height) * 2 + 1), this.camera);
     const ray = this.raycaster.ray;
     const hit = new THREE.Vector3();
@@ -510,14 +559,27 @@ export class World3D {
     if (!list.length) return;
     try {
       const dtos = await this.fetchChunks(list);
+      // a territory that gains (or loses) streets moves the tunnels: rebuild the chunks around it too
+      const moved = dtos.filter((d) => d.status !== this.statusOf(d.cx, d.cy)).map((d) => chunkKey(d.cx, d.cy));
       for (const d of dtos) {
         this.statuses.set(chunkKey(d.cx, d.cy), d.status);
         this.destroyChunk(chunkKey(d.cx, d.cy));
         this.buildQueue.push(d);
       }
+      const around = this.neighbours(moved).filter((k) => !list.includes(k));
+      if (around.length) void this.reloadChunks(around);
     } catch {
       /* retry on next poll */
     }
+  }
+
+  private neighbours(keys: string[]): string[] {
+    const out = new Set<string>();
+    for (const k of keys) {
+      const [cx, cy] = k.split(':').map(Number);
+      for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) if (i || j) out.add(chunkKey(cx! + i, cy! + j));
+    }
+    return [...out];
   }
 
   private visibleRange(margin: number) {
@@ -581,6 +643,7 @@ export class World3D {
     const meta = buildChunk(d, this.statusOf, this.mats, { shadows: this.shadows });
     this.scene.add(meta.group);
     this.chunks.set(key, meta);
+    this.markersDirty = true;
     if (d.status === 'developed') this.spawnLife(meta);
   }
 
@@ -592,6 +655,7 @@ export class World3D {
       if (o instanceof THREE.Mesh && o.geometry !== undefined && !o.userData.shared && o.parent === c.group && !(o.userData.baseY !== undefined)) o.geometry.dispose();
     });
     this.chunks.delete(key);
+    this.markersDirty = true;
     this.movers = this.movers.filter((m) => {
       if (m.chunk !== key) return true;
       this.scene.remove(m.obj);
@@ -608,6 +672,8 @@ export class World3D {
     };
     const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
     const cars = this.quality.cars;
+    // roads that stop at the edge of the streets run into a tunnel: cars drive in (and come out of) the bore
+    const tunnel = (x: number, y: number, dx: number, dy: number) => (roadEndsAt(WORLD_SEED, x, y, dx, dy, this.statusOf) ? TUNNEL_RUN : 0);
     for (let i = 0; i < cars; i++) {
       const alongX = rnd() < 0.5 ? c.roadsX.length > 0 : c.roadsY.length === 0;
       const isBus = rnd() < 0.12;
@@ -618,10 +684,10 @@ export class World3D {
       obj.add(body, new THREE.Mesh(l, this.carMats.lit));
       if (alongX && c.roadsX.length) {
         const r = pick(c.roadsX);
-        this.movers.push({ obj, chunk: c.key, x: r.x0 + rnd() * CHUNK_SIZE, y: r.y + 0.5, dx: r.lane === 0 ? -1 : 1, dy: 0, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.x0, r.x1], axis: 'x', phase: 0 });
+        this.movers.push({ obj, chunk: c.key, x: r.x0 + rnd() * CHUNK_SIZE, y: r.y + 0.5, dx: r.lane === 0 ? -1 : 1, dy: 0, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.x0 - tunnel(r.x0, r.y, -1, 0), r.x1 + tunnel(r.x1 - 1, r.y, 1, 0)], axis: 'x', phase: 0 });
       } else if (c.roadsY.length) {
         const r = pick(c.roadsY);
-        this.movers.push({ obj, chunk: c.key, x: r.x + 0.5, y: r.y0 + rnd() * CHUNK_SIZE, dx: 0, dy: r.lane === 0 ? 1 : -1, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.y0, r.y1], axis: 'y', phase: 0 });
+        this.movers.push({ obj, chunk: c.key, x: r.x + 0.5, y: r.y0 + rnd() * CHUNK_SIZE, dx: 0, dy: r.lane === 0 ? 1 : -1, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.y0 - tunnel(r.x, r.y0, 0, -1), r.y1 + tunnel(r.x, r.y1 - 1, 0, 1)], axis: 'y', phase: 0 });
       } else continue;
       this.scene.add(obj);
     }
@@ -789,9 +855,10 @@ export class World3D {
       this.version = r.version;
       if (r.resync) return void this.loadMeta();
       const meta = await get<WorldMetaDTO>('/world/meta');
+      const moved = meta.chunks.filter((c) => this.statusOf(c.cx, c.cy) !== c.status).map((c) => chunkKey(c.cx, c.cy));
       for (const c of meta.chunks) this.statuses.set(chunkKey(c.cx, c.cy), c.status);
       this.meta = meta;
-      await this.reloadChunks(r.changed);
+      await this.reloadChunks([...new Set([...r.changed, ...moved, ...this.neighbours(moved)])]);
     } catch {
       /* ignore */
     }
@@ -1033,6 +1100,7 @@ export class World3D {
     }
     for (const pv of this.players.values()) this.placePlayer(pv, now, dt);
     if (this.tpFx.length) this.updateTeleportFx(t);
+    this.updateMarkers(t);
 
     this.renderer.render(this.scene, this.camera);
     const w = this.host.clientWidth;

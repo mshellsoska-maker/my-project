@@ -4,6 +4,7 @@ import { CHUNK_SIZE, GRID_PERIOD, Tile, WORLD_SEED, type BuildingDTO, type Chunk
 import { generateChunk, roadLane } from '@parallel/world-generator';
 import { Builder, col, hash2, tone } from './geo';
 import { SNOW, bench, building, getSeason, lamp, newBatch, tree, type Batch, type Season } from './models';
+import { buildMountains } from './tunnels';
 
 const SEASON_GROUND: Record<Season, Partial<Record<number, string>>> = {
   spring: { [Tile.GRASS]: '#86cf5e', [Tile.PARK]: '#92d566', [Tile.FOREST]: '#68b450', [Tile.LOT]: '#a9d47c' },
@@ -115,6 +116,8 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   const glow: [number, number, number][] = [];
   const rowsX = new Set<number>();
   const colsY = new Set<number>();
+  // wild land next to streets: a mountain band with tunnel portals where the roads end
+  const covered = gen.status === 'developed' ? null : buildMountains(d.cx, d.cy, statusOf, B, ground, glow);
 
   // ---- ground: one top per tile, side walls wherever the neighbour is lower (curbs, river banks)
   for (let ly = 0; ly < CHUNK_SIZE; ly++)
@@ -191,6 +194,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   // ---- natural & street objects
   for (const o of gen.objects) {
     if (occupied.has(hash2(o.x, o.y))) continue;
+    if (covered?.(o.x, o.y)) continue;
     const t = tileAt(o.x - X0, o.y - Z0);
     const y = tileHeight(t);
     const hv = hash2(o.x, o.y);

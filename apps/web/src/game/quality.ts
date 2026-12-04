@@ -40,6 +40,10 @@ export const setPref = (p: QualityPref) => {
   localStorage.setItem(PREF_KEY, p);
   if (p === 'auto') localStorage.removeItem(AUTO_KEY);
 };
+const ICONS_KEY = 'parallel.cityIcons';
+/** Icons over city services (job center, bank, shops…). Personal markers (home, work…) are always shown. */
+export const cityIcons = () => localStorage.getItem(ICONS_KEY) !== '0';
+export const setCityIcons = (on: boolean) => localStorage.setItem(ICONS_KEY, on ? '1' : '0');
 export const perfOverlay = () => localStorage.getItem(PERF_KEY) === '1' || new URLSearchParams(location.search).has('perf');
 export const setPerfOverlay = (on: boolean) => localStorage.setItem(PERF_KEY, on ? '1' : '0');
 
