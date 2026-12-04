@@ -62,6 +62,8 @@ export interface Batch {
   pools?: [number, number, number, string][];
   /** Parts that turn (ferris wheel, carousel): each becomes its own mesh, animated by the world (chunk.ts). */
   spinners?: Spinner[];
+  /** Ride trains running along a track (roller coaster): one instanced mesh per ride, moved by the world. */
+  rides?: Ride[];
 }
 
 /**
@@ -79,8 +81,45 @@ export interface Spinner {
   speed: number;
   /** Fixed yaw of the part (rotation order YXZ), so a wheel turning about its local z can face any direction. */
   yaw?: number;
+  /** Carousel horses: one instanced mesh (a child of the spinner) bobbing on their poles, see `placeHorses()`. */
+  horses?: Horses;
 }
-export const newBatch = (): Batch => ({ solid: new Builder(), lit: new LitBuilder(), glass: new Builder(), water: new Builder(), pools: [], spinners: [] });
+
+/** Horses of a carousel: one model (coat = instance colour), placed per horse in the spinner's local space. */
+export interface Horses {
+  geo: Builder;
+  /** Per horse: x, y (rest height), z, yaw. */
+  at: number[];
+  /** Coat colour per horse (multiplies the model's vertex colours). */
+  coats: string[];
+}
+
+/**
+ * A ride whose cars run along a closed track (roller coaster). The track is sampled densely at equal arc length
+ * from the station stop; each sample stores position, tangent, up and side (12 floats, world coordinates), so cars
+ * are placed without any per-frame allocation (`placeRide()`).
+ */
+export interface Ride {
+  /** One car (riders included), along +x, origin on the track centre line, up = +y. */
+  car: Builder;
+  frames: Float32Array;
+  /** Number of samples (the lap closes from the last sample back to the first). */
+  n: number;
+  /** Arc length between samples. */
+  ds: number;
+  /** Time (s) at which the head of a train passes each sample, from leaving the station; n + 1 entries. */
+  time: Float32Array;
+  /** Seconds a train waits at the station, and the full lap time including the wait. */
+  dwell: number;
+  lap: number;
+  trains: number;
+  cars: number;
+  /** Arc length between the centres of two cars of a train. */
+  gap: number;
+  /** Start offset (s), so rides do not run in lockstep. */
+  offset: number;
+}
+export const newBatch = (): Batch => ({ solid: new Builder(), lit: new LitBuilder(), glass: new Builder(), water: new Builder(), pools: [], spinners: [], rides: [] });
 
 /** Following lit primitives are a window (occupancy factor > 0) or a glow of the given strength (≤ 0). */
 function mark(B: Batch, key: number, mode: number): Builder {

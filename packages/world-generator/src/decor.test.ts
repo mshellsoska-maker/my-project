@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { NOVA_CITY, Tile, WORLD_SEED, isWater } from '@parallel/shared';
-import { generateChunk, resolveTile } from './chunk';
-import { FLAT_DECOR, LINEAR_DECOR, blockDecor, chunkDecor, type DecorItem } from './decor';
+import { generateChunk, parkPathAt, resolveTile } from './chunk';
+import { FLAT_DECOR, LINEAR_DECOR, ON_OBJECT_DECOR, POND_DECOR, blockDecor, chunkDecor, type DecorItem } from './decor';
 import { gridCell } from './layout';
 import { novaBlocksNow, novaFootprint } from './nova';
 
@@ -53,9 +53,10 @@ describe('block decor', () => {
           n++;
           const where = `${it.kind} at ${x},${y}`;
           expect(gridCell(x, y), where).toBe('block');
-          expect(isWater(resolveTile(WORLD_SEED, x, y, wild).tile), where).toBe(false);
+          if (!POND_DECOR.has(it.kind)) expect(isWater(resolveTile(WORLD_SEED, x, y, wild).tile), where).toBe(false);
           expect(footprint(x, y), where).toBe(false);
-          if (!LINEAR_DECOR.has(it.kind) && it.kind !== 'paving') expect(objs.has(`${x},${y}`), where).toBe(false);
+          if (ON_OBJECT_DECOR.has(it.kind)) expect(objs.has(`${x},${y}`), where).toBe(true);
+          else if (!LINEAR_DECOR.has(it.kind) && it.kind !== 'paving') expect(objs.has(`${x},${y}`), where).toBe(false);
         }
       }
     }
@@ -66,7 +67,7 @@ describe('block decor', () => {
     for (const [cx, cy] of novaChunks) {
       const occ = new Map<string, string>();
       for (const it of chunkDecor(WORLD_SEED, cx, cy, wild)) {
-        if (FLAT_DECOR.has(it.kind) || LINEAR_DECOR.has(it.kind) || it.kind === 'mailbox') continue;
+        if (FLAT_DECOR.has(it.kind) || LINEAR_DECOR.has(it.kind) || ON_OBJECT_DECOR.has(it.kind) || it.kind === 'mailbox') continue;
         // big vehicles span two tiles; everything else stays on its own tile(s)
         for (const [x, y] of tilesOf(it)) {
           const k = `${x},${y}`;
@@ -85,5 +86,55 @@ describe('block decor', () => {
     expect(dev.length).toBeGreaterThan(0);
     expect(dev.every((i) => i.kind === 'lot')).toBe(true);
     expect(chunkDecor(WORLD_SEED, 6, 1, wild)).toEqual([]);
+  });
+
+  const at = (it: DecorItem, b: { bx: number; by: number }) => [Math.floor(it.x) - (b.bx * 16 + 4), Math.floor(it.y) - (b.by * 16 + 4)] as const;
+
+  it('gives every farm a yard (barn + silo), a pond, an orchard row and a track that reaches a fence gate', () => {
+    const farms = novaBlocksNow().filter((b) => b.kind === 'farm');
+    expect(farms.length).toBeGreaterThanOrEqual(5);
+    for (const b of farms) {
+      const items = blockDecor(WORLD_SEED, b);
+      const kinds = new Set(items.map((i) => i.kind));
+      const where = `farm ${b.bx},${b.by}`;
+      for (const k of ['farmyard', 'barn', 'silo', 'farmpond', 'orchard', 'haybales', 'harvest', 'crops', 'farmfence'] as const) expect(kinds.has(k), `${where}: ${k}`).toBe(true);
+      // the track (or the yard itself) touches a gate tile on the block edge
+      const tiles = items.filter((i) => i.kind === 'track' || i.kind === 'farmyard').flatMap((i) => tilesOf(i).map(([x, y]) => [x - (b.bx * 16 + 4), y - (b.by * 16 + 4)] as const));
+      const gate = ([x, y]: readonly [number, number]) => ((y === 0 || y === 11) && (x === 5 || x === 6)) || ((x === 0 || x === 11) && (y === 5 || y === 6));
+      expect(tiles.some(gate), `${where}: track reaches a gate`).toBe(true);
+      // the pond keeps one tile off the fence
+      for (const p of items.filter((i) => i.kind === 'farmpond')) {
+        const [x, y] = at(p, b);
+        expect(Math.min(x, y, 11 - (x + p.w - 1), 11 - (y + p.d - 1)), where).toBeGreaterThanOrEqual(1);
+      }
+    }
+  });
+
+  it('lays footpaths through plain parks (trees keep off them) and puts lights only in trees', () => {
+    for (const [cx, cy] of novaChunks) {
+      const gen = generateChunk(WORLD_SEED, cx, cy, wild);
+      const objs = new Map(gen.objects.map((o) => [`${o.x},${o.y}`, o.kind]));
+      for (const it of chunkDecor(WORLD_SEED, cx, cy, wild, gen.objects)) {
+        if (it.kind === 'treelights') expect(['oak', 'pine', 'streettree']).toContain(objs.get(`${it.x},${it.y}`));
+      }
+    }
+    const parks = novaBlocksNow().filter((b) => b.kind === 'park' && !b.buildings.length);
+    expect(parks.length).toBeGreaterThanOrEqual(4);
+    for (const b of parks) {
+      const items = blockDecor(WORLD_SEED, b);
+      const paths = items.filter((i) => i.kind === 'parkpath');
+      let want = 0;
+      for (let oy = 0; oy < 12; oy++) for (let ox = 0; ox < 12; ox++) if (parkPathAt(b, ox, oy)) want++;
+      expect(paths.length, `park ${b.bx},${b.by}`).toBe(want);
+      for (const p of paths) expect(p.v, 'every path tile joins a neighbour').toBeGreaterThan(0);
+      expect(items.some((i) => (b.pond ? i.kind === 'pond' : i.kind === 'centrepiece'))).toBe(true);
+      expect(items.filter((i) => i.kind === 'seasonal' || i.kind === 'flowerbed').length).toBeGreaterThanOrEqual(4);
+    }
+  });
+
+  it('draws lots as flat items (tier 0) so the lawn shows on every quality level', () => {
+    const lots = novaChunks.flatMap(([cx, cy]) => chunkDecor(WORLD_SEED, cx, cy, wild).filter((i) => i.kind === 'lot'));
+    expect(lots.length).toBeGreaterThan(0);
+    for (const l of lots) expect(l.tier).toBe(0);
   });
 });

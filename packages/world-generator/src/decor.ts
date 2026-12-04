@@ -9,7 +9,7 @@
  */
 import { Rng, hash32 } from '@parallel/game-engine';
 import { BLOCK_SIZE, BLOCK_START, CHUNK_SIZE, GRID_PERIOD, getBuilding } from '@parallel/shared';
-import { chunkLots, generateChunk, isNovaChunk, type StatusLookup, type WorldObject } from './chunk';
+import { chunkLots, generateChunk, isNovaChunk, parkPathAt, type StatusLookup, type WorldObject } from './chunk';
 import { novaBlocksNow, type NovaBlock } from './nova';
 
 export type DecorKind =
@@ -20,11 +20,17 @@ export type DecorKind =
   | 'paving'
   | 'loadingbay'
   | 'crops'
+  | 'farmyard'
+  | 'track'
+  | 'farmpond'
+  | 'parkpath'
+  | 'pond'
   // linear items (thin rectangles along a tile edge)
   | 'fence'
   | 'hedge'
   | 'chainfence'
   | 'farmfence'
+  | 'irrigation'
   // props
   | 'car'
   | 'truck'
@@ -45,6 +51,15 @@ export type DecorKind =
   | 'tractor'
   | 'haybales'
   | 'scarecrow'
+  | 'barn'
+  | 'silo'
+  | 'orchard'
+  | 'harvest'
+  | 'flowerbed'
+  | 'seasonal'
+  | 'centrepiece'
+  // string lights in a generator tree (park / plaza); drawn on the tree's tile in winter only
+  | 'treelights'
   // a 4×4 lot (plot) — the client fences it only if no building stands on it
   | 'lot';
 
@@ -66,9 +81,13 @@ export interface DecorItem {
 }
 
 /** Kinds that are flat paint/paving on the ground (other items may stand on them). */
-export const FLAT_DECOR: ReadonlySet<DecorKind> = new Set(['driveway', 'path', 'parking', 'paving', 'loadingbay', 'crops', 'lot']);
+export const FLAT_DECOR: ReadonlySet<DecorKind> = new Set(['driveway', 'path', 'parking', 'paving', 'loadingbay', 'crops', 'farmyard', 'track', 'farmpond', 'parkpath', 'pond', 'lot']);
 /** Kinds that run along tile edges. */
-export const LINEAR_DECOR: ReadonlySet<DecorKind> = new Set(['fence', 'hedge', 'chainfence', 'farmfence']);
+export const LINEAR_DECOR: ReadonlySet<DecorKind> = new Set(['fence', 'hedge', 'chainfence', 'farmfence', 'irrigation']);
+/** Kinds that lie on a park pond (water tiles): the frozen-pond rink and its marks. */
+export const POND_DECOR: ReadonlySet<DecorKind> = new Set(['pond']);
+/** Kinds drawn on a generator object's tile (they decorate it). */
+export const ON_OBJECT_DECOR: ReadonlySet<DecorKind> = new Set(['treelights']);
 
 const N = BLOCK_SIZE;
 const DIRS: readonly [number, number][] = [
@@ -119,6 +138,8 @@ class Ctx {
   readonly blds: Bld[] = [];
   /** Perimeter tiles where a fence must leave a gap (driveway / path / parking exits). */
   readonly gaps = new Set<number>();
+  /** Generator object kinds by block-local tile index (trees, benches…). */
+  readonly objs = new Map<number, string>();
   constructor(
     readonly x0: number,
     readonly y0: number,
@@ -603,32 +624,209 @@ function industrial(c: Ctx) {
 
 // ------------------------------------------------------------------ farm
 
+/** Bitmask of 4-neighbours (bit = DIRS index) for which `on` holds: lets paths and tracks join up. */
+function links(ox: number, oy: number, on: (x: number, y: number) => boolean) {
+  let m = 0;
+  DIRS.forEach(([dx, dy], k) => {
+    if (on(ox + dx, oy + dy)) m |= 1 << k;
+  });
+  return m;
+}
+
+const FARM_GATE = (x: number, y: number) => (y === 0 || y === N - 1 ? x === 5 || x === 6 : x === 0 || x === N - 1 ? y === 5 || y === 6 : false);
+
 function farm(c: Ctx) {
   const { rng } = c;
-  const t1 = c.pick(
-    c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) <= 1),
-    () => rng.next(),
-  );
-  if (t1) c.prop('tractor', t1[0], t1[1], 0.7, 0.42, rng.int(0, 3), rng.int(0, 1), 1);
+  // farmyard: a barn and a silo on a gravel yard in a block corner, the tractor parked in front
+  const corner = (ox: number, oy: number, w: number, d: number) => (ox === 0 || ox + w === N ? 1 : 0) + (oy === 0 || oy + d === N ? 1 : 0);
+  const yard = freeRect(c, 3, 3, (ox, oy, w, d) => corner(ox, oy, w, d) * 2 + rng.next());
+  const apron: [number, number][] = [];
+  if (yard) {
+    const [ox, oy] = yard;
+    c.push('farmyard', ox, oy, 3, 3, 0, rng.int(0, 3), 0);
+    const dx = ox + 3 === N ? 1 : 0;
+    const dy = oy + 3 === N ? 1 : 0;
+    const bx = ox + dx;
+    const by = oy + dy;
+    // the barn door faces the free row of the yard
+    c.push('barn', bx + 0.08, by + 0.12, 1.84, 1.76, dy ? 3 : 1, rng.int(0, 3), 1);
+    c.use(bx, by, 2, 2);
+    const sx = dx ? ox : ox + 2;
+    const sy = dy ? oy + 2 : oy;
+    c.prop('silo', sx, sy, 0.7, 0.7, 0, rng.int(0, 1), 1);
+    for (let y = oy; y < oy + 3; y++) for (let x = ox; x < ox + 3; x++) if (c.free(x, y)) apron.push([x, y]);
+    const t = apron[rng.int(0, apron.length - 1)];
+    if (t) c.prop('tractor', t[0], t[1], 0.7, 0.42, rng.int(0, 3), rng.int(0, 1), 1);
+    for (const [x, y] of apron) c.use(x, y);
+  }
+  // a dirt track from the yard to the nearest gate in the fence (breadth-first over open farmland)
+  if (apron.length) {
+    const prev = new Int16Array(N * N).fill(-2);
+    const q: number[] = [];
+    for (const [x, y] of apron) {
+      prev[Ctx.i(x, y)] = -1;
+      q.push(Ctx.i(x, y));
+    }
+    let end = -1;
+    for (let h = 0; h < q.length && end < 0; h++) {
+      const i = q[h]!;
+      const x = i % N;
+      const y = (i - x) / N;
+      if (FARM_GATE(x, y) && prev[i] !== -1) {
+        end = i;
+        break;
+      }
+      for (const [ddx, ddy] of DIRS) {
+        const nx = x + ddx;
+        const ny = y + ddy;
+        if (!c.free(nx, ny) || prev[Ctx.i(nx, ny)] !== -2) continue;
+        prev[Ctx.i(nx, ny)] = i;
+        q.push(Ctx.i(nx, ny));
+      }
+    }
+    const track = new Set<number>();
+    for (let i = end; i >= 0 && prev[i] !== -1; i = prev[i]!) track.add(i);
+    const onTrack = (x: number, y: number) => track.has(Ctx.i(x, y)) || apron.some(([ax, ay]) => ax === x && ay === y);
+    // outside the block: the track runs on through its gate to the sidewalk
+    const isTrack = (x: number, y: number) => {
+      if (c.inside(x, y)) return onTrack(x, y);
+      const ix = Math.min(N - 1, Math.max(0, x));
+      const iy = Math.min(N - 1, Math.max(0, y));
+      return FARM_GATE(ix, iy) && onTrack(ix, iy);
+    };
+    for (const i of track) {
+      const x = i % N;
+      const y = (i - x) / N;
+      c.push('track', x, y, 1, 1, 0, links(x, y, isTrack), 0);
+      c.use(x, y);
+    }
+  }
+  // a small pond (frozen in winter) away from the fence
+  const pond = freeRect(c, 2, 2, (ox, oy, w, d) => (Math.min(c.edgeDist(ox, oy), c.edgeDist(ox + w - 1, oy + d - 1)) >= 1 ? rng.next() : -1));
+  if (pond) {
+    c.push('farmpond', pond[0], pond[1], pond[2], pond[3], 0, rng.int(0, 3), 0);
+    c.use(pond[0], pond[1], pond[2], pond[3]);
+  }
+  // an orchard row along the fence
+  for (const len of [5, 4, 3]) {
+    const r = freeRect(c, len, 1, (ox, oy, w, d) => (touchesEdge(ox, oy, w, d) ? 1 + rng.next() : -1));
+    if (!r) continue;
+    const fruit = rng.int(0, 3);
+    for (let y = r[1]; y < r[1] + r[3]; y++) for (let x = r[0]; x < r[0] + r[2]; x++) c.prop('orchard', x, y, 0.7, 0.7, 0, fruit, 1);
+    break;
+  }
+  if (!yard) {
+    const t1 = c.pick(
+      c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) <= 1),
+      () => rng.next(),
+    );
+    if (t1) c.prop('tractor', t1[0], t1[1], 0.7, 0.42, rng.int(0, 3), rng.int(0, 1), 1);
+  }
+  // hay by the yard, harvest crates / pumpkins by the greenhouses and the barn
+  const near = (x: number, y: number, pts: [number, number][]) => pts.some(([px, py]) => Math.max(Math.abs(px - x), Math.abs(py - y)) <= 1);
+  for (let n = 0; n < 3; n++) {
+    const t = c.pick(
+      c.tiles((x, y) => c.free(x, y)),
+      ([x, y]) => (yard && near(x, y, apron) ? 2 : 0) + rng.next(),
+    );
+    if (t) c.prop('haybales', t[0], t[1], 0.9, 0.9, 0, rng.int(0, 3), 1);
+  }
+  const fronts = c.blds.flatMap((b) => [...c.faceTiles(b, 1), ...c.faceTiles(b, 0)]);
   for (let n = 0; n < 2; n++) {
     const t = c.pick(
       c.tiles((x, y) => c.free(x, y)),
-      () => rng.next(),
+      ([x, y]) => (fronts.some(([fx, fy]) => fx === x && fy === y) || near(x, y, apron) ? 1 : 0) + rng.next(),
     );
-    if (t) c.prop('haybales', t[0], t[1], 0.9, 0.9, 0, rng.int(0, 3), 1);
+    if (t) c.prop('harvest', t[0], t[1], 0.8, 0.8, rng.int(0, 3), rng.int(0, 3), 1);
   }
   const sc = c.pick(
     c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) >= 2),
     () => rng.next(),
   );
   if (sc) c.prop('scarecrow', sc[0], sc[1], 0.3, 0.3, 0, 0, 2);
-  // crops: row runs of open farmland; the crop changes every few rows
+  // crops: row runs of open farmland; the crop changes every few rows; some rows get an irrigation line
   let crop = rng.int(0, 3);
   for (let oy = 0; oy < N; oy++) {
     if (oy % 3 === 0) crop = (crop + 1 + rng.int(0, 2)) % 4;
     edgeRuns(c, 'crops', crop, 0, true, oy, 0.5, 1, (k) => c.free(k, oy));
+    if (oy % 3 === 1) edgeRuns(c, 'irrigation', 0, 2, true, oy, 0.5, 0.06, (k) => c.free(k, oy));
   }
-  perimeter(c, 'farmfence', 0, 1, (x, y) => !(y === 0 || y === N - 1 ? x === 5 || x === 6 : y === 5 || y === 6), 0.08, 0.06);
+  perimeter(c, 'farmfence', 0, 1, (x, y) => !FARM_GATE(x, y), 0.08, 0.06);
+}
+
+// ------------------------------------------------------------------ parks & plazas
+
+const TREES = new Set(['oak', 'pine', 'streettree']);
+
+/** String lights in some trees (winter only, drawn by the client). */
+function treeLights(c: Ctx, share: number) {
+  for (const [i, kind] of c.objs) {
+    if (!TREES.has(kind) || !c.rng.chance(share)) continue;
+    const x = i % N;
+    c.push('treelights', x, (i - x) / N, 1, 1, 0, c.rng.int(0, 7), 1);
+  }
+}
+
+/** Seasonal props on free tiles next to paths / squares: snowmen and sleds, leaf piles, picnic blankets… */
+function seasonal(c: Ctx, n: number, score: (x: number, y: number) => number) {
+  for (let k = 0; k < n; k++) {
+    const t = c.pick(
+      c.tiles((x, y) => c.free(x, y)),
+      ([x, y]) => score(x, y) + c.rng.next(),
+    );
+    if (t) c.prop('seasonal', t[0], t[1], 0.8, 0.8, c.rng.int(0, 3), k + c.rng.int(0, 3) * 4, 1);
+  }
+}
+
+function park(c: Ctx, b: NovaBlock) {
+  const { rng } = c;
+  const isPath = (x: number, y: number) => (c.inside(x, y) ? parkPathAt(b, x, y) : parkPathAt(b, Math.min(N - 1, Math.max(0, x)), Math.min(N - 1, Math.max(0, y))));
+  const pathNear = (x: number, y: number) => DIRS.some(([dx, dy]) => c.inside(x + dx, y + dy) && parkPathAt(b, x + dx, y + dy));
+  for (let oy = 0; oy < N; oy++)
+    for (let ox = 0; ox < N; ox++) {
+      if (!parkPathAt(b, ox, oy) || !c.free(ox, oy)) continue;
+      c.push('parkpath', ox, oy, 1, 1, 0, links(ox, oy, isPath), 0);
+      c.use(ox, oy);
+    }
+  if (b.pond) {
+    const { x, y, w, h } = b.pond;
+    c.push('pond', x, y, w, h, 0, rng.int(0, 3), 0);
+  } else if (!b.buildings.length && c.rectFree(5, 5, 2, 2)) {
+    c.push('centrepiece', 5.1, 5.1, 1.8, 1.8, 0, rng.int(0, 3), 1);
+    c.use(5, 5, 2, 2);
+  }
+  // flower beds by the paths, benches facing them
+  const beds = b.buildings.length ? 2 : 4;
+  for (let k = 0; k < beds; k++) {
+    const t = c.pick(
+      c.tiles((x, y) => c.free(x, y) && (b.buildings.length > 0 || pathNear(x, y))),
+      () => rng.next(),
+    );
+    if (t) c.prop('flowerbed', t[0], t[1], 0.8, 0.8, 0, rng.int(0, 3), 1);
+  }
+  for (let k = 0; k < 2; k++) {
+    const t = c.pick(
+      c.tiles((x, y) => c.free(x, y) && pathNear(x, y)),
+      () => rng.next(),
+    );
+    if (t) {
+      const [dx, dy] = DIRS.find(([ddx, ddy]) => c.inside(t[0] + ddx, t[1] + ddy) && parkPathAt(b, t[0] + ddx, t[1] + ddy)) ?? [0, 1];
+      c.prop('bench', t[0], t[1], 0.5, 0.16, dx !== 0 ? 0 : 1, 0, 1);
+    }
+  }
+  seasonal(c, b.buildings.length ? 3 : 4, (x, y) => (pathNear(x, y) ? 1 : 0));
+  treeLights(c, b.buildings.length ? 0.3 : 0.45);
+}
+
+/** Squares: a seasonal centrepiece near the middle, seasonal props, lights in the trees. */
+function plaza(c: Ctx) {
+  const r = freeRect(c, 2, 2, (ox, oy) => 10 - Math.abs(ox + 1 - N / 2) - Math.abs(oy + 1 - N / 2) + c.rng.next());
+  if (r) {
+    c.push('centrepiece', r[0] + 0.1, r[1] + 0.1, 1.8, 1.8, 0, c.rng.int(0, 3), 1);
+    c.use(r[0], r[1], 2, 2);
+  }
+  seasonal(c, 2, (x, y) => (c.edgeDist(x, y) >= 1 ? 1 : 0));
+  treeLights(c, 0.7);
 }
 
 // ------------------------------------------------------------------ entry points
@@ -637,9 +835,9 @@ function farm(c: Ctx) {
 const objKey = (x: number, y: number) => `${x},${y}`;
 
 /** Decoration of one Nova City block (not lots: those come from {@link chunkDecor}). */
-export function blockDecor(seed: number, b: NovaBlock, objects: ReadonlySet<string> = new Set()): DecorItem[] {
+export function blockDecor(seed: number, b: NovaBlock, objects: ReadonlySet<string> | ReadonlyMap<string, string> = new Set()): DecorItem[] {
   const out: DecorItem[] = [];
-  if (b.kind === 'lots' || b.kind === 'park') return out;
+  if (b.kind === 'lots') return out;
   const x0 = b.bx * GRID_PERIOD + BLOCK_START;
   const y0 = b.by * GRID_PERIOD + BLOCK_START;
   const c = new Ctx(x0, y0, new Rng(hash32(seed, b.bx, b.by, 0xdec0)), out);
@@ -654,8 +852,12 @@ export function blockDecor(seed: number, b: NovaBlock, objects: ReadonlySet<stri
   for (let oy = 0; oy < N; oy++)
     for (let ox = 0; ox < N; ox++) {
       const inPond = b.pond && ox >= b.pond.x && oy >= b.pond.y && ox < b.pond.x + b.pond.w && oy < b.pond.y + b.pond.h;
-      if (inPond || objects.has(objKey(x0 + ox, y0 + oy))) c.blocked[Ctx.i(ox, oy)] = 1;
+      const key = objKey(x0 + ox, y0 + oy);
+      if (inPond || objects.has(key)) c.blocked[Ctx.i(ox, oy)] = 1;
+      const kind = objects instanceof Map ? objects.get(key) : undefined;
+      if (kind) c.objs.set(Ctx.i(ox, oy), kind);
     }
+
   switch (b.kind) {
     case 'residential':
       residential(c);
@@ -664,6 +866,10 @@ export function blockDecor(seed: number, b: NovaBlock, objects: ReadonlySet<stri
     case 'civic':
     case 'plaza':
       commerce(c, b.kind);
+      if (b.kind === 'plaza') plaza(c);
+      break;
+    case 'park':
+      park(c, b);
       break;
     case 'industrial':
       industrial(c);
@@ -688,7 +894,7 @@ export function chunkDecor(seed: number, cx: number, cy: number, status: StatusL
   const out: DecorItem[] = [];
   if (nova) {
     novaIndex ??= new Map(novaBlocksNow().map((b) => [`${b.bx},${b.by}`, b]));
-    const objs = new Set((objects ?? generateChunk(seed, cx, cy, status).objects).map((o) => objKey(o.x, o.y)));
+    const objs = new Map((objects ?? generateChunk(seed, cx, cy, status).objects).map((o) => [objKey(o.x, o.y), o.kind as string]));
     const per = CHUNK_SIZE / GRID_PERIOD;
     for (let j = 0; j < per; j++)
       for (let i = 0; i < per; i++) {
@@ -704,8 +910,9 @@ export function chunkDecor(seed: number, cx: number, cy: number, status: StatusL
       w: 4,
       d: 4,
       rot: 0,
-      v: hash32(seed, l.x, l.y, 0x107) % 8,
-      tier: 1,
+      v: hash32(seed, l.x, l.y, 0x107) % 16,
+      // tier 0: the lawn, path and snow marks are flat; the client adds props by quality level
+      tier: 0,
     });
   return out;
 }

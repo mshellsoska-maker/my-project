@@ -147,6 +147,20 @@ function streetObject(x: number, y: number): WorldObject | null {
   }
 }
 
+/**
+ * Footpaths of a plain park block (no buildings), in block-interior coordinates: a ring around the middle
+ * (around the pond where there is one) and four spokes out to the sidewalks. Trees keep off these tiles and
+ * the decor draws the gravel (see decor.ts `park()`).
+ */
+export function parkPathAt(b: { kind: string; buildings: readonly unknown[] }, ox: number, oy: number): boolean {
+  if (b.kind !== 'park' || b.buildings.length) return false;
+  if ((oy === 3 || oy === 8) && ox >= 2 && ox <= 9) return true;
+  if ((ox === 2 || ox === 9) && oy >= 3 && oy <= 8) return true;
+  return (ox === 6 && oy <= 2) || (ox === 5 && oy >= 9) || (oy === 5 && ox <= 1) || (oy === 6 && ox >= 10);
+}
+/** The 2×2 lawn in the middle of a pond-less park (a seasonal centrepiece stands there). */
+export const parkCentreAt = (ox: number, oy: number) => ox >= 5 && ox <= 6 && oy >= 5 && oy <= 6;
+
 function novaObject(seed: number, x: number, y: number, t: TileId): WorldObject | null {
   if (t === Tile.SIDEWALK) return streetObject(x, y);
   if (t === Tile.ROAD || t === Tile.WATER || t === Tile.LOT) return null;
@@ -166,7 +180,8 @@ function novaObject(seed: number, x: number, y: number, t: TileId): WorldObject 
     return null;
   }
   if (b.kind === 'park') {
-    if (b.pond && ox === b.pond.x - 1 && oy === b.pond.y + 1) return { x, y, kind: 'bench', v: 1 };
+    if (b.pond && ox === b.pond.x - 2 && oy === b.pond.y + 2) return { x, y, kind: 'bench', v: 1 };
+    if (parkPathAt(b, ox, oy) || (!b.pond && !b.buildings.length && parkCentreAt(ox, oy))) return null;
     if (r < 0.3) return { x, y, kind: r < 0.12 ? 'pine' : r < 0.24 ? 'oak' : 'bush', v };
     if (r < 0.36) return { x, y, kind: 'flowers', v };
     return null;
