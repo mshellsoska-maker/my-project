@@ -173,13 +173,88 @@ function Overview() {
   );
 }
 
-function PlayerDetail({ id, onBack }: { id: string; onBack: () => void }) {
+/** Owner-only grants ("накрутка"): PC from MINT via the ledger, items, level, energy. Audited; the player leaves this month's F2P ranking. */
+function GrantForm({ target, onDone }: { target?: string; onDone?: () => void }) {
+  const [pid, setPid] = useState(target ?? '');
+  const [pc, setPc] = useState('');
+  const [level, setLevel] = useState('');
+  const [mats, setMats] = useState('');
+  const [items, setItems] = useState('');
+  const [energy, setEnergy] = useState(false);
+  const [reason, setReason] = useState('');
+  const m = useMutate(onDone);
+  const num = (v: string) => (v ? Number(v) : undefined);
+  const parsedItems = items
+    .split(/[,\s]+/)
+    .filter(Boolean)
+    .map((x) => {
+      const [id, q] = x.split(':');
+      return { id: id ?? '', qty: Number(q ?? 1) || 1 };
+    });
+  const body = { pc: num(pc), level: num(level), allMaterials: num(mats), items: parsedItems.length ? parsedItems : undefined, energy: energy ? 'full' : undefined, reason };
+  const ready = pid.trim() && reason.trim().length >= 3 && (pc || level || mats || parsedItems.length || energy);
+  const digits = (set: (v: string) => void) => (e: { target: { value: string } }) => set(e.target.value.replace(/\D/g, ''));
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {!target && <input className={`${inputCls} w-36`} placeholder="player public id" value={pid} onChange={(e) => setPid(e.target.value.trim())} />}
+        <input className={`${inputCls} w-28`} placeholder="PC" value={pc} onChange={digits(setPc)} />
+        <input className={`${inputCls} w-24`} placeholder="level ≥" value={level} onChange={digits(setLevel)} />
+        <input className={`${inputCls} w-36`} placeholder="each material ×" value={mats} onChange={digits(setMats)} />
+        <label className="flex items-center gap-1 text-sm">
+          <input type="checkbox" checked={energy} onChange={(e) => setEnergy(e.target.checked)} /> full energy
+        </label>
+      </div>
+      <input className={`${inputCls} w-full`} placeholder="items: wood:50, bread:10" value={items} onChange={(e) => setItems(e.target.value)} />
+      <div className="flex items-center gap-2">
+        <input className={`${inputCls} flex-1`} placeholder="reason (required, audited)" value={reason} onChange={(e) => setReason(e.target.value)} />
+        <Btn tone="ok" disabled={!ready} onClick={() => void m.run('POST', `/admin/players/${pid.trim()}/grant`, body, `Grant to ${pid}? It is audited and removes the player from this month's F2P ranking.`)}>
+          Grant
+        </Btn>
+      </div>
+      <p className="text-xs text-slate-400">{m.msg}</p>
+    </div>
+  );
+}
+
+/** Quick test grants to the owner's own character. */
+function Grants({ publicId }: { publicId: string | null }) {
+  const m = useMutate();
+  const self = (label: string, body: Row) => (
+    <Btn disabled={!publicId} onClick={() => void m.run('POST', `/admin/players/${publicId}/grant`, { ...body, reason: `owner self-test: ${label}` })}>
+      {label}
+    </Btn>
+  );
+  return (
+    <>
+      <Box title="Me (testing)">
+        {publicId ? <p className="mb-2 text-xs text-slate-400">Your character: {publicId}. Self-grants are audited and take you out of this month&apos;s F2P ranking.</p> : <p className="mb-2 text-xs text-amber-300">Create a character in the game first.</p>}
+        <div className="flex flex-wrap gap-2">
+          {self('+10 000 PC', { pc: 10_000 })}
+          {self('+100 000 PC', { pc: 100_000 })}
+          {self('+1 000 000 PC', { pc: 1_000_000 })}
+          {self('Level 10', { level: 10 })}
+          {self('Level 20', { level: 20 })}
+          {self('Level 50', { level: 50 })}
+          {self('Full energy', { energy: 'full' })}
+          {self('All materials ×100', { allMaterials: 100 })}
+        </div>
+        <p className="mt-2 text-xs text-slate-400">{m.msg}</p>
+      </Box>
+      <Box title="Grant to a player">
+        <GrantForm />
+      </Box>
+    </>
+  );
+}
+
+function PlayerDetail({ id, onBack, role }: { id: string; onBack: () => void; role: string }) {
   const { data, err, reload } = useGet<Record<string, Row[] | Row>>(`/admin/players/${id}`);
   const [action, setAction] = useState('warn');
   const [reason, setReason] = useState('');
   const [hours, setHours] = useState('');
   const [newName, setNewName] = useState('');
-  const [role, setRole] = useState('');
+  const [staffRole, setStaffRole] = useState('');
   const m = useMutate(reload);
   if (err) return <p className="text-rose-400">{err}</p>;
   if (!data) return <p>Loading…</p>;
@@ -212,7 +287,7 @@ function PlayerDetail({ id, onBack }: { id: string; onBack: () => void }) {
           </Btn>
         </div>
         <div className="mt-3 flex items-center gap-2">
-          <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value)}>
+          <select className={inputCls} value={staffRole} onChange={(e) => setStaffRole(e.target.value)}>
             <option value="" className="bg-slate-900">
               no staff role
             </option>
@@ -222,10 +297,15 @@ function PlayerDetail({ id, onBack }: { id: string; onBack: () => void }) {
               </option>
             ))}
           </select>
-          <Btn onClick={() => void m.run('PUT', `/admin/roles/${id}`, { role: role || null }, 'Change staff role? (owner only)')}>Set role</Btn>
+          <Btn onClick={() => void m.run('PUT', `/admin/roles/${id}`, { role: staffRole || null }, 'Change staff role? (owner only)')}>Set role</Btn>
         </div>
         <p className="mt-2 text-xs text-slate-400">{m.msg}</p>
       </Box>
+      {role === 'owner' && (
+        <Box title="Grant (owner)">
+          <GrantForm target={id} onDone={reload} />
+        </Box>
+      )}
       <Box title="Moderation history">
         <Table rows={data.moderation as Row[]} />
       </Box>
@@ -242,12 +322,12 @@ function PlayerDetail({ id, onBack }: { id: string; onBack: () => void }) {
   );
 }
 
-function Players() {
+function Players({ role }: { role: string }) {
   const [q, setQ] = useState('');
   const [query, setQuery] = useState('');
   const [sel, setSel] = useState<string | null>(null);
   const { data } = useGet<{ items: Row[] }>(`/admin/players?q=${encodeURIComponent(query)}`);
-  if (sel) return <PlayerDetail id={sel} onBack={() => setSel(null)} />;
+  if (sel) return <PlayerDetail id={sel} role={role} onBack={() => setSel(null)} />;
   return (
     <Box
       title="Players"
@@ -267,6 +347,52 @@ function Players() {
   );
 }
 
+/** Chat message reports carry a snapshot (the message and a few before it): kept even after the 30-day deletion. */
+interface ChatSnapshot {
+  text: string;
+  at: number;
+  sender: { publicId: string; name: string } | null;
+  reporter: { publicId: string; name: string } | null;
+  context: { from: string | null; text: string; at: number }[];
+}
+const snapshotOf = (r: Row): ChatSnapshot | null => {
+  if (typeof r.snapshot !== 'string') return null;
+  try {
+    return JSON.parse(r.snapshot) as ChatSnapshot;
+  } catch {
+    return null;
+  }
+};
+const withSnapshot = (r: Row): Row => {
+  const { snapshot: _omit, ...rest } = r;
+  const s = snapshotOf(r);
+  return { ...rest, message: s ? `${s.sender?.name ?? '?'}: ${s.text}` : null };
+};
+
+function ChatSnapshots({ rows }: { rows: Row[] }) {
+  const chats = rows.map((r) => [r, snapshotOf(r)] as const).filter((x): x is readonly [Row, ChatSnapshot] => x[1] !== null);
+  if (!chats.length) return null;
+  return (
+    <div className="mt-3 space-y-2">
+      {chats.map(([r, s]) => (
+        <div key={String(r.id)} className="rounded-lg bg-white/[0.04] p-2 text-sm">
+          <div className="mb-1 text-xs text-slate-400">
+            Report #{String(r.id)} · {s.sender?.name} ({s.sender?.publicId}) → {s.reporter?.name} ({s.reporter?.publicId})
+          </div>
+          {s.context.map((m, i) => (
+            <div key={i} className="text-slate-400">
+              <span className="font-mono text-xs">{m.from === s.sender?.publicId ? s.sender?.name : s.reporter?.name}:</span> {m.text}
+            </div>
+          ))}
+          <div className="font-semibold text-rose-300">
+            <span className="font-mono text-xs">{s.sender?.name}:</span> {s.text}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Moderation() {
   const reports = useGet<{ items: Row[] }>('/admin/reports');
   const appeals = useGet<{ items: Row[] }>('/admin/appeals');
@@ -275,17 +401,23 @@ function Moderation() {
     <>
       <Box title="Open reports">
         <Table
-          rows={reports.data?.items ?? []}
-          cols={['id', 'reporter', 'target_type', 'target_id', 'reason', 'details', 'created_at']}
+          rows={(reports.data?.items ?? []).map(withSnapshot)}
+          cols={['id', 'reporter', 'target_type', 'target_id', 'reason', 'details', 'message', 'created_at']}
           actions={(r) => (
             <span className="flex gap-1">
               <Btn tone="ok" onClick={() => void m.run('POST', `/admin/reports/${r.id}/resolve`, { status: 'resolved' })}>
                 Resolve
               </Btn>
               <Btn onClick={() => void m.run('POST', `/admin/reports/${r.id}/resolve`, { status: 'dismissed' })}>Dismiss</Btn>
+              {r.target_type === 'message' && (
+                <Btn tone="danger" onClick={() => void m.run('POST', `/admin/chat/messages/${r.target_id}`, { action: 'hide', reason: `report #${String(r.id)}: ${String(r.reason)}` }, 'Hide this chat message for both players?')}>
+                  Hide message
+                </Btn>
+              )}
             </span>
           )}
         />
+        <ChatSnapshots rows={reports.data?.items ?? []} />
       </Box>
       <Box title="Open appeals">
         <Table
@@ -562,16 +694,23 @@ function Audit() {
 
 // ---------------- Shell ----------------
 
-const SECTIONS: { id: string; label: string; area: string; render: (role: string) => ReactNode }[] = [
+interface AdminMe {
+  role: string;
+  areas: string[] | '*';
+  publicId: string | null;
+}
+
+const SECTIONS: { id: string; label: string; area: string; render: (me: AdminMe) => ReactNode }[] = [
   { id: 'overview', label: 'Overview', area: 'players', render: () => <Overview /> },
-  { id: 'players', label: 'Players', area: 'players', render: () => <Players /> },
+  { id: 'players', label: 'Players', area: 'players', render: (me) => <Players role={me.role} /> },
   { id: 'moderation', label: 'Reports & appeals', area: 'moderation', render: () => <Moderation /> },
   { id: 'economy', label: 'Economy', area: 'economy', render: () => <Economy /> },
   { id: 'rankings', label: 'Rankings & rewards', area: 'rankings', render: () => <Rankings /> },
   { id: 'content', label: 'Championships & store', area: 'content', render: () => <Content /> },
-  { id: 'config', label: 'Config & flags', area: 'config', render: (r) => <Config role={r} /> },
+  { id: 'config', label: 'Config & flags', area: 'config', render: (me) => <Config role={me.role} /> },
   { id: 'payments', label: 'Payments', area: 'payments', render: () => <Payments /> },
   { id: 'audit', label: 'Audit log', area: 'audit', render: () => <Audit /> },
+  { id: 'grants', label: 'Grants (owner)', area: 'roles', render: (me) => <Grants publicId={me.publicId} /> },
 ];
 
 function Login({ onDone }: { onDone: () => void }) {
@@ -605,11 +744,11 @@ function Login({ onDone }: { onDone: () => void }) {
 }
 
 function App() {
-  const [me, setMe] = useState<{ role: string; areas: string[] | '*' } | null>(null);
+  const [me, setMe] = useState<AdminMe | null>(null);
   const [phase, setPhase] = useState<'boot' | 'login' | 'in'>('boot');
   const [sec, setSec] = useState('overview');
   const load = useCallback(() => {
-    call<{ role: string; areas: string[] | '*' }>('GET', '/admin/me')
+    call<AdminMe>('GET', '/admin/me')
       .then((m) => (setMe(m), setPhase('in')))
       .catch(() => setPhase('login'));
   }, []);
@@ -638,7 +777,7 @@ function App() {
           sign out
         </button>
       </aside>
-      <main className="min-w-0 flex-1 p-6">{cur?.render(me.role)}</main>
+      <main className="min-w-0 flex-1 p-6">{cur?.render(me)}</main>
     </div>
   );
 }

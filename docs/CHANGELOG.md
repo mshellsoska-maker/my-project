@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- Admin "Grants (owner)": the owner gives any player (by public id) PC, items, "each material ×N", a level and full
+  energy; quick self-grant buttons for testing (+10k/100k/1M PC, level 10/20/50, energy, all materials). PC is
+  minted through the double-entry ledger, every grant is audited and recorded once (idempotent), and the recipient
+  leaves the month's honest (F2P) ranking, as after a purchase. Other admin roles get 403.
 - Organization public profile: tagline, description, recruiting switch and wanted professions; job seekers filter
   organizations "hiring my profession"; the building card shows the owner's pitch; text filter (links, contacts,
   abuse, shouting) and moderator hide/restore with audit.

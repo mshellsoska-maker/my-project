@@ -36,6 +36,8 @@ references a dev endpoint.
   and idempotent on `update_id`, `telegram_payment_charge_id` and order status. `pre_checkout_query` re-checks the
   order. No payment is ever simulated in production. Refunds use `refundStarPayment` and revoke the goods.
 - Real prizes (`real_prizes` flag, owner only) are never automatic: winners go to manual review.
+- Owner grants (`POST /admin/players/:id/grant`) are owner-only, audited, idempotent, mint PC only through the ledger
+  and remove the recipient from the month's F2P ranking, so test boosts can never win honest prizes.
 
 ## Data integrity
 Double-entry ledger with `SUM(balance) = 0`, CHECK constraints, UNIQUE keys as race guards, one-batch transactions,

@@ -4,14 +4,15 @@
  */
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
-import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, RANKING_CATEGORIES, utcDay, type FeatureFlag } from '@parallel/shared';
+import { DEFAULT_CONFIG, DEFAULT_FLAGS, ErrorCode, ITEMS, RANKING_CATEGORIES, getItem, periodFor, utcDay, type FeatureFlag } from '@parallel/shared';
+import { levelForXp, xpForLevel } from '@parallel/economy';
 import type { AppEnv } from '../env';
-import { intParam, invalidateSettings, parseBody } from '../lib/context';
+import { idempotencyKey, intParam, invalidateSettings, parseBody } from '../lib/context';
 import { ApiError, assertFound, fail } from '../lib/errors';
-import { json, profileByPublicId } from '../lib/game';
+import { json, profileByPublicId, userWallet } from '../lib/game';
 import { setupBot } from '../lib/botsetup';
 import { tg } from '../lib/telegram';
-import { Tx } from '../lib/tx';
+import { MINT, Tx } from '../lib/tx';
 import { closePeriod } from '../services/periods';
 import { revokeOrder } from '../services/payments';
 
@@ -32,9 +33,11 @@ function requireArea(c: Context<AppEnv>, area: Area) {
 
 export const admin = new Hono<AppEnv>();
 
-admin.get('/me', (c) => {
+admin.get('/me', async (c) => {
   if (!c.var.isAdmin) fail(ErrorCode.UNAUTHORIZED, 'Admin session required');
-  return c.json({ role: c.var.adminRole, areas: ROLE_AREAS[c.var.adminRole ?? ''] });
+  // The admin's own character (if any) is the target of the owner's quick test grants.
+  const own = c.var.user ? await c.var.db.prepare('SELECT public_id FROM player_profiles WHERE user_id = ?').bind(c.var.user.id).first<{ public_id: string }>() : null;
+  return c.json({ role: c.var.adminRole, areas: ROLE_AREAS[c.var.adminRole ?? ''], publicId: own?.public_id ?? null });
 });
 
 admin.get('/overview', async (c) => {
@@ -154,6 +157,63 @@ admin.post('/players/:publicId/moderate', async (c) => {
   return c.json({ ok: true });
 });
 
+// ---------- Owner grants ("накрутка") ----------
+
+/** Raw materials and intermediates: what the "all materials" shortcut gives. */
+export const GRANT_MATERIALS = ITEMS.filter((i) => i.category === 'material').map((i) => i.id);
+
+const GrantSchema = z
+  .object({
+    pc: z.number().int().min(1).max(10_000_000).optional(),
+    items: z.array(z.object({ id: z.string().min(1).max(64), qty: z.number().int().min(1).max(10_000) })).max(30).optional(),
+    allMaterials: z.number().int().min(1).max(10_000).optional(),
+    level: z.number().int().min(2).max(100).optional(),
+    energy: z.literal('full').optional(),
+    reason: z.string().trim().min(3).max(300),
+  })
+  .refine((b) => b.pc || b.items?.length || b.allMaterials || b.level || b.energy, { message: 'Nothing to grant' });
+
+/**
+ * Owner-only grant of PC, items, level and energy to any player (the owner included, for testing).
+ * PC comes from MINT through the double-entry ledger (idempotent per request key); items are marked 'system'.
+ * The recipient leaves this month's honest (F2P) ranking, like after a purchase. Audited; the player is told.
+ */
+admin.post('/players/:publicId/grant', async (c) => {
+  const actor = requireArea(c, 'economy');
+  if (c.var.adminRole !== 'owner') fail(ErrorCode.NO_PERMISSION, 'Only the owner can grant resources');
+  const body = await parseBody(c, GrantSchema);
+  const db = c.var.db;
+  const now = c.var.now;
+  const t = assertFound(await profileByPublicId(db, c.req.param('publicId')), 'player');
+  const items = new Map<string, number>();
+  for (const it of body.items ?? []) {
+    if (!getItem(it.id)) fail(ErrorCode.VALIDATION, `Unknown item: ${it.id}`);
+    items.set(it.id, (items.get(it.id) ?? 0) + it.qty);
+  }
+  if (body.allMaterials) for (const id of GRANT_MATERIALS) items.set(id, (items.get(id) ?? 0) + body.allMaterials);
+  if (items.size > 30) fail(ErrorCode.VALIDATION, 'Too many different items at once (max 30)');
+  const key = idempotencyKey(c, 'admin_grant');
+  const tx = new Tx(db, now);
+  // A retried request hits the unique key and the whole batch rolls back (nothing is granted twice).
+  tx.sql(
+    'INSERT INTO admin_grants (idempotency_key, admin_user_id, user_id, pc, items, level, energy, reason, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    key, actor, t.user_id, body.pc ?? 0, JSON.stringify(Object.fromEntries(items)), body.level ?? null, body.energy ? 1 : 0, body.reason, now,
+  );
+  if (body.pc) tx.transfer({ from: MINT, to: userWallet(t.user_id), amount: body.pc, type: 'admin_grant', key, initiator: actor, provenance: 'system', memo: body.reason.slice(0, 120) });
+  for (const [id, qty] of items) tx.addItem({ type: 'user', id: t.user_id }, id, qty, 'system');
+  if (body.level) {
+    const xp = xpForLevel(body.level);
+    tx.sql('UPDATE player_profiles SET xp = MAX(xp, ?), level = MAX(level, ?) WHERE user_id = ?', xp, levelForXp(xp), t.user_id);
+  }
+  if (body.energy) tx.sql('UPDATE player_profiles SET energy = MAX(energy, ?), energy_updated_at = ? WHERE user_id = ?', c.var.cfg.energyMax, now, t.user_id);
+  tx.sql('UPDATE player_profiles SET tainted_period = ? WHERE user_id = ?', periodFor(now).id, t.user_id);
+  const summary = { pc: body.pc ?? 0, items: Object.fromEntries(items), level: body.level ?? null, energy: body.energy ?? null };
+  if (t.user_id !== actor) tx.notify(t.user_id, 'admin_grant', { pc: summary.pc, level: summary.level });
+  tx.audit(actor, 'economy.grant', 'user', t.user_id, { ...summary, reason: body.reason });
+  await tx.commit({ onUnique: ErrorCode.ALREADY_EXISTS, message: 'This grant was already applied' });
+  return c.json({ ok: true, granted: summary });
+});
+
 /** Hide or restore an organization's public profile (pitch + about). The owner is notified; audited. */
 admin.post('/orgs/:id/about', async (c) => {
   const actor = requireArea(c, 'moderation');
@@ -186,6 +246,21 @@ admin.post('/reports/:id/resolve', async (c) => {
   tx.sql("UPDATE reports SET status = ?, resolved_by = ?, resolved_at = ? WHERE id = ? AND status = 'open'", status, actor, c.var.now, intParam(c, 'id')).assertChanged();
   tx.audit(actor, `report.${status}`, 'report', intParam(c, 'id'));
   await tx.commit({ onAssert: ErrorCode.INVALID_STATE });
+  return c.json({ ok: true });
+});
+
+/** Hide (or restore) a private chat message, usually after a report; audited, the sender is told. No text in the audit log. */
+admin.post('/chat/messages/:id', async (c) => {
+  const actor = requireArea(c, 'moderation');
+  const body = await parseBody(c, z.object({ action: z.enum(['hide', 'restore']), reason: z.string().trim().min(3).max(300) }));
+  const db = c.var.db;
+  const m = assertFound(await db.prepare('SELECT id, sender_id, thread_id FROM dm_messages WHERE id = ?').bind(intParam(c, 'id')).first<{ id: number; sender_id: number; thread_id: number }>(), 'message');
+  const hide = body.action === 'hide';
+  const tx = new Tx(db, c.var.now);
+  tx.sql('UPDATE dm_messages SET hidden = ? WHERE id = ?', hide ? 1 : 0, m.id);
+  if (hide) tx.notify(m.sender_id, 'moderation', { action: 'chat_message_hidden', reason: body.reason });
+  tx.audit(actor, `moderation.chat_message_${body.action}`, 'message', m.id, { reason: body.reason, sender: m.sender_id, thread: m.thread_id });
+  await tx.commit();
   return c.json({ ok: true });
 });
 

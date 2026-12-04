@@ -33,6 +33,8 @@ Locally the same migrations run on `node:sqlite` through `SqliteD1`, which mirro
   index allows one home per player.
 - 0007 (generated, `pnpm db:seed:gen`): Nova City expansion — chunks around the centre become city land, the new
   districts' system buildings (new ids after existing ones) and 63 plots for sale.
+- `admin_grants` (0011): owner grants — target, PC, items JSON, level, energy, reason, unique `idempotency_key`.
+
 ## Migrations
 - Local: applied automatically by the dev server (`openSqlite` runs pending files in order).
 - Cloudflare: `pnpm --filter @parallel/api db:migrate:remote` (owner only, after `wrangler d1 create`).

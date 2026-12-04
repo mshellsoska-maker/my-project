@@ -27,6 +27,7 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - `GET /api/v1/admin/players`
 - `GET /api/v1/admin/players/:publicId`
 - `POST /api/v1/admin/players/:publicId/moderate`
+- `POST /api/v1/admin/players/:publicId/grant` — **owner only**. `{pc?, items?: [{id, qty}], allMaterials?, level?, energy?: 'full', reason}`. PC comes from MINT through the ledger; items get provenance `system`; level/energy only go up. One row in `admin_grants` (unique idempotency key → a retry returns 409 and grants nothing), audit `economy.grant`, the player is notified (not on self-grants) and leaves this month's F2P ranking. `GET /admin/me` returns the admin's own `publicId` for quick self-grants.
 - `POST /api/v1/admin/orgs/:id/about` — hide / restore an organization's public profile (moderation, audited)
 - `GET /api/v1/admin/reports`
 - `POST /api/v1/admin/reports/:id/resolve`
