@@ -2,6 +2,9 @@
 
 ## Unreleased
 ### Added
+- Rides: the ferris wheel, carousel and roller coaster can be ridden (`POST /rides/:buildingId`, card button
+  "Ride · price · +energy"). The ticket (15–40 PC) goes to the city treasury through the ledger, the player gets
+  4–8 energy back; up to 4 rides a day. No random rewards. The building card's travel button now says "Teleport".
 - Players stay visible behind tall buildings: an x-ray silhouette (you in cyan, others in violet) is drawn only
   where something nearer covers the character (depth test GREATER, additive, no extra draw call when visible).
 - 3D models for the city-fill landmarks (visual only, `game/three/models.ts`): skyscrapers in four silhouettes

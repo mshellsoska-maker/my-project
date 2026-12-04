@@ -63,6 +63,8 @@ export interface BuildingDef {
   storage?: number;
   /** Candidate wall colors; the variant picks one. */
   palette: string[];
+  /** Open-air ride: a player at the building pays the city and gets a little energy back (daily limit). */
+  ride?: { price: number; energy: number };
   /** Skill credited for constructing it. */
   skill?: 'construction' | 'architecture' | 'urban_development';
 }
@@ -152,9 +154,9 @@ export const BUILDINGS: BuildingDef[] = [
   sys('skyscraper', 'commercial', 'skyscraper', 3, 3, 22, GLASS),
   sys('sky_residence', 'residential', 'skyscraper', 3, 3, 18, ['#e9e4da', '#d8dde3', '#c9d6e2', '#e6d9c8'], { housing: 60 }),
   sys('villa', 'residential', 'cottage', 3, 3, 2, ['#f6f1e7', '#f3e1c7', '#e8eef2', '#f2dccf'], { housing: 6 }),
-  sys('ferris_wheel', 'park', 'ferris', 4, 4, 0, ['#e9455a', '#3aa0e8', '#f5b82e']),
-  sys('carousel', 'park', 'carousel', 2, 2, 0, ['#e9455a', '#8f5bd6', '#f08a3c', '#2fb3a3']),
-  sys('roller_coaster', 'park', 'coaster', 5, 4, 0, ['#e9455a', '#2f7de1', '#f5b82e']),
+  sys('ferris_wheel', 'park', 'ferris', 4, 4, 0, ['#e9455a', '#3aa0e8', '#f5b82e'], { ride: { price: 30, energy: 6 } }),
+  sys('carousel', 'park', 'carousel', 2, 2, 0, ['#e9455a', '#8f5bd6', '#f08a3c', '#2fb3a3'], { ride: { price: 15, energy: 4 } }),
+  sys('roller_coaster', 'park', 'coaster', 5, 4, 0, ['#e9455a', '#2f7de1', '#f5b82e'], { ride: { price: 40, energy: 8 } }),
 
   // ---- Player-buildable ----
   player('house', 'residential', 'house', 2, 2, 1, 1, { pc: 2500, items: { planks: 15, stone_blocks: 10 } }, 180, WARM, { housing: 4 }),
@@ -180,6 +182,9 @@ export const BUILDINGS: BuildingDef[] = [
   player('fountain_plaza', 'park', 'fountain', 2, 2, 0, 2, { pc: 2000, items: { stone_blocks: 15 } }, 120, ['#d8d2c4'], { skill: 'urban_development' }),
   player('monument', 'park', 'statue', 2, 2, 0, 5, { pc: 6000, items: { stone_blocks: 40, metal: 10 } }, 300, ['#d8d2c4', '#c9b27a'], { skill: 'architecture' }),
 ];
+
+/** Rides per player per UTC day (all attractions together). */
+export const RIDES_PER_DAY = 4;
 
 export const BUILDING_MAP: ReadonlyMap<string, BuildingDef> = new Map(BUILDINGS.map((b) => [b.id, b]));
 export function getBuilding(id: string): BuildingDef | undefined {

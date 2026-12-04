@@ -88,6 +88,7 @@ export const en = {
     useHint: { info: 'Opening hours, services and who runs this place are on the building card.', storage: 'Storage for your items is in the Inventory.', meeting: 'Meetings of the organization are planned in the Organization screen.', cook: 'Cooking is coming soon. For now the kitchen is just cosy.', drive: 'Driving inside the city: use Travel on the map.' },
   },
   markers: { cityIcons: 'Icons over city services', hint: 'Your home, work, businesses and organization are always marked. Tap an icon to open the building.' },
+  ride: { hint: 'A ride in the city park: the ticket goes to the city treasury, you get a little energy back. Up to {{n}} rides a day.', go: 'Ride · {{price}} PC · +{{energy}} ⚡', done: 'Whee! +{{energy}} energy · {{left}} rides left today' },
   street: { teleport: 'Teleport here', live: 'Live', offline: 'Offline', tooFar: 'Too far to walk' },
   chat: {
     title: 'Chat', list: 'Chats', open: 'Chat', placeholder: 'Message…', send: 'Send', empty: 'No messages yet. Say hello!',

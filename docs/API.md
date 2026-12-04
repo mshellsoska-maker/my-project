@@ -318,3 +318,9 @@ Private text chat (DECISIONS.md #20, SECURITY.md "Private chat"). Players are ad
 ### travel
 
 - `POST /api/v1/travel`
+
+### rides
+
+- `POST /api/v1/rides/:buildingId` — ride an attraction you are at (ferris wheel, carousel, roller coaster): the
+  ticket price goes from the player to the city wallet (`ride` ledger entry, idempotent), the player gets a little
+  energy back (capped at max). Daily counter `rides` ≤ `RIDES_PER_DAY` (4). Returns `{ price, gained, energy, ridesLeft }`.

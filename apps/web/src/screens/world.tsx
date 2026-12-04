@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Bike, Building2, Bus, Car, DoorOpen, FastForward, Footprints, Hammer, Sparkles, Car as Taxi } from 'lucide-react';
-import { BUILDINGS, RECIPES, canBeHq, getBuilding, interiorFor, isHomeType, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
+import { BUILDINGS, RECIPES, RIDES_PER_DAY, canBeHq, getBuilding, interiorFor, isHomeType, maxCycles, type BuildingDTO, type PlotDTO, type ProjectDTO, type PublicProfileDTO } from '@parallel/shared';
 import { post, serverNow } from '../lib/api';
 import { refreshMe, useAction, useApi } from '../lib/hooks';
 import { nameOf } from '../lib/names';
@@ -20,6 +20,24 @@ const MODES = [
 ] as const;
 
 /** Travel action. With teleport travel the button simply carries the destination's name: tap it to be there. */
+/** Open-air ride: a ticket to the city, a little energy back (server checks place, price and the daily limit). */
+function RidePanel({ id, here, ride }: { id: number; here: boolean; ride: { price: number; energy: number } }) {
+  const { t } = useTranslation();
+  const go = useAction<{ gained: number; ridesLeft: number }>('POST', `/rides/${id}`, {
+    idempotent: true,
+    ok: (r) => t('ride.done', { energy: r.gained, left: r.ridesLeft }),
+  });
+  return (
+    <Card className="mt-3">
+      <div className="text-[12.5px] text-white/70">{t('ride.hint', { n: RIDES_PER_DAY })}</div>
+      <Btn className="mt-2 w-full" tone="gold" disabled={!here || go.isPending} onClick={() => go.mutate({} as never)}>
+        {t('ride.go', { price: ride.price, energy: ride.energy })}
+      </Btn>
+      {!here && <div className="mt-1.5 text-[11.5px] text-muted">{t('building.notHere')}</div>}
+    </Card>
+  );
+}
+
 function TravelButtons({ buildingId, plotId, label }: { buildingId?: number; plotId?: number; label: string }) {
   const { t } = useTranslation();
   const close = useStore((s) => s.close);
@@ -296,8 +314,9 @@ export function BuildingSheet({ id }: { id: number }) {
               <div className="mt-0.5 text-[11px] text-muted">{t('org.openOrg')} →</div>
             </button>
           )}
-          {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} label={b.name ?? nameOf(b.type)} />}
+          {here ? <div className="mb-2 rounded-[12px] border border-success/25 bg-success/12 px-3 py-1.5 text-sm font-bold text-success">✓ {t('building.youAreHere')}</div> : <TravelButtons buildingId={id} label={t('building.teleport')} />}
           {b.status === 'active' && interiorFor(b.type) && <EnterButton id={id} here={here} home={isHomeType(b.type)} />}
+          {b.status === 'active' && def?.ride && <RidePanel id={id} here={here} ride={def.ride} />}
           {b.status === 'construction' && b.projectId && <ProjectPanel projectId={b.projectId} />}
           {b.status === 'active' && def?.shop && (here ? <ShopPanel buildingId={id} /> : <Card className="mt-3 text-sm text-white/60">{t('building.shop')} · {t('building.notHere')}</Card>)}
           {b.status === 'active' && b.type === 'job_center' && here && (
@@ -367,7 +386,7 @@ export function PlotSheet({ id }: { id: number }) {
           <Row label={t('common.price')} value={`${fmt(p.price)} PC`} />
           <Row label={t('common.status')} value={p.status === 'available' ? t('plot.forSale') : t('plot.owned', { name: p.owner?.name ?? '?' })} />
           <div className="my-3">
-            <TravelButtons plotId={id} label={t('plot.title')} />
+            <TravelButtons plotId={id} label={t('building.teleport')} />
           </div>
           {p.status === 'available' && (
             <Btn tone="gold" className="w-full" disabled={buy.isPending} onClick={() => buy.mutate({} as never, { onSuccess: after })}>

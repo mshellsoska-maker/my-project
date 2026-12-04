@@ -12,6 +12,7 @@ import { business } from './routes/business';
 import { homes } from './routes/homes';
 import { realtime } from './routes/realtime';
 import { bank, inventory, jobs, shops } from './routes/economy';
+import { rides } from './routes/rides';
 import { exchange, market, trades } from './routes/trade';
 import { orgs } from './routes/orgs';
 import { premium } from './routes/premium';
@@ -78,6 +79,7 @@ export function createApp(opts: AppOptions = {}) {
   api.route('/rt', realtime);
   api.route('/jobs', jobs);
   api.route('/shops', shops);
+  api.route('/rides', rides);
   api.route('/inventory', inventory);
   api.route('/bank', bank);
   api.route('/market', market);
