@@ -51,7 +51,8 @@ describe('street furniture', () => {
   it('never blocks a crossing: only signals stand on the corners where crosswalks start', () => {
     for (const { o } of all) {
       const corner = gridAxis(o.x) === 'sidewalk' && gridAxis(o.y) === 'sidewalk';
-      expect(o.kind === 'signal', `${o.kind}@${o.x},${o.y}`).toBe(corner);
+      if (corner) expect(o.kind, `${o.kind}@${o.x},${o.y}`).toBe('signal');
+      else expect(o.kind).not.toBe('signal');
     }
   });
 

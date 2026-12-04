@@ -5,6 +5,8 @@ import { STREET_KINDS, generateChunk, roadLane, type StreetKind } from '@paralle
 import { Builder, col, hash2, tone } from './geo';
 import { SNOW, bench, building, getSeason, lamp, newBatch, tree, type Batch, type Season } from './models';
 import { buildMountains } from './tunnels';
+import { addBlockDecor } from './decor';
+import { decorLevel, type DecorLevel } from '../quality';
 import { ROAD_NX, ROAD_NZ, ROAD_PX, ROAD_PZ, roadMarkings, sidewalkTile, signalMaterial, streetFurniture, type StreetCtx } from './street';
 
 const SEASON_GROUND: Record<Season, Partial<Record<number, string>>> = {
@@ -114,7 +116,7 @@ function glowGeometry(spots: [number, number, number, string?][]) {
   return g;
 }
 
-export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => ChunkStatus, M: Materials, opts: { shadows: boolean }): ChunkMeta {
+export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => ChunkStatus, M: Materials, opts: { shadows: boolean; decor?: DecorLevel }): ChunkMeta {
   const gen = generateChunk(WORLD_SEED, d.cx, d.cy, statusOf);
   const X0 = d.cx * CHUNK_SIZE;
   const Z0 = d.cy * CHUNK_SIZE;
@@ -203,10 +205,12 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
           if (nearCross) for (let k = 0; k < 3; k++) ground.flat(x + 0.1 + k * 0.3, z + 0.12, x + 0.24 + k * 0.3, z + 0.88, 0.004, zebra);
           else if (rl.yLane === 0) ground.flat(x + 0.96, z + 0.1, x + 1.04, z + 0.55, 0.004, mark);
         }
+        roadMarkings(ground, x, z);
       } else if (t === Tile.SIDEWALK && hv % 9 === 0) meta.walks.push([x, z]);
     }
 
   // ---- natural & street objects
+  const street: StreetCtx = { B, sig: new Builder(), season: getSeason() };
   for (const o of gen.objects) {
     if (occupied.has(hash2(o.x, o.y))) continue;
     if (covered?.(o.x, o.y)) continue;
@@ -217,6 +221,19 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
     const jz = (((hv >> 8) % 100) / 100 - 0.5) * 0.3;
     const px = o.x + 0.5;
     const pz = o.y + 0.5;
+    if ((STREET_KINDS as readonly string[]).includes(o.kind)) {
+      // street furniture (street.ts) faces the road this sidewalk tile borders
+      const lx = o.x - X0;
+      const ly = o.y - Z0;
+      const [rx, rz] = tileAt(lx + 1, ly) === Tile.ROAD ? [1, 0] : tileAt(lx - 1, ly) === Tile.ROAD ? [-1, 0] : tileAt(lx, ly + 1) === Tile.ROAD ? [0, 1] : tileAt(lx, ly - 1) === Tile.ROAD ? [0, -1] : [0, 0];
+      if (o.kind !== 'signal' && rx === 0 && rz === 0) continue;
+      // lower detail tiers keep the useful pieces only
+      const detail = opts.decor ?? decorLevel();
+      if ((detail < 2 && (o.kind === 'newsbox' || o.kind === 'bikerack')) || (detail === 0 && o.kind === 'streetbench')) continue;
+      streetFurniture(street, o.kind as StreetKind, o.x, o.y, y, rx, rz, o.v, hv);
+      if (o.kind === 'busstop') meta.stops.push(rx !== 0 ? { axis: 'y', line: o.x + rx, at: o.y + 0.5 } : { axis: 'x', line: o.y + rz, at: o.x + 0.5 });
+      continue;
+    }
     switch (o.kind) {
       case 'lamp': {
         // face the road: lamps stand on sidewalks next to it
@@ -248,6 +265,9 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
     const h = building(B, b.type, b.variant, b.level, b.status === 'construction', b.x, b.y, y);
     meta.buildings.push({ dto: b, box: new THREE.Box3(new THREE.Vector3(b.x, 0, b.y), new THREE.Vector3(b.x + b.w, y + h, b.y + b.d)) });
   }
+
+  // ---- block decoration (fences, driveways, parked cars, terraces, containers, crops, lot fences): three/decor.ts
+  addBlockDecor(d, gen.objects, statusOf, B, ground, occupied, (x, y) => tileHeight(tileAt(x - X0, y - Z0)), opts.decor ?? decorLevel());
 
   // ---- plots for sale: corner stakes + a sign; a floating marker is animated by the scene
   for (const pl of d.plots) {
@@ -281,6 +301,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   add(B.lit.geometry(), M.lit, false, false);
   add(B.water.geometry(), M.water, false, true, 1);
   add(B.glass.geometry(), M.glass, false, false, 2);
+  add(street.sig?.geometry() ?? null, signalMaterial(), false, false);
   const gg = glowGeometry([...glow, ...(B.pools ?? [])]);
   if (gg) add(gg, M.glow, false, false, 3);
   return meta;

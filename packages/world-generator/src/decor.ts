@@ -145,7 +145,16 @@ class Ctx {
     for (let y = oy; y < oy + d; y++) for (let x = ox; x < ox + w; x++) if (this.inside(x, y)) this.used[Ctx.i(x, y)] = 1;
   }
   push(kind: DecorKind, ox: number, oy: number, w: number, d: number, rot: number, v: number, tier: 0 | 1 | 2) {
-    this.out.push({ kind, x: this.x0 + ox, y: this.y0 + oy, w, d, rot, v, tier });
+    this.out.push({
+      kind,
+      x: this.x0 + ox,
+      y: this.y0 + oy,
+      w,
+      d,
+      rot,
+      v,
+      tier,
+    });
   }
   /** Centred prop of size (w, d) on tile (ox, oy). */
   prop(kind: DecorKind, ox: number, oy: number, w: number, d: number, rot: number, v: number, tier: 0 | 1 | 2) {
@@ -264,7 +273,12 @@ function edgeStrip(c: Ctx, pred: (x: number, y: number) => boolean, maxLen: numb
 /** Any free rectangle of size w×d (or d×w), scored by `score`. */
 function freeRect(c: Ctx, w: number, d: number, score: (ox: number, oy: number, w: number, d: number) => number, pred?: (x: number, y: number) => boolean) {
   const cands: [number, number, number, number][] = [];
-  for (const [ww, dd] of w === d ? [[w, d]] : [[w, d], [d, w]])
+  for (const [ww, dd] of w === d
+    ? [[w, d]]
+    : [
+        [w, d],
+        [d, w],
+      ])
     for (let oy = 0; oy + dd! <= N; oy++) for (let ox = 0; ox + ww! <= N; ox++) if (c.rectFree(ox, oy, ww!, dd!, pred)) cands.push([ox, oy, ww!, dd!]);
   return c.pick(cands, (r) => score(...r));
 }
@@ -359,7 +373,8 @@ function residential(c: Ctx) {
 
   // a small playground: in a courtyard (apartments) or, sometimes, a big backyard
   const nonHouse = (x: number, y: number) => c.free(x, y) && c.blds[c.owner[Ctx.i(x, y)]!]?.cls !== 'house';
-  const pg = (apts.length ? freeRect(c, 2, 2, () => rng.next(), nonHouse) : null) ?? (rng.chance(0.3) ? freeRect(c, 2, 2, (ox, oy) => Math.min(c.edgeDist(ox, oy), 2) + rng.next()) : null);
+  const pg =
+    (apts.length ? freeRect(c, 2, 2, () => rng.next(), nonHouse) : null) ?? (rng.chance(0.3) ? freeRect(c, 2, 2, (ox, oy) => Math.min(c.edgeDist(ox, oy), 2) + rng.next()) : null);
   if (pg) {
     c.push('playground', pg[0] + 0.1, pg[1] + 0.1, 1.8, 1.8, rng.int(0, 1), rng.int(0, 3), 1);
     c.use(pg[0], pg[1], 2, 2);
@@ -514,8 +529,17 @@ function commerce(c: Ctx, kind: NovaBlock['kind']) {
       if (best) break;
     }
     if (!best) break;
-    c.push('paving', best[0], best[1], best[2], best[3], 0, rng.int(0, 2), 0);
-    c.use(best[0], best[1], best[2], best[3]);
+    const [px, py, pw, pd] = best;
+    c.push('paving', px, py, pw, pd, 0, rng.int(0, 2), 0);
+    // big squares get a tree in a round planter in the middle (if no generator object is in the way)
+    if (pw >= 3 && pd >= 3) {
+      const tx = px + Math.floor((pw - 1) / 2);
+      const ty = py + Math.floor((pd - 1) / 2);
+      const tw = pw % 2 ? 1 : 2;
+      const td = pd % 2 ? 1 : 2;
+      if (c.rectFree(tx, ty, tw, td)) c.push('tree', px + pw / 2 - 0.35, py + pd / 2 - 0.35, 0.7, 0.7, 0, 4 + rng.int(0, 3), 1);
+    }
+    c.use(px, py, pw, pd);
   }
 }
 
@@ -560,7 +584,7 @@ function industrial(c: Ctx) {
   if (fk) c.prop('forklift', fk[0], fk[1], 0.5, 0.3, rng.int(0, 3), 0, 1);
   // container stacks and pallet piles in the yard
   for (let n = 0; n < 3; n++) {
-    const r = freeRect(c, 2, 1, (ox, oy) => c.edgeDist(ox, oy) === 0 ? 1 + rng.next() : rng.next());
+    const r = freeRect(c, 2, 1, (ox, oy) => (c.edgeDist(ox, oy) === 0 ? 1 + rng.next() : rng.next()));
     if (!r) break;
     c.push('containers', r[0] + 0.05, r[1] + 0.1, r[2] - 0.1, r[3] - 0.2, r[2] > r[3] ? 0 : 1, rng.int(0, 7), 1);
     c.use(r[0], r[1], r[2], r[3]);
@@ -581,13 +605,22 @@ function industrial(c: Ctx) {
 
 function farm(c: Ctx) {
   const { rng } = c;
-  const t1 = c.pick(c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) <= 1), () => rng.next());
+  const t1 = c.pick(
+    c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) <= 1),
+    () => rng.next(),
+  );
   if (t1) c.prop('tractor', t1[0], t1[1], 0.7, 0.42, rng.int(0, 3), rng.int(0, 1), 1);
   for (let n = 0; n < 2; n++) {
-    const t = c.pick(c.tiles((x, y) => c.free(x, y)), () => rng.next());
+    const t = c.pick(
+      c.tiles((x, y) => c.free(x, y)),
+      () => rng.next(),
+    );
     if (t) c.prop('haybales', t[0], t[1], 0.9, 0.9, 0, rng.int(0, 3), 1);
   }
-  const sc = c.pick(c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) >= 2), () => rng.next());
+  const sc = c.pick(
+    c.tiles((x, y) => c.free(x, y) && c.edgeDist(x, y) >= 2),
+    () => rng.next(),
+  );
   if (sc) c.prop('scarecrow', sc[0], sc[1], 0.3, 0.3, 0, 0, 2);
   // crops: row runs of open farmland; the crop changes every few rows
   let crop = rng.int(0, 3);
@@ -595,7 +628,7 @@ function farm(c: Ctx) {
     if (oy % 3 === 0) crop = (crop + 1 + rng.int(0, 2)) % 4;
     edgeRuns(c, 'crops', crop, 0, true, oy, 0.5, 1, (k) => c.free(k, oy));
   }
-  perimeter(c, 'farmfence', 0, 2, (x, y) => !(y === 0 || y === N - 1 ? x === 5 || x === 6 : y === 5 || y === 6), 0.08, 0.06);
+  perimeter(c, 'farmfence', 0, 1, (x, y) => !(y === 0 || y === N - 1 ? x === 5 || x === 6 : y === 5 || y === 6), 0.08, 0.06);
 }
 
 // ------------------------------------------------------------------ entry points
@@ -663,6 +696,16 @@ export function chunkDecor(seed: number, cx: number, cy: number, status: StatusL
         if (b) out.push(...blockDecor(seed, b, objs));
       }
   }
-  for (const l of chunkLots(seed, cx, cy, st)) out.push({ kind: 'lot', x: l.x, y: l.y, w: 4, d: 4, rot: 0, v: hash32(seed, l.x, l.y, 0x107) % 8, tier: 1 });
+  for (const l of chunkLots(seed, cx, cy, st))
+    out.push({
+      kind: 'lot',
+      x: l.x,
+      y: l.y,
+      w: 4,
+      d: 4,
+      rot: 0,
+      v: hash32(seed, l.x, l.y, 0x107) % 8,
+      tier: 1,
+    });
   return out;
 }

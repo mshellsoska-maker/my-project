@@ -18,6 +18,12 @@ export interface Quality {
   /** Ambient population per developed chunk. */
   cars: number;
   walkers: number;
+  /** Of the cars, how many are buses (they stop at bus stops). */
+  buses: number;
+  /** Cyclists in the bike lanes of roads along X. */
+  cyclists: number;
+  /** Chance that a walker comes with a companion (counts toward `walkers`). */
+  pairs: number;
   /** NPCs and cars cast shadows. */
   crowdShadows: boolean;
   /** Seasonal drift particles, glass blur in UI. */
@@ -31,9 +37,9 @@ export interface Quality {
 }
 
 const PRESETS: Record<QualityLevel, Omit<Quality, 'pixelRatio'> & { maxRatio: number }> = {
-  low: { level: 'low', maxRatio: 1, antialias: false, shadows: false, shadowMap: 512, softShadows: false, cars: 2, walkers: 2, crowdShadows: false, effects: false, lightPools: false, facadeDetail: 0, decor: 0 },
-  medium: { level: 'medium', maxRatio: 1.5, antialias: true, shadows: true, shadowMap: 1024, softShadows: false, cars: 3, walkers: 4, crowdShadows: false, effects: true, lightPools: true, facadeDetail: 1, decor: 1 },
-  high: { level: 'high', maxRatio: 2, antialias: true, shadows: true, shadowMap: 2048, softShadows: true, cars: 5, walkers: 6, crowdShadows: true, effects: true, lightPools: true, facadeDetail: 2, decor: 2 },
+  low: { level: 'low', maxRatio: 1, antialias: false, shadows: false, shadowMap: 512, softShadows: false, cars: 3, walkers: 2, buses: 1, cyclists: 0, pairs: 0.2, crowdShadows: false, effects: false, lightPools: false, facadeDetail: 0, decor: 0 },
+  medium: { level: 'medium', maxRatio: 1.5, antialias: true, shadows: true, shadowMap: 1024, softShadows: false, cars: 5, walkers: 4, buses: 1, cyclists: 1, pairs: 0.3, crowdShadows: false, effects: true, lightPools: true, facadeDetail: 1, decor: 1 },
+  high: { level: 'high', maxRatio: 2, antialias: true, shadows: true, shadowMap: 2048, softShadows: true, cars: 7, walkers: 6, buses: 2, cyclists: 2, pairs: 0.35, crowdShadows: true, effects: true, lightPools: true, facadeDetail: 2, decor: 2 },
 };
 
 const PREF_KEY = 'parallel.gfx';
@@ -85,7 +91,8 @@ export function detectLevel(): QualityLevel {
 
 let activeDecor: DecorLevel = 1;
 /** Decor level of the last resolved quality (chunk building reads it when the caller passes none). */
-export const decorLevel = (): DecorLevel => activeDecor;
+const DEV_DECOR = import.meta.env.DEV ? new URLSearchParams(location.search).get('decor') : null;
+export const decorLevel = (): DecorLevel => (DEV_DECOR === '0' || DEV_DECOR === '1' || DEV_DECOR === '2' ? (Number(DEV_DECOR) as DecorLevel) : activeDecor);
 
 export function resolveQuality(pref: QualityPref = getPref()): Quality {
   const level = pref === 'auto' ? detectLevel() : pref;

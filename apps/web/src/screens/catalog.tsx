@@ -11,6 +11,9 @@ import { TILE_COLORS } from '../game/three/chunk';
 import { bench, building, lamp, tree, vehicle, type Season } from '../game/three/models';
 import { NPC_LOOKS } from '../game/looks';
 import { portalPreview } from '../game/three/tunnels';
+import { bikeGeo, streetPreview } from '../game/three/street';
+import { STREET_KINDS } from '@parallel/world-generator';
+import { DECOR_SAMPLES, decorSample } from '../game/three/decor';
 import { nameOf } from '../lib/names';
 import { Tile } from '@parallel/shared';
 
@@ -132,6 +135,20 @@ export function CatalogScreen() {
             B.solid.add('cyl8', 0, 0.3, 0, 0.1, 0.4, 0.1, '#e8e2d6');
           })}
         />
+        {STREET_KINDS.map((k) => (
+          <Thumb key={k} k={`st:${k}`} label={k} make={batchThumb(`st:${k}`, streetPreview(k), 'summer')} />
+        ))}
+        {(['busstop', 'bin', 'parking'] as const).map((k) => (
+          <Thumb key={`w:${k}`} k={`stw:${k}`} label={k} sub={t('catalog.winter')} make={batchThumb(`stw:${k}`, streetPreview(k, 'winter'), 'winter')} />
+        ))}
+      </Section>
+      <Section title={t('catalog.decor')}>
+        {DECOR_SAMPLES.map(([label, it]) => (
+          <Thumb key={label} k={`d:${label}`} label={label} sub={it.kind} make={batchThumb(`d:${label}`, (B) => decorSample(B, it), 'summer')} />
+        ))}
+        {DECOR_SAMPLES.filter(([l]) => l === 'parked car' || l === 'cafe terrace' || l === 'shed' || l === 'hay bales').map(([label, it]) => (
+          <Thumb key={`w:${label}`} k={`dw:${label}`} label={label} sub={t('catalog.winter')} make={batchThumb(`dw:${label}`, (B) => decorSample(B, it), 'winter')} />
+        ))}
       </Section>
       <Section title={t('catalog.vehicles')}>
         {[0, 1, 2, 4, 5, 7].map((c) => (
@@ -139,6 +156,7 @@ export function CatalogScreen() {
         ))}
         <Thumb k="v:van" label="van" make={vehicleThumb('van', 3)} />
         <Thumb k="v:bus" label="bus" make={vehicleThumb('bus', 0)} />
+        <Thumb k="v:bike" label="cyclist" make={() => new THREE.Mesh(bikeGeo(1, true), new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.7 }))} />
       </Section>
       <Section title={t('catalog.people')} cols={4}>
         {NPC_LOOKS.slice(0, 8).map((a, i) => (

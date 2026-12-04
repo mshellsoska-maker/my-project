@@ -108,8 +108,10 @@ function streetObject(x: number, y: number): WorldObject | null {
   const ax = gridAxis(x);
   const ay = gridAxis(y);
   if (ax === 'sidewalk' && ay === 'sidewalk') {
-    // corner of an intersection: a signal pole at the corner nearest the junction
-    return { x, y, kind: 'signal', v: (mod(x, GRID_PERIOD) === 0 ? 0 : 1) + (mod(y, GRID_PERIOD) === 0 ? 0 : 2) };
+    // corner of an intersection: signal poles on two opposite corners (their heads face both ways)
+    const cx = mod(x, GRID_PERIOD) === 0 ? 0 : 1;
+    const cy = mod(y, GRID_PERIOD) === 0 ? 0 : 1;
+    return cx !== cy ? { x, y, kind: 'signal', v: cx + cy * 2 } : null;
   }
   const alongX = ay === 'sidewalk' && ax === 'block';
   if (!alongX && !(ax === 'sidewalk' && ay === 'block')) return null;
@@ -123,11 +125,11 @@ function streetObject(x: number, y: number): WorldObject | null {
   if (m === 6 || m === 14) return { x, y, kind: 'lamp', v: alongX ? 0 : 1 };
   if (m === 10) return { x, y, kind: 'streettree', v: Math.floor(hashFloat(x, y, alongX ? 3 : 5) * 4) };
   if (m === 4) return { x, y, kind: 'bin', v: Math.floor(h * 2) };
-  if (m === 15) return { x, y, kind: 'hydrant', v: 0 };
+  if (m === 15) return h < 0.6 ? { x, y, kind: 'hydrant', v: 0 } : null;
   const stop = hasBusStop(line, k, side);
   if (stop && m === BUS_STOP_AT) return { x, y, kind: 'busstop', v: 0 };
   if (stop && (m === BUS_STOP_AT - 1 || m === BUS_STOP_AT + 1)) return null;
-  if (!alongX && h < 0.62) return { x, y, kind: 'parking', v: Math.floor(hashFloat(x, y, 17) * 8) };
+  if (!alongX && h < 0.42) return { x, y, kind: 'parking', v: Math.floor(hashFloat(x, y, 17) * 8) };
   switch (m) {
     case 5:
       return h < 0.5 ? { x, y, kind: 'bikerack', v: 0 } : null;

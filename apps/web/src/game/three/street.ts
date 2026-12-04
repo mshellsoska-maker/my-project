@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { GRID_PERIOD } from '@parallel/shared';
 import { BUS_STOP_AT, hasBusStop, roadLane, type StreetKind } from '@parallel/world-generator';
 import { Builder, col, tone, type Template } from './geo';
-import { SNOW, vehicle, type Batch, type Season } from './models';
+import { SNOW, type Batch, type Season } from './models';
 
 const mod = (a: number, n: number) => ((a % n) + n) % n;
 
@@ -32,6 +32,7 @@ export function signalMaterial(): THREE.ShaderMaterial {
   if (sigMat) return sigMat;
   sigMat = new THREE.ShaderMaterial({
     fog: true,
+    side: THREE.DoubleSide,
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { sx: { value: GREEN }, sy: { value: RED } }]),
     vertexShader: /* glsl */ `
       attribute vec3 color;
@@ -124,25 +125,28 @@ export function sidewalkTile(g: Builder, x: number, z: number, h: number, roads:
   if (roads & ROAD_PZ) z1 -= CURB_W;
   const base = col(season === 'winter' ? '#bdb8b0' : PAVER);
   g.flat(x0, z0, x1, z1, h, JOINT);
+  // two pavers per tile, split across the walking direction
   const gap = 0.022;
-  const mx = (x0 + x1) / 2;
-  const mz = (z0 + z1) / 2;
-  for (let k = 0; k < 4; k++) {
-    const ax0 = k & 1 ? mx + gap / 2 : x0 + gap / 2;
-    const ax1 = k & 1 ? x1 - gap / 2 : mx - gap / 2;
-    const az0 = k & 2 ? mz + gap / 2 : z0 + gap / 2;
-    const az1 = k & 2 ? z1 - gap / 2 : mz - gap / 2;
+  const splitX = !(roads & (ROAD_PX | ROAD_NX)) || (roads & (ROAD_PZ | ROAD_NZ)) !== 0;
+  for (let k = 0; k < 2; k++) {
     const r = (hv >>> (k * 4)) & 15;
     let c = tone(base, (r / 15 - 0.5) * 0.08);
     if (season === 'autumn' && r === 3) c = col(LEAF[(hv >>> 20) % 3]!);
-    g.flat(ax0, az0, ax1, az1, h + 0.003, c);
+    if (splitX) {
+      const mx = (x0 + x1) / 2;
+      g.flat(k ? mx + gap / 2 : x0 + gap / 2, z0 + gap / 2, k ? x1 - gap / 2 : mx - gap / 2, z1 - gap / 2, h + 0.003, c);
+    } else {
+      const mz = (z0 + z1) / 2;
+      g.flat(x0 + gap / 2, k ? mz + gap / 2 : z0 + gap / 2, x1 - gap / 2, k ? z1 - gap / 2 : mz - gap / 2, h + 0.003, c);
+    }
   }
   // winter: a ridge of swept snow along the inner (building) edge
   if (season === 'winter') {
-    if (!(roads & (ROAD_PX | ROAD_NX)) && roads & ROAD_PZ) g.box(x, h, z, 1, 0.025, 0.1, SNOW);
-    if (!(roads & (ROAD_PX | ROAD_NX)) && roads & ROAD_NZ) g.box(x, h, z + 0.9, 1, 0.025, 0.1, SNOW);
-    if (!(roads & (ROAD_PZ | ROAD_NZ)) && roads & ROAD_PX) g.box(x, h, z, 0.1, 0.025, 1, SNOW);
-    if (!(roads & (ROAD_PZ | ROAD_NZ)) && roads & ROAD_NX) g.box(x + 0.9, h, z, 0.1, 0.025, 1, SNOW);
+    const y = h + 0.02;
+    if (!(roads & (ROAD_PX | ROAD_NX)) && roads & ROAD_PZ) g.flat(x, z, x + 1, z + 0.1, y, SNOW);
+    if (!(roads & (ROAD_PX | ROAD_NX)) && roads & ROAD_NZ) g.flat(x, z + 0.9, x + 1, z + 1, y, SNOW);
+    if (!(roads & (ROAD_PZ | ROAD_NZ)) && roads & ROAD_PX) g.flat(x, z, x + 0.1, z + 1, y, SNOW);
+    if (!(roads & (ROAD_PZ | ROAD_NZ)) && roads & ROAD_NX) g.flat(x + 0.9, z, x + 1, z + 1, y, SNOW);
   }
   // curbs: top + the face down to the road
   const top = h + CURB_UP;
@@ -197,12 +201,17 @@ export function roadMarkings(g: Builder, x: number, z: number) {
     const side = lane;
     const stop = hasBusStop(Math.floor((alongX ? z : x) / GRID_PERIOD), Math.floor((alongX ? x : z) / GRID_PERIOD), side);
     if (stop && Math.abs(m - BUS_STOP_AT) <= 1) {
+      // bus bay: yellow box along the curb with "bus" bars in the middle
       edge(0.38, 0.42, 0.005, BUS_YELLOW);
-      for (let k = 0; k < 4; k++) {
-        const a = k * 0.25;
-        if (lane === 0) rect(a, a + 0.25, 0.02 + (k % 2) * 0.16, 0.06 + (k % 2) * 0.16, 0.005, BUS_YELLOW);
-        else rect(a, a + 0.25, 0.94 - (k % 2) * 0.16, 0.98 - (k % 2) * 0.16, 0.005, BUS_YELLOW);
-      }
+      if (m !== BUS_STOP_AT) {
+        const a = m < BUS_STOP_AT ? 0 : 0.96;
+        if (lane === 0) rect(a, a + 0.04, 0, 0.42, 0.005, BUS_YELLOW);
+        else rect(a, a + 0.04, 0.58, 1, 0.005, BUS_YELLOW);
+      } else
+        for (const a of [0.3, 0.47, 0.64]) {
+          if (lane === 0) rect(a, a + 0.06, 0.12, 0.3, 0.005, BUS_YELLOW);
+          else rect(a, a + 0.06, 0.7, 0.88, 0.005, BUS_YELLOW);
+        }
     } else {
       edge(0.38, 0.41, 0.005, WHITE);
       if (lane === 0) rect(0, 0.035, 0, 0.4, 0.005, WHITE);
@@ -230,32 +239,24 @@ function put(b: Builder, f: Frame, t: Template, u: number, y: number, w: number,
   if (f.rx !== 0) b.add(t, f.x + w * f.rx, f.y + y, f.z + u, sw, sy, su, color, ry, rx, rz);
   else b.add(t, f.x + u, f.y + y, f.z + w * f.rz, su, sy, sw, color, ry, rx, rz);
 }
-/** Vertical disc facing along the road. */
-function disc(b: Builder, f: Frame, u: number, y: number, w: number, d: number, t: number, color: string) {
-  if (f.rx !== 0) b.add('cyl12', f.x + w * f.rx, f.y + y, f.z + u, d, t, d, color, 0, Math.PI / 2, 0);
-  else b.add('cyl12', f.x + u, f.y + y, f.z + w * f.rz, d, t, d, color, 0, 0, Math.PI / 2);
-}
 /** Box by its bottom centre in local coords. */
 const lbox = (b: Builder, f: Frame, u: number, y0: number, w: number, su: number, sy: number, sw: number, color: THREE.Color | string) => put(b, f, 'box', u, y0 + sy / 2, w, su, sy, sw, color);
 
 function hydrant(B: Batch, f: Frame, winter: boolean) {
   const S = B.solid;
   const red = '#d8423a';
-  put(S, f, 'cyl8', 0, 0.015, 0.3, 0.15, 0.03, 0.15, '#9b2d27');
-  put(S, f, 'cyl8', 0, 0.12, 0.3, 0.1, 0.2, 0.1, red);
-  put(S, f, 'cap', 0, 0.22, 0.3, 0.11, 0.08, 0.11, winter ? SNOW : red);
-  put(S, f, 'cyl6', 0, 0.28, 0.3, 0.03, 0.04, 0.03, '#f2f2f2');
+  put(S, f, 'cyl6', 0, 0.13, 0.3, 0.11, 0.22, 0.11, red);
+  put(S, f, 'cone6', 0, 0.265, 0.3, 0.12, 0.07, 0.12, winter ? SNOW : '#b8332d');
   lbox(S, f, 0, 0.12, 0.3, 0.17, 0.04, 0.04, '#b8332d');
-  lbox(S, f, 0, 0.11, 0.36, 0.045, 0.045, 0.05, '#f0c24a');
+  lbox(S, f, 0, 0, 0.3, 0.15, 0.025, 0.15, '#9b2d27');
 }
 
 function bin(B: Batch, f: Frame, v: number, winter: boolean) {
   const S = B.solid;
   const body = v === 0 ? '#3f6f58' : '#45607f';
   const u = 0.12;
-  put(S, f, 'cyl8', u, 0.13, 0.3, 0.17, 0.26, 0.17, body);
-  put(S, f, 'cyl8', u, 0.2, 0.3, 0.175, 0.025, 0.175, tone(body, 0.25));
-  put(S, f, 'cyl8', u, 0.275, 0.3, 0.19, 0.03, 0.19, winter ? SNOW : '#2c3a33');
+  put(S, f, 'cyl6', u, 0.13, 0.3, 0.17, 0.26, 0.17, body);
+  put(S, f, 'cyl6', u, 0.275, 0.3, 0.19, 0.03, 0.19, winter ? SNOW : '#2c3a33');
   if (v === 1) {
     // a recycling bin next to it
     lbox(S, f, -0.12, 0, 0.32, 0.16, 0.24, 0.14, '#3a7be0');
@@ -270,8 +271,8 @@ function newsbox(B: Batch, f: Frame, v: number, winter: boolean) {
     [-0.09, c],
     [0.09, v === 2 ? '#3ac0a0' : '#f4f4f6'],
   ] as const) {
-    lbox(S, f, u, 0, 0.3, 0.02, 0.1, 0.1, '#3a3f4a');
-    lbox(S, f, u, 0.1, 0.3, 0.15, 0.17, 0.13, cc);
+    lbox(S, f, u, 0, 0.3, 0.15, 0.27, 0.13, cc);
+    lbox(S, f, u, 0, 0.3, 0.155, 0.06, 0.135, '#3a3f4a');
     lbox(S, f, u, 0.15, 0.366, 0.11, 0.07, 0.005, '#e9eef3');
     lbox(S, f, u, 0.27, 0.3, 0.16, 0.02, 0.14, winter ? SNOW : tone(cc, -0.25));
   }
@@ -280,7 +281,7 @@ function newsbox(B: Batch, f: Frame, v: number, winter: boolean) {
 function bikeRack(B: Batch, f: Frame, withBike: boolean) {
   const S = B.solid;
   const metal = '#8d96a3';
-  for (const u of [-0.25, 0, 0.25]) {
+  for (const u of [-0.18, 0.18]) {
     lbox(S, f, u, 0, 0.2, 0.025, 0.2, 0.025, metal);
     lbox(S, f, u, 0, 0.42, 0.025, 0.2, 0.025, metal);
     lbox(S, f, u, 0.18, 0.31, 0.025, 0.025, 0.245, metal);
@@ -300,10 +301,7 @@ function streetBench(B: Batch, f: Frame, winter: boolean) {
   lbox(S, f, 0, 0.1, 0.18, 0.56, 0.035, 0.17, wood);
   if (winter) lbox(S, f, 0, 0.135, 0.18, 0.5, 0.015, 0.14, SNOW);
   put(S, f, 'box', 0, 0.2, 0.09, 0.56, 0.12, 0.03, wood, 0, 0, 0);
-  for (const u of [-0.24, 0.24]) {
-    lbox(S, f, u, 0, 0.18, 0.035, 0.1, 0.15, metal);
-    lbox(S, f, u, 0.1, 0.09, 0.035, 0.16, 0.03, metal);
-  }
+  for (const u of [-0.24, 0.24]) lbox(S, f, u, 0, 0.14, 0.035, 0.1, 0.12, metal);
 }
 
 /** Bus shelter: glass back and side, dark roof, bench, a glowing ad panel and a stop sign at the curb. */
@@ -328,8 +326,7 @@ function busStop(B: Batch, f: Frame, winter: boolean) {
   lbox(S, f, 0.2, 0, 0.08, 0.03, 0.12, 0.08, frame);
   // stop sign at the curb
   lbox(S, f, -0.38, 0, 0.44, 0.03, 0.72, 0.03, frame);
-  disc(S, f, -0.38, 0.74, 0.44, 0.17, 0.025, '#2f7de0');
-  disc(S, f, -0.38, 0.74, 0.44, 0.1, 0.03, '#f4f4f6');
+  lbox(S, f, -0.38, 0.66, 0.44, 0.025, 0.16, 0.16, '#2f7de0');
 }
 
 /**
@@ -343,7 +340,6 @@ function signal(B: Batch, sig: Builder | null, cx: number, cz: number, y: number
   const px = cx + dx * 0.36;
   const pz = cz + dz * 0.36;
   const dark = '#2b3038';
-  S.add('cyl6', px, y + 0.03, pz, 0.1, 0.06, 0.1, dark);
   S.add('cyl6', px, y + 0.5, pz, 0.045, 1, 0.045, dark);
   // a short arm over each road; the head for X traffic hangs over the road on the z side, for Y on the x side
   S.box(dx > 0 ? px : px - 0.22, y + 0.92, pz - 0.015, 0.22, 0.03, 0.03, dark);
@@ -357,26 +353,58 @@ function signal(B: Batch, sig: Builder | null, cx: number, cz: number, y: number
     const alongX = axis === 0;
     const sx = alongX ? 0.06 : 0.1;
     const sz = alongX ? 0.1 : 0.06;
-    S.box(hx - sx / 2, y + 0.66, hz - sz / 2, sx, 0.25, sz, '#1f232a');
+    S.box(hx - sx / 2, y + 0.63, hz - sz / 2, sx, 0.28, sz, '#1f232a');
     if (winter) S.box(hx - sx / 2, y + 0.91, hz - sz / 2, sx, 0.02, sz, SNOW);
     for (let k = 0; k < 3; k++) {
-      const ly = y + 0.86 - k * 0.075;
+      const ly = y + 0.87 - k * 0.083;
       const lx = alongX ? 0.075 : 0.06;
       const lz = alongX ? 0.06 : 0.075;
-      if (sig) sig.add('box', hx, ly, hz, lx, 0.055, lz, new THREE.Color(axis, k === 0 ? 0 : k === 1 ? 0.5 : 1, 0));
+      if (sig) lens(sig, hx, ly, hz, alongX, new THREE.Color(axis, k === 0 ? 0 : k === 1 ? 0.5 : 1, 0));
       else B.lit.add('box', hx, ly, hz, lx, 0.055, lz, k === 2 ? slotColor[2]! : tone(slotColor[k]!, -0.6));
     }
   }
 }
 
+/** A lens on both faces of a signal head (two quads instead of a box). */
+function lens(b: Builder, x: number, y: number, z: number, alongX: boolean, c: THREE.Color) {
+  const r = 0.034;
+  const e = 0.036;
+  for (const s of [-1, 1]) {
+    if (alongX) {
+      const xx = x + s * e;
+      const a = [xx, y - r, z - s * r];
+      const bb = [xx, y - r, z + s * r];
+      b.quad(a, bb, [xx, y + r, z + s * r], [xx, y + r, z - s * r], c);
+    } else {
+      const zz = z + s * e;
+      b.quad([x + s * r, y - r, zz], [x - s * r, y - r, zz], [x - s * r, y + r, zz], [x + s * r, y + r, zz], c);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- vehicles & bikes for streets
+const PARKED_COLORS = ['#e04848', '#f5c542', '#3a7be0', '#f4f4f6', '#2a2f38', '#3ac0a0', '#ff8a3d', '#8c5cf0'];
 const parkedCache = new Map<number, THREE.BufferGeometry>();
+/** A lean parked car (≈ 90 triangles, box wheels) along +x, matching the look of the moving cars. */
 function parkedGeo(v: number): THREE.BufferGeometry {
   let g = parkedCache.get(v);
-  if (!g) {
-    g = vehicle(v % 4 === 3 ? 'van' : 'car', v)[0];
-    parkedCache.set(v, g);
+  if (g) return g;
+  const b = new Builder();
+  const body = PARKED_COLORS[v % PARKED_COLORS.length]!;
+  const glass = '#2b3d52';
+  const van = v % 4 === 3;
+  const len = van ? 0.72 : 0.68;
+  for (const wx of [-len / 2 + 0.13, len / 2 - 0.13]) b.box(wx - 0.075, 0, -0.165, 0.15, 0.15, 0.33, '#1d2027');
+  b.box(-len / 2, 0.06, -0.17, len, 0.15, 0.34, body);
+  if (van) {
+    b.box(-len / 2, 0.21, -0.165, len * 0.78, 0.17, 0.33, body);
+    b.box(-len / 2 + len * 0.78 - 0.06, 0.24, -0.16, 0.08, 0.12, 0.32, glass);
+  } else {
+    b.box(-0.22, 0.21, -0.15, 0.36, 0.13, 0.3, glass);
+    b.box(-0.19, 0.335, -0.14, 0.3, 0.02, 0.28, body);
   }
+  g = b.geometry()!;
+  parkedCache.set(v, g);
   return g;
 }
 
@@ -433,8 +461,7 @@ export function bikeGeo(v: number, rider: boolean): THREE.BufferGeometry {
   const frame = BIKE_COLORS[v % BIKE_COLORS.length]!;
   const r = 0.095;
   for (const wx of [-0.17, 0.17]) {
-    b.add('torus', wx, r, 0, r * 2.3, r * 2.3, 0.08, '#1d2027');
-    b.add('cyl6', wx, r, 0, 0.03, 0.04, 0.03, '#9aa1ab', 0, Math.PI / 2);
+    b.add('cyl8', wx, r, 0, r * 2, 0.022, r * 2, '#1d2027', 0, Math.PI / 2);
   }
   // frame: chain stay, down tube, top tube, seat post, fork, bars
   b.add('box', -0.085, r + 0.01, 0, 0.17, 0.018, 0.018, frame);
@@ -455,10 +482,12 @@ export function bikeGeo(v: number, rider: boolean): THREE.BufferGeometry {
     b.add('box', -0.05, r + 0.36, 0, 0.12, 0.22, 0.15, top, 0, 0, -0.35);
     for (const z of [-0.08, 0.08]) b.add('box', 0.05, r + 0.34, z, 0.16, 0.045, 0.045, top, 0, 0, 0.45);
     b.add('box', 0.0, r + 0.51, 0, 0.11, 0.11, 0.11, skin);
-    b.add('cap', 0.0, r + 0.555, 0, 0.14, 0.08, 0.13, ['#3ac0a0', '#f5c542', '#e04848', '#4f6d8f'][(v + 1) % 4]!);
+    b.add('box', 0.0, r + 0.575, 0, 0.13, 0.04, 0.12, ['#3ac0a0', '#f5c542', '#e04848', '#4f6d8f'][(v + 1) % 4]!);
   }
   g = b.geometry()!;
+  // shared by every cyclist and the catalog thumbnail: never disposed
   g.userData.shared = true;
+  g.userData.cached = true;
   bikeCache.set(key, g);
   return g;
 }
@@ -489,7 +518,7 @@ export function streetFurniture(ctx: StreetCtx, kind: StreetKind, x: number, z: 
     case 'newsbox':
       return newsbox(ctx.B, f, v, winter);
     case 'bikerack':
-      return bikeRack(ctx.B, f, hv % 3 !== 0);
+      return bikeRack(ctx.B, f, hv % 3 === 0);
     case 'streetbench':
       return streetBench(ctx.B, f, winter);
     case 'busstop':

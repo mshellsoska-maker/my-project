@@ -156,7 +156,7 @@ function windows(B: Batch, face: Face, box: Box, y0: number, floors: number, r: 
       }
       if (o.flowers && DETAIL > 1 && r() < 0.55) {
         fadd(S, 'box', face, box, uc, 0.04, v0 - 0.06, ww + 0.04, 0.05, 0.07, '#8a5a3c');
-        for (let k = 0; k < 3; k++) fadd(S, 'ico0', face, box, uc - ww / 2 + ((k + 0.5) * ww) / 3, 0.04, v0 - 0.02, 0.07, 0.06, 0.07, FLOWERS[(k + Math.floor(key * 9)) % FLOWERS.length]!);
+        fadd(S, 'box', face, box, uc, 0.04, v0 - 0.025, ww, 0.03, 0.05, pick(FLOWERS, key * 9));
       }
     }
   }
@@ -217,6 +217,8 @@ const DARK = '#2a2f38';
 const FLOWERS = ['#ff6fae', '#ffd23f', '#ff8a3d', '#e04848', '#b04cff'];
 const DOORS = ['#6b4a35', '#2f5d8a', '#3f7a4f', '#8a2f2f', '#2a2f38', '#7a5c8f'];
 const SHUTTERS = ['#3f6f5a', '#2f5d8a', '#8a4a3a', '#5a6470', '#c9a56a'];
+/** Array item by any integer (world coordinates can be negative). */
+const pick = <T>(a: readonly T[], i: number): T => a[((Math.floor(i) % a.length) + a.length) % a.length]!;
 const FACE_RY: Record<Face, number> = { '+z': 0, '+x': Math.PI / 2, '-z': Math.PI, '-x': -Math.PI / 2 };
 
 /** World x/z of a point on a face: u along it (as faceRect), `out` away from the wall. */
@@ -274,7 +276,7 @@ function signIcon(B: Batch, face: Face, box: Box, u: number, y: number, s: numbe
       f('box', 0, 0.2, 0.18, 0.08, 0.14, accent);
       break;
     case 'apple':
-      f('ico1', 0, -0.06, 0.66, 0.6, 0.3, '#e8402f');
+      f('ico0', 0, -0.06, 0.7, 0.64, 0.3, '#e8402f');
       f('box', 0, 0.3, 0.07, 0.2, 0.1, '#6b4a2b');
       f('box', 0.15, 0.32, 0.24, 0.1, 0.1, '#5fc04a', 0.5);
       break;
@@ -284,26 +286,27 @@ function signIcon(B: Batch, face: Face, box: Box, u: number, y: number, s: numbe
       f('box', 0, -0.28, 0.16, 0.28, 0.14, accent);
       break;
     case 'wheel':
-      f('torus', 0, 0, 1, 1, 0.8, DARK);
-      f('cyl8', 0, 0, 0.42, 0.14, 0.42, '#dfe3e8', 0, Math.PI / 2);
+      f('cyl8', 0, 0, 1, 0.12, 1, DARK, 0, Math.PI / 2);
+      f('cyl8', 0, 0, 0.46, 0.16, 0.46, '#dfe3e8', 0, Math.PI / 2);
       break;
     case 'bread':
-      f('ico1', 0, 0, 0.98, 0.46, 0.32, '#d99a4e');
+      f('ico0', 0, 0, 1, 0.5, 0.32, '#d99a4e');
       for (let k = -1; k <= 1; k++) f('box', k * 0.24, 0.05, 0.05, 0.24, 0.36, '#f6dcaa', 0.6);
       break;
     case 'scissors':
-      f('torus', -0.2, -0.28, 0.42, 0.42, 0.5, accent);
-      f('torus', 0.2, -0.28, 0.42, 0.42, 0.5, accent);
+      f('cyl6', -0.2, -0.28, 0.4, 0.1, 0.4, accent, 0, Math.PI / 2);
+      f('cyl6', 0.2, -0.28, 0.4, 0.1, 0.4, accent, 0, Math.PI / 2);
       f('box', -0.06, 0.14, 0.08, 0.8, 0.1, '#e8ecf0', -0.35);
       f('box', 0.06, 0.14, 0.08, 0.8, 0.1, '#e8ecf0', 0.35);
       break;
     case 'bag':
       f('box', 0, -0.12, 0.72, 0.62, 0.1, W);
-      f('torus', 0, 0.22, 0.45, 0.45, 0.4, W);
+      f('box', 0, 0.36, 0.36, 0.07, 0.08, W);
+      for (const s of [-1, 1]) f('box', s * 0.16, 0.26, 0.07, 0.22, 0.08, W);
       break;
     case 'cup':
       f('cyl8', -0.06, -0.06, 0.56, 0.58, 0.3, W);
-      f('torus', 0.26, -0.04, 0.36, 0.36, 0.4, W);
+      f('box', 0.3, -0.04, 0.16, 0.3, 0.1, W);
       f('box', -0.04, -0.4, 0.92, 0.07, 0.2, W);
       f('box', -0.14, 0.38, 0.05, 0.22, 0.1, W, 0.3);
       f('box', 0.04, 0.4, 0.05, 0.22, 0.1, W, -0.3);
@@ -319,7 +322,8 @@ function signIcon(B: Batch, face: Face, box: Box, u: number, y: number, s: numbe
       f('box', 0, 0, 0.82, 0.26, 0.1, '#ffffff');
       break;
     case 'gear':
-      f('torus', 0, 0, 0.9, 0.9, 0.5, W);
+      f('cyl8', 0, 0, 0.8, 0.1, 0.8, W, 0, Math.PI / 2);
+      f('cyl8', 0, 0, 0.3, 0.14, 0.3, accent, 0, Math.PI / 2);
       for (let k = 0; k < 6; k++) f('box', Math.cos((k * Math.PI) / 3) * 0.48, Math.sin((k * Math.PI) / 3) * 0.48, 0.2, 0.16, 0.12, W, (k * Math.PI) / 3);
       break;
     case 'crate':
@@ -333,8 +337,8 @@ function signIcon(B: Batch, face: Face, box: Box, u: number, y: number, s: numbe
       f('box', 0, 0, 0.06, 0.66, 0.12, accent);
       break;
     default:
-      f('torus', 0, 0, 0.9, 0.9, 0.5, W);
-      f('ico0', 0, 0, 0.32, 0.32, 0.3, accent);
+      f('cyl8', 0, 0, 0.9, 0.1, 0.9, W, 0, Math.PI / 2);
+      f('cyl8', 0, 0, 0.5, 0.14, 0.5, accent, 0, Math.PI / 2);
   }
 }
 
@@ -362,18 +366,18 @@ function bladeSign(B: Batch, box: Box, u: number, y: number, c: string, kind: Si
   signIcon(B, '+x', pb, 0.12, y, 0.19, kind, 0.002, c);
 }
 
-/** Sloped striped awning over [u0, u1] of a face, with a valance lip; glows faintly at night. */
-function awning(B: Batch, face: Face, box: Box, u0: number, u1: number, y: number, c: string, depth = 0.32) {
-  const L = glowOn(B, 0.16);
+/** Sloped striped awning over [u0, u1] of a face, with a valance lip that glows softly at night. */
+function awning(B: Batch, face: Face, box: Box, u0: number, u1: number, y: number, c: string, depth = 0.28) {
+  const S = B.solid;
   const n = Math.max(3, Math.round((u1 - u0) * 4.5));
   const sl = (u1 - u0) / n;
-  const tilt = 0.5;
+  const tilt = 0.36;
   const dy = (Math.sin(tilt) * depth) / 2;
   const dz = (Math.cos(tilt) * depth) / 2;
   const stripe = '#f6f2ea';
-  for (let i = 0; i < n; i++) fadd(L, 'box', face, box, u0 + sl * (i + 0.5), dz, y - dy, sl + 0.002, 0.03, depth, i % 2 ? stripe : c, tilt);
+  for (let i = 0; i < n; i++) fadd(S, 'box', face, box, u0 + sl * (i + 0.5), dz, y - dy, sl + 0.002, 0.03, depth, i % 2 ? stripe : c, tilt);
   // valance: a short vertical lip along the front edge
-  for (let i = 0; i < n; i++) fadd(L, 'box', face, box, u0 + sl * (i + 0.5), dz * 2, y - dy * 2 - 0.04, sl + 0.002, 0.08, 0.02, i % 2 ? stripe : tone(c, -0.12));
+  fadd(glowOn(B, 0.35), 'box', face, box, (u0 + u1) / 2, dz * 2, y - dy * 2 - 0.035, u1 - u0, 0.07, 0.02, tone(c, -0.12));
 }
 
 /** Flat entrance canopy with a warm downlight and a light pool in front. */
@@ -667,10 +671,10 @@ export function building(B: Batch, type: string, variant: number, level: number,
         S.add('cap', box.x1 + 0.05, y0 + 1.6, box.z0 + 0.3, 0.47, 0.4, 0.47, '#8e959e');
       } else {
         const du = lenZ * (r() < 0.5 ? 0.3 : 0.7);
-        const shutter = r() < 0.65 ? SHUTTERS[(variant + bx) % SHUTTERS.length] : undefined;
+        const shutter = r() < 0.65 ? pick(SHUTTERS, variant + bx) : undefined;
         windows(B, '+z', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.7, shutter, flowers: true, skip: (f, u) => f === 0 && Math.abs(u - du) < 0.3 });
         windows(B, '+x', box, y0 + 0.05, floors, r, { perTile: 1.3, litShare: 0.7, shutter, flowers: true });
-        door(B, '+z', box, du, y0 + 0.08, DOORS[(variant + bz) % DOORS.length]);
+        door(B, '+z', box, du, y0 + 0.08, pick(DOORS, variant + bz));
         S.box(box.x0 + du - 0.2, y0, box.z1, 0.4, 0.06, 0.18, '#b0aaa0');
         // porch roof on two posts, a porch light and its warm pool
         const py = y0 + 0.08 + FLOOR * 0.88;
@@ -694,7 +698,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
         if (DETAIL > 1) {
           const mx = box.x0 + du + (du < lenZ / 2 ? -0.32 : 0.32);
           S.box(mx - 0.01, y0, box.z1 + 0.06, 0.02, 0.2, 0.02, '#5a5f68');
-          S.box(mx - 0.04, y0 + 0.2, box.z1 + 0.02, 0.08, 0.06, 0.1, DOORS[(variant + 2) % DOORS.length]!);
+          S.box(mx - 0.04, y0 + 0.2, box.z1 + 0.02, 0.08, 0.06, 0.1, pick(DOORS, variant + 2));
         }
       }
       break;
@@ -716,7 +720,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
     case 'shop':
     case 'cafe':
     case 'market': {
-      const look = SHOP_LOOK[type] ?? { c: SHOP_COLORS[(variant + bx + bz) % SHOP_COLORS.length]!, icon: style === 'cafe' ? 'cup' : style === 'market' ? 'basket' : 'bag' };
+      const look = SHOP_LOOK[type] ?? { c: pick(SHOP_COLORS, variant + bx + bz), icon: style === 'cafe' ? 'cup' : style === 'market' ? 'basket' : 'bag' };
       const aw = look.c;
       const showroom = type === 'car_dealer';
       S.box(box.x0, y0, box.z0, lenZ, H, lenX, wall);
@@ -738,7 +742,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
           faceRect(S, f, box, u - 0.015, u + 0.015, y0 + 0.07, y0 + sfH, DARK, 0.02);
         }
         faceRect(S, f, box, 0.1, len - 0.1, y0 + sfH, y0 + sfH + 0.03, DARK, 0.02);
-        awning(B, f, box, 0.08, len - 0.08, y0 + sfH + 0.11, aw, showroom ? 0.26 : 0.32);
+        awning(B, f, box, 0.08, len - 0.08, y0 + sfH + 0.12, aw, showroom ? 0.24 : 0.28);
         pool(B, f, box, len / 2, 0.6, Math.min(1.4, 0.45 + len * 0.35), '#ffc27a');
       }
       // glass door with a dark frame and a step
@@ -780,7 +784,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
           const u = 0.35 + (i / Math.max(1, nc - 1)) * (lenZ - 0.7);
           if (Math.abs(u - du) < 0.3) continue;
           fadd(S, 'box', '+z', box, u, 0.2, y0 + 0.08, 0.34, 0.16, 0.22, '#b07d48');
-          for (let k = 0; k < 3; k++) fadd(S, 'ico0', '+z', box, u - 0.1 + k * 0.1, 0.2, y0 + 0.19, 0.1, 0.08, 0.14, fruit[(i + k + variant) % fruit.length]!);
+          for (let k = 0; k < 3; k++) fadd(S, 'ico0', '+z', box, u - 0.1 + k * 0.1, 0.2, y0 + 0.19, 0.1, 0.08, 0.14, pick(fruit, i + k + variant));
         }
       } else if (showroom && DETAIL > 0) {
         // a car on display in front and two flags
@@ -869,12 +873,14 @@ export function building(B: Batch, type: string, variant: number, level: number,
         faceRect(B.lit, '+x', { ...box, x1: box.x1 + 0.04 }, 0.2, lenX - 0.2, y0 + 0.05, y0 + FLOOR * 0.8, '#3d5873');
         const pod = { x0: box.x0 - 0.04, z0: box.z0 - 0.04, x1: box.x1 + 0.04, z1: box.z1 + 0.04 };
         canopy(B, '+z', pod, (lenZ + 0.08) / 2, y0 + FLOOR * 0.86, Math.min(1, lenZ * 0.45), 0.38, '#eef0f2');
-        if (!homes) signBoard(B, '+x', pod, (lenX + 0.08) / 2, y0 + FLOOR * 0.92 + 0.06, Math.min(lenX * 0.55, 1.1), 0.2, SHOP_COLORS[(variant + 2) % SHOP_COLORS.length]!, 'ring', 0);
+        if (!homes) signBoard(B, '+x', pod, (lenX + 0.08) / 2, y0 + FLOOR * 0.92 + 0.06, Math.min(lenX * 0.55, 1.1), 0.2, pick(SHOP_COLORS, variant + 2), 'ring', 0);
         const tierH = style === 'tower' ? H * 0.72 : H;
         const shaft = tone(wall, -0.05);
         S.box(box.x0, y0 + FLOOR, box.z0, lenZ, tierH - FLOOR, lenX, shaft);
         const fins = !homes && r() < 0.5;
         const occ = homes ? 1.1 : 0.85;
+        // the lighter panels are glass too (sky reflections), so dark ones never read as "lit" at night
+        const panel = col(GLASS_DAY).clone().lerp(wall, 0.3);
         const rows = Math.round(tierH / FLOOR);
         for (const fc of ['+z', '+x'] as Face[]) {
           const len = faceLen(fc, box);
@@ -883,11 +889,10 @@ export function building(B: Batch, type: string, variant: number, level: number,
             const yy = y0 + f * FLOOR;
             for (let i = 0; i < n; i++) {
               const key = r();
-              faceRect(mark(B, key, occ), fc, box, (i / n) * len + 0.025, ((i + 1) / n) * len - 0.025, yy + 0.06, yy + FLOOR - 0.05, key < 0.5 ? '#2c4563' : tone(wall, 0.25));
+              faceRect(mark(B, key, occ), fc, box, (i / n) * len + 0.025, ((i + 1) / n) * len - 0.025, yy + 0.06, yy + FLOOR - 0.05, key < 0.5 ? '#2c4563' : panel);
             }
-            // residential towers: balconies on every other floor, alternating columns
-            if (homes && f % 2 === 0)
-              for (let i = (f / 2 + variant) % 2; i < n; i += 2) balcony(B, fc, box, ((i + 0.5) / n) * len, yy + 0.02, len / n - 0.06, '#eef0f2', tone(wall, 0.35), r() < 0.3);
+            // residential towers: a continuous balcony band on every other floor
+            if (homes && f % 2 === 0) balcony(B, fc, box, len / 2, yy + 0.02, len - 0.1, '#eef0f2', tone(wall, 0.35), false);
           }
           if (fins && DETAIL > 0) for (let i = 1; i < n; i++) fadd(S, 'box', fc, box, (i / n) * len, 0.04, y0 + (FLOOR + tierH) / 2, 0.035, tierH - FLOOR, 0.08, tone(wall, -0.3));
         }
@@ -902,7 +907,7 @@ export function building(B: Batch, type: string, variant: number, level: number,
             for (const fc of ['+z', '+x'] as Face[]) {
               const len = faceLen(fc, t2);
               const key = r();
-              faceRect(mark(B, key, occ), fc, t2, 0.04, len - 0.04, top + f * FLOOR + 0.06, top + (f + 1) * FLOOR - 0.05, key < 0.6 ? '#2c4563' : tone(wall, 0.25));
+              faceRect(mark(B, key, occ), fc, t2, 0.04, len - 0.04, top + f * FLOOR + 0.06, top + (f + 1) * FLOOR - 0.05, key < 0.6 ? '#2c4563' : panel);
             }
           top += h2;
           S.box((t2.x0 + t2.x1) / 2 - 0.02, top, (t2.z0 + t2.z1) / 2 - 0.02, 0.04, 0.7, 0.04, '#d0d4da');
@@ -970,8 +975,8 @@ export function building(B: Batch, type: string, variant: number, level: number,
         });
         for (let f = 1; f < floors; f++) for (let i = 0; i < n; i++) if (balcCol(i, n)) balcony(B, fc, box, cols[i]!, y0 + f * FLOOR + 0.02, Math.min(0.42, len / n - 0.06), '#e8e4dc', rail, r() < 0.3);
         if (shopFloor) {
-          const sc = SHOP_COLORS[(variant + bz) % SHOP_COLORS.length]!;
-          const ic = MIXED_ICONS[(variant + bx) % MIXED_ICONS.length]!;
+          const sc = pick(SHOP_COLORS, variant + bz);
+          const ic = pick(MIXED_ICONS, variant + bx);
           mark(B, r(), 1.6);
           faceRect(B.lit, fc, box, 0.14, len - 0.14, y0 + FLOOR * 0.25, y0 + FLOOR * 0.82, '#3d5873', 0.026);
           for (let i = 0; i <= 3; i++) faceRect(S, fc, box, 0.14 + (i / 3) * (len - 0.28) - 0.015, 0.14 + (i / 3) * (len - 0.28) + 0.015, y0 + FLOOR * 0.25, y0 + FLOOR * 0.82, DARK, 0.03);

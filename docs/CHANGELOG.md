@@ -2,6 +2,30 @@
 
 ## Unreleased
 ### Added
+- Facades and night lighting (visual only): shops read as shops from the street: awnings, valance and sign in the
+  shop's colour with an icon made of simple shapes (shirt, apple, house, wheel, bread, scissors, cup, basket…; no
+  real brands), a blade sign on two-storey shops, glass doors, kick plates; car dealer show car and flags, market
+  produce crates, cafe string lights. Apartments get a window rhythm per building (single / paired / tall), stacked
+  balconies, an entrance canopy with a downlight, and on some blocks a ground-floor shop with awning and sign;
+  houses get shutters, flower boxes, a porch roof with a lamp, chimney caps and a mailbox. Flat roofs carry AC units,
+  water tanks, antennas with a red light, solar panels and roof access boxes. Offices and towers: lit lobbies with a
+  canopy, fins, logo sign; residential towers get balcony bands. All deterministic per building.
+  At night a random, slowly changing subset of windows glows (busy in the evening, few lights after midnight, some
+  cool "TV" windows), signs, valances and lamp heads glow in their own colours, and warm additive light pools lie
+  under street lamps and in front of shopfronts, doors and civic steps; car tail lights glow red. Driven by three
+  shader uniforms (`game/three/nightglow.ts`), no geometry rebuilds and no new draw calls. Golden hour is warmer
+  (low orange sun, warm ground bounce). New quality fields `lightPools` (off on Low) and `facadeDetail` (0/1/2).
+- Lived-in city blocks (visual only): every street block is filled with deterministic decoration by district.
+  Residential: property-line fences and hedges, front fences with gates, driveways with parked cars, mailboxes,
+  stepping-stone paths, garden sheds, garden beds, backyard and fruit trees, apartment parking and playgrounds with
+  a bench. Commerce/civic/plaza: paving inlays with planter trees, cafe terraces (umbrellas folded away in winter),
+  kiosks, planters, bike racks, advertising pillars, small car parks. Industrial: loading bays, trucks at the
+  docks, container stacks, pallets and crates, forklifts, chain-link fences with gates. Farms: seasonal crops
+  (sprouts, wheat, corn, cabbage, pumpkins; furrows under snow), tractor, hay bales, scarecrow, rail fence.
+  Empty lots get a low rope fence (and a bare patch / tall grass), lots with a building do not. Placement is
+  `chunkDecor()` in `@parallel/world-generator` (pure, tested: never on roads, sidewalks, water or footprints);
+  models are in `game/three/decor.ts`, baked into each chunk's existing meshes. New quality field `decor`
+  (Low: flat ground marks only, Medium: main props, High: all). All models are in the asset catalog.
 - Live streets in the 3D world: players nearby appear and walk in real time (server paths), quick messages and
   emotes pop up above their heads, and tapping the street walks you there (a ring marks the spot); too far → the
   teleport offer. Two-browser E2E.

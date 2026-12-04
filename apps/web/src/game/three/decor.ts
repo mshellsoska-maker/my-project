@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import { WORLD_SEED, type ChunkDTO, type ChunkStatus } from '@parallel/shared';
 import { chunkDecor, type DecorItem, type WorldObject } from '@parallel/world-generator';
-import { Builder, T, col, hash2, rng, tone, type Template } from './geo';
+import { T, col, hash2, rng, tone, type Builder, type Template } from './geo';
 import { SNOW, getSeason, tree, type Batch } from './models';
 import type { DecorLevel } from '../quality';
 
@@ -30,6 +30,13 @@ const BOX = (() => {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  return g;
+})();
+
+/** Flat upward octagon of diameter 1 (8 triangles) for patches and paving medallions. */
+const FLAT8 = (() => {
+  const g = new THREE.CircleGeometry(0.5, 8).rotateX(-Math.PI / 2).toNonIndexed();
+  g.deleteAttribute('uv');
   return g;
 })();
 
@@ -90,7 +97,20 @@ function hedgeColor(): string {
 // ---------------------------------------------------------------- linear items
 
 /** Rails + posts along a thin rectangle. */
-function railFence(b: Builder, it: DecorItem, y: number, o: { posts: number; post: string; rail: string; rails: number[]; h: number; panel?: [number, number]; glass?: Builder }) {
+function railFence(
+  b: Builder,
+  it: DecorItem,
+  y: number,
+  o: {
+    posts: number;
+    post: string;
+    rail: string;
+    rails: number[];
+    h: number;
+    panel?: [number, number];
+    glass?: Builder;
+  },
+) {
   const alongX = it.w >= it.d;
   const len = alongX ? it.w : it.d;
   const th = Math.min(it.w, it.d);
@@ -119,7 +139,7 @@ function hedge(b: Builder, it: DecorItem, y: number) {
 export function parkedCar(b: Builder, cx: number, cz: number, y: number, rot: number, v: number, glass: Builder = b) {
   const F = frame(b, cx, cz, y, rot);
   const body = CAR_COLORS[v % CAR_COLORS.length]!;
-  for (const u of [-0.21, 0.21]) for (const s of [-0.15, 0.15]) F.box(u, 0, s, 0.14, 0.13, 0.05, '#1d2027');
+  for (const u of [-0.21, 0.21]) F.box(u, 0, 0, 0.14, 0.12, 0.35, '#1d2027');
   F.box(0, 0.06, 0, 0.68, 0.15, 0.34, body);
   F.box(-0.04, 0.21, 0, 0.36, 0.12, 0.3, GLASS, 0, 0, glass);
   F.box(-0.04, 0.33, 0, 0.3, 0.02, 0.28, body);
@@ -134,7 +154,7 @@ export function parkedCar(b: Builder, cx: number, cz: number, y: number, rot: nu
 function truck(b: Builder, cx: number, cz: number, y: number, rot: number, v: number) {
   const F = frame(b, cx, cz, y, rot);
   const cab = ['#f4f4f6', '#3a7be0', '#e04848', '#f5c542'][v % 4]!;
-  for (const u of [-0.7, -0.5, 0.62]) for (const s of [-0.19, 0.19]) F.box(u, 0, s, 0.17, 0.16, 0.06, '#1d2027');
+  for (const u of [-0.7, -0.5, 0.62]) F.box(u, 0, 0, 0.17, 0.16, 0.44, '#1d2027');
   F.box(-0.2, 0.08, 0, 1.3, 0.06, 0.4, METAL);
   F.box(-0.24, 0.14, 0, 1.24, 0.46, 0.44, v % 2 ? '#e8e4dc' : '#f4f4f6');
   F.box(-0.24, 0.42, 0, 1.25, 0.06, 0.45, cab);
@@ -417,8 +437,26 @@ function parking(G: Builder, it: DecorItem, y: number) {
   G.flat(it.x + 0.04, it.y + 0.04, it.x + it.w - 0.04, it.y + it.d - 0.04, y + 0.004, '#5a606b');
   const line = '#e9ecef';
   // slot lines at every tile boundary across the strip (cars stand across the short side)
-  if (it.w > it.d) for (let k = 0; k <= it.w; k++) G.flat(it.x + k - 0.02 + (k === 0 ? 0.06 : k === it.w ? -0.06 : 0), it.y + 0.1, it.x + k + 0.02 + (k === 0 ? 0.06 : k === it.w ? -0.06 : 0), it.y + it.d - 0.1, y + 0.006, line);
-  else for (let k = 0; k <= it.d; k++) G.flat(it.x + 0.1, it.y + k - 0.02 + (k === 0 ? 0.06 : k === it.d ? -0.06 : 0), it.x + it.w - 0.1, it.y + k + 0.02 + (k === 0 ? 0.06 : k === it.d ? -0.06 : 0), y + 0.006, line);
+  if (it.w > it.d)
+    for (let k = 0; k <= it.w; k++)
+      G.flat(
+        it.x + k - 0.02 + (k === 0 ? 0.06 : k === it.w ? -0.06 : 0),
+        it.y + 0.1,
+        it.x + k + 0.02 + (k === 0 ? 0.06 : k === it.w ? -0.06 : 0),
+        it.y + it.d - 0.1,
+        y + 0.006,
+        line,
+      );
+  else
+    for (let k = 0; k <= it.d; k++)
+      G.flat(
+        it.x + 0.1,
+        it.y + k - 0.02 + (k === 0 ? 0.06 : k === it.d ? -0.06 : 0),
+        it.x + it.w - 0.1,
+        it.y + k + 0.02 + (k === 0 ? 0.06 : k === it.d ? -0.06 : 0),
+        y + 0.006,
+        line,
+      );
 }
 
 function paving(G: Builder, it: DecorItem, y: number) {
@@ -435,12 +473,10 @@ function paving(G: Builder, it: DecorItem, y: number) {
   G.flat(x0, z0 + t, x0 + t, z1 - t, h, band);
   G.flat(x1 - t, z0 + t, x1, z1 - t, h, band);
   if (Math.min(it.w, it.d) >= 3) {
-    const r = Math.min(it.w, it.d) * 0.36;
+    // a ring of darker slabs around the planter in the middle
     const cx = it.x + it.w / 2;
     const cz = it.y + it.d / 2;
-    G.add('cyl8', cx, h, cz, r * 2, 0.004, r * 2, band, Math.PI / 8);
-    G.add('cyl8', cx, h + 0.002, cz, r * 1.4, 0.004, r * 1.4, '#efe4cc', Math.PI / 8);
-    G.add('cyl8', cx, h + 0.004, cz, r * 0.6, 0.004, r * 0.6, band, Math.PI / 8);
+    G.add(FLAT8, cx, h, cz, 1.3, 1, 1.3, band, Math.PI / 8);
   } else {
     // a strip of darker slabs down the middle
     const alongX = it.w >= it.d;
@@ -465,7 +501,11 @@ function loadingBay(G: Builder, it: DecorItem, y: number) {
 
 function crops(b: Builder, it: DecorItem, y: number) {
   const s = getSeason();
-  if (s === 'winter') return;
+  if (s === 'winter') {
+    // furrows under the snow
+    for (let k = 0; k < 3; k++) b.box(it.x + 0.08, y, it.y + 0.14 + k * 0.32, it.w - 0.16, 0.035, 0.1, k % 2 ? '#dfe6ec' : '#e6ecf1');
+    return;
+  }
   const h0 = y + 0.05;
   const kind = it.v % 4;
   const x0 = it.x + 0.08;
@@ -512,29 +552,23 @@ function lotFence(b: Builder, G: Builder, it: DecorItem, y: number, o: { stakes:
   b.box(x0, y + 0.11, z1 - 0.008, 1.4, 0.016, 0.016, rope);
   b.box(x1 - 1.4, y + 0.11, z1 - 0.008, 1.4, 0.016, 0.016, rope);
   const pts: [number, number][] = [];
-  for (let k = 1; k < it.w; k++) pts.push([it.x + k, z0], [it.x + k, z1]);
-  for (let k = 1; k < it.d; k++) pts.push([x0, it.y + k], [x1, it.y + k]);
+  for (let k = 2; k < it.w; k += 2) pts.push([it.x + k, z0]);
+  for (let k = 2; k < it.d; k += 2) pts.push([x0, it.y + k], [x1, it.y + k]);
   pts.push([x0 + 1.4, z1], [x1 - 1.4, z1]);
-  if (!o.stakes)
-    pts.push(
-      [x0, z0],
-      [x1, z0],
-      [x0, z1],
-      [x1, z1],
-    );
+  if (!o.stakes) pts.push([x0, z0], [x1, z0], [x0, z1], [x1, z1]);
   for (const [px, pz] of pts) {
     if (Math.abs(pz - z1) < 0.01 && px > x0 + 1.45 && px < x1 - 1.45) continue;
     b.box(px - 0.025, y, pz - 0.025, 0.05, ph, 0.05, post);
   }
-  if (!o.tufts) return;
-  // a few tufts of tall grass / a bare patch so the empty lot is not a flat sheet
+  // a bare patch (and, on High, tufts of tall grass) so the empty lot is not a flat sheet
   const r = rng(it.v * 7 + it.x * 131 + it.y * 977);
   const s = getSeason();
   if (s !== 'winter') {
     const px = it.x + 0.8 + r() * 2;
     const pz = it.y + 0.8 + r() * 2;
-    G.add('cyl8', px, y + 0.002, pz, 0.9 + r() * 0.5, 0.004, 0.7 + r() * 0.4, s === 'autumn' ? '#b39a5c' : '#b8a074', r() * 3);
+    G.add(FLAT8, px, y + 0.004, pz, 0.9 + r() * 0.5, 1, 0.7 + r() * 0.4, s === 'autumn' ? '#b39a5c' : '#b8a074', r() * 3);
   }
+  if (!o.tufts) return;
   const tuft = s === 'winter' ? '#c9d6c2' : s === 'autumn' ? '#b5a24a' : '#6fae4a';
   for (let k = 0; k < 4; k++) b.add('cone6', it.x + 0.4 + r() * 3.2, y + 0.06, it.y + 0.4 + r() * 3.2, 0.14, 0.12, 0.14, tone(tuft, (r() - 0.5) * 0.15), r() * 3);
 }
@@ -561,14 +595,40 @@ export function drawDecor(B: Batch, G: Builder, it: DecorItem, y: number, o: { s
       return crops(S, it, y);
     case 'fence':
       return it.v === 0
-        ? railFence(S, it, y, { posts: 0.34, post: '#f4f4f6', rail: '#f4f4f6', rails: [0.06, 0.13], h: 0.17 })
-        : railFence(S, it, y, { posts: 1, post: WOOD_DARK, rail: WOOD, rails: [], panel: [0.03, 0.15], h: 0.2 });
+        ? railFence(S, it, y, {
+            posts: 0.5,
+            post: '#f4f4f6',
+            rail: '#f4f4f6',
+            rails: [0.06, 0.13],
+            h: 0.17,
+          })
+        : railFence(S, it, y, {
+            posts: 1,
+            post: WOOD_DARK,
+            rail: WOOD,
+            rails: [],
+            panel: [0.03, 0.15],
+            h: 0.2,
+          });
     case 'hedge':
       return hedge(S, it, y);
     case 'chainfence':
-      return railFence(S, it, y, { posts: 1, post: '#8e959e', rail: '#8e959e', rails: [0.3], h: 0.32, glass: B.glass });
+      return railFence(S, it, y, {
+        posts: 1,
+        post: '#8e959e',
+        rail: '#8e959e',
+        rails: [0.3],
+        h: 0.32,
+        glass: B.glass,
+      });
     case 'farmfence':
-      return railFence(S, it, y, { posts: 1, post: WOOD_DARK, rail: '#9b7448', rails: [0.07, 0.15], h: 0.19 });
+      return railFence(S, it, y, {
+        posts: 1,
+        post: WOOD_DARK,
+        rail: '#9b7448',
+        rails: [0.07, 0.15],
+        h: 0.19,
+      });
     case 'car':
       return parkedCar(S, cx, cz, y, it.rot, it.v, B.glass);
     case 'truck':
@@ -584,9 +644,16 @@ export function drawDecor(B: Batch, G: Builder, it: DecorItem, y: number, o: { s
     case 'gardenbed':
       return gardenBed(S, cx, cz, y, it.rot, it.v);
     case 'tree': {
+      if (it.v >= 4) {
+        S.add('cyl8', cx, y + 0.06, cz, 0.7, 0.12, 0.7, '#c9c2b5');
+        S.add(FLAT8, cx, y + 0.121, cz, 0.6, 1, 0.6, winter() ? SNOW : '#6a5444');
+        tree(S, cx, cz, y + 0.12, it.v % 2 ? 'oak' : 'pine', it.v, 0.9);
+        return;
+      }
       const kind = ['oak', 'pine', 'oak', 'bush'][it.v % 4]!;
       tree(S, cx, cz, y, kind, it.v, it.v % 4 === 3 ? 1.5 : 0.85);
-      if (it.v % 4 === 2 && getSeason() === 'summer') for (let k = 0; k < 5; k++) S.add(BOX, cx + Math.cos(k * 1.3) * 0.26, y + 0.55 + (k % 3) * 0.09, cz + Math.sin(k * 1.3) * 0.26, 0.06, 0.06, 0.06, '#e04848', k);
+      if (it.v % 4 === 2 && getSeason() === 'summer')
+        for (let k = 0; k < 5; k++) S.add(BOX, cx + Math.cos(k * 1.3) * 0.26, y + 0.55 + (k % 3) * 0.09, cz + Math.sin(k * 1.3) * 0.26, 0.06, 0.06, 0.06, '#e04848', k);
       return;
     }
     case 'playground':
@@ -612,7 +679,10 @@ export function drawDecor(B: Batch, G: Builder, it: DecorItem, y: number, o: { s
     case 'scarecrow':
       return scarecrow(S, cx, cz, y);
     case 'lot':
-      return lotFence(S, G, it, y, { stakes: o.stakes ?? false, tufts: o.detail ?? true });
+      return lotFence(S, G, it, y, {
+        stakes: o.stakes ?? false,
+        tufts: o.detail ?? true,
+      });
   }
 }
 
@@ -639,10 +709,14 @@ export function addBlockDecor(
   for (const it of items) {
     if (it.tier > level) continue;
     let blocked = false;
-    for (let y = Math.floor(it.y); y < Math.ceil(it.y + it.d) && !blocked; y++) for (let x = Math.floor(it.x); x < Math.ceil(it.x + it.w) && !blocked; x++) if (occupied.has(hash2(x, y))) blocked = true;
+    for (let y = Math.floor(it.y); y < Math.ceil(it.y + it.d) && !blocked; y++)
+      for (let x = Math.floor(it.x); x < Math.ceil(it.x + it.w) && !blocked; x++) if (occupied.has(hash2(x, y))) blocked = true;
     if (blocked) continue;
     const y = heightAt(Math.floor(it.x + it.w / 2), Math.floor(it.y + it.d / 2));
-    drawDecor(B, ground, it, y, { stakes: it.kind === 'lot' && stakes.has(hash2(it.x, it.y)), detail: level >= 2 });
+    drawDecor(B, ground, it, y, {
+      stakes: it.kind === 'lot' && stakes.has(hash2(it.x, it.y)),
+      detail: level >= 2,
+    });
   }
 }
 
@@ -679,8 +753,8 @@ export const DECOR_SAMPLES: [string, DecorItem][] = (
 
 /** Catalog helper: draws a sample on a small patch of ground. */
 export function decorSample(B: Batch, it: DecorItem) {
-  const ground = it.kind === 'crops' ? '#a8773f' : it.kind === 'terrace' || it.kind === 'kiosk' || it.kind === 'planter' || it.kind === 'bikerack' || it.kind === 'pillar' ? '#e2d3b6' : null;
+  const ground =
+    it.kind === 'crops' ? '#a8773f' : it.kind === 'terrace' || it.kind === 'kiosk' || it.kind === 'planter' || it.kind === 'bikerack' || it.kind === 'pillar' ? '#e2d3b6' : null;
   if (ground) B.solid.box(it.x - 0.1, -0.03, it.y - 0.1, it.w + 0.2, 0.03, it.d + 0.2, col(ground));
   drawDecor(B, B.solid, it, 0, { detail: true });
 }
-

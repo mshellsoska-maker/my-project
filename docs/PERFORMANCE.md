@@ -68,3 +68,31 @@ Total first load ≈ 390 KB.
   textures, a few hundred triangles per edge chunk.
 - Building icons: one instanced draw call from a small canvas atlas; service icons fade out by zoom and are off on
   the Low tier.
+
+## Block decoration (2026-12-04)
+- Fences, parked cars, terraces, containers, crops etc. (`game/three/decor.ts`) are baked into each chunk's existing
+  batch and ground meshes: **no new draw calls, no textures**. Placement (`chunkDecor()`) runs once per chunk build.
+- Cost by quality field `decor` (measured by building the 16 Nova City chunks with the real code, 2026-12-04):
+
+  | Tier | `decor` | what is drawn | triangles per chunk (avg / max) |
+  |---|---|---|---|
+  | Low | 0 | flat marks only: driveways, paths, parking asphalt, paving inlays, loading bays | ~0.8k / 3.3k |
+  | Medium | 1 | + fences, hedges, cars, trucks, sheds, trees, terraces, kiosks, containers, crops, lot fences | ~6.3k / 10k |
+  | High | 2 | + mailboxes, garden beds, bike racks, ad pillars, extra pallets, scarecrows, lot grass tufts | ~8k / 11.6k |
+
+  With 4–6 chunks on screen at default zoom that is roughly +25–40k triangles on Medium. Most of it is in fences,
+  trees, parked cars and lot fences; models use bottom-less boxes and box wheels to stay cheap.
+- Dev override for measurements: `?decor=0|1|2` (dev builds only).
+
+## Facades and night lighting (2026-12-04)
+- No new meshes or draw calls: facade details go into each chunk's existing solid / lit batches; light pools for
+  shops and doors join the existing additive lamp-pool mesh (one per chunk, hidden on Low by `lightPools`).
+- Night windows: the lit batch has one extra vertex attribute `aLight` (key, mode); `nightglow.ts` patches the
+  lit material so the emissive comes from it. Per frame the CPU only sets three uniforms (lamps, window share by
+  game hour, time); which windows are lit re-rolls on per-window 25–95 s clocks in the vertex shader.
+- Back faces (-x/-z) get no windows any more (the isometric camera never sees them), which pays for part of the
+  new detail.
+- Cost by `facadeDetail` (all 42 building types, built with the real code): Low 0 → ~20k triangles in total,
+  Medium 1 → ~28k, High 2 → ~31k, versus ~18k before. In a real view (21 buildings in 4 chunks) buildings cost
+  ~10k (Low) / 13.6k (Medium) / 15k (High) triangles: about +6k on High. Sign icons use only boxes, cylinders
+  and low-poly icosahedra (no tori or subdivided spheres).

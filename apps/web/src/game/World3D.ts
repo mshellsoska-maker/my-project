@@ -16,7 +16,9 @@ import { NPC_LOOKS } from './looks';
 import { Markers, type Personal } from './markers';
 import { buildChunk, isAlongX, type ChunkMeta, type Materials } from './three/chunk';
 import { makeCharacter, pose, restyle, type Character } from './three/character';
-import { getSeason, seasonFor, setSeason, vehicle, type Season } from './three/models';
+import { getSeason, seasonFor, setFacadeDetail, setSeason, vehicle, type Season } from './three/models';
+import { patchLitMaterial, patchVertexEmissive, poolTexture, windowShare, type NightUniforms } from './three/nightglow';
+import { GREEN, YELLOW, beforeCrosswalk, bikeGeo, BIKE_VARIANTS, signals, stopLineAhead, updateSignals } from './three/street';
 import { TUNNEL_RUN } from './three/tunnels';
 import { cityIcons, getPref, lowerLevel, perfOverlay, rememberAuto, resolveQuality, type Quality, type QualityLevel } from './quality';
 
@@ -57,7 +59,33 @@ interface Mover {
   bounds: [number, number];
   axis: 'x' | 'y';
   phase: number;
+  /** Vehicles (cars, buses, bikes): speed control for signals, queues and bus stops. */
+  veh?: Vehicle;
 }
+
+/** Ambient traffic state (decoration only; never a player). */
+interface Vehicle {
+  /** Current speed (tiles/s); `Mover.speed` is the cruise speed. */
+  v: number;
+  half: number;
+  /** Lane centre on the cross axis, and the side (−1/+1) where the curb is. */
+  lat: number;
+  curb: number;
+  /** Start of the chunk along the axis (stop lines are only honoured inside the chunk). */
+  base: number;
+  /** Everything driving in the same lane (for keeping distance). */
+  group: Mover[];
+  /** Buses: bus stop positions along this lane. */
+  stops: number[] | null;
+  dwell: number;
+  served: number;
+  /** 0..1: a bus pulling in to the curb at a stop. */
+  pull: number;
+  lights: THREE.Object3D | null;
+}
+/** Braking deceleration and acceleration of ambient traffic (tiles/s²). */
+const BRAKE = 3.5;
+const ACCEL = 1.6;
 
 interface PlayerView {
   ch: Character;
@@ -87,6 +115,9 @@ const TP_JUMP = 1.6;
 const lerp = THREE.MathUtils.lerp;
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
+const GROUND_DAY = new THREE.Color('#6f7d52');
+const GROUND_GOLD = new THREE.Color('#9a6440');
+
 function keyColor(hour: number, keys: [number, string][]): THREE.Color {
   for (let i = 1; i < keys.length; i++) {
     const [h1, c1] = keys[i]!;
@@ -101,8 +132,9 @@ const SKY: [number, string][] = [
   [6, '#e9a7a0'],
   [7.5, '#9fd4f5'],
   [16.5, '#8ccdf5'],
-  [18.3, '#f3a777'],
-  [19.6, '#5b4d8c'],
+  [18.2, '#f7a46c'],
+  [19.1, '#d9839a'],
+  [19.9, '#55498c'],
   [21, '#18204a'],
   [24, '#141a3a'],
 ];
@@ -112,25 +144,11 @@ const SUN: [number, string][] = [
   [6.5, '#ffb38a'],
   [8, '#fff3e0'],
   [16.5, '#fff1db'],
-  [18.5, '#ff9a5a'],
-  [19.8, '#8a86d6'],
+  [17.6, '#ffc489'],
+  [18.8, '#ff8a45'],
+  [20.1, '#8a86d6'],
   [24, '#7f95d6'],
 ];
-
-function radialTexture(): THREE.Texture {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d')!;
-  const gr = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  gr.addColorStop(0, 'rgba(255,214,150,0.85)');
-  gr.addColorStop(0.35, 'rgba(255,190,120,0.35)');
-  gr.addColorStop(1, 'rgba(255,170,90,0)');
-  g.fillStyle = gr;
-  g.fillRect(0, 0, 128, 128);
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
 
 export class World3D {
   private renderer: THREE.WebGLRenderer;
@@ -161,6 +179,8 @@ export class World3D {
   private selT = 0;
   private weather: Weather | null = null;
   private lampsOn = -1;
+  /** Night-glow shader uniforms of the chunk lit material (windows, signs, lamp heads). */
+  private night!: NightUniforms;
   private rainCanvas: HTMLCanvasElement;
   private drops: { x: number; y: number; s: number }[] = [];
   private labels: HTMLDivElement;
@@ -237,11 +257,14 @@ export class World3D {
       lit: std({ roughness: 0.25, metalness: 0.1, emissive: new THREE.Color('#ffc977'), emissiveIntensity: 0 }),
       glass: std({ transparent: true, opacity: 0.55, roughness: 0.1, depthWrite: false }),
       water: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.08, metalness: 0.25, transparent: true, opacity: 0.88 }),
-      glow: new THREE.MeshBasicMaterial({ map: radialTexture(), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }),
+      glow: new THREE.MeshBasicMaterial({ map: poolTexture(), vertexColors: true, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, visible: q.lightPools }),
       marker: new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, emissive: new THREE.Color('#1c7a4f'), emissiveIntensity: 0.6, roughness: 0.4 }),
     };
     this.charMat = std({ roughness: 0.75 });
     this.carMats = { solid: std({ roughness: 0.35, metalness: 0.15 }), lit: std({ emissive: new THREE.Color('#fff1c4'), emissiveIntensity: 0 }) };
+    this.night = patchLitMaterial(this.mats.lit as THREE.MeshStandardMaterial);
+    patchVertexEmissive(this.carMats.lit);
+    setFacadeDetail(q.facadeDetail);
 
     this.scene.add(this.hemi);
     this.sun.castShadow = this.shadows;
@@ -791,36 +814,166 @@ export class World3D {
       return seed / 4294967296;
     };
     const pick = <T,>(a: T[]) => a[Math.floor(rnd() * a.length)]!;
-    const cars = this.quality.cars;
+    const q = this.quality;
+    const shadow = this.shadows && q.crowdShadows;
     // roads that stop at the edge of the streets run into a tunnel: cars drive in (and come out of) the bore
     const tunnel = (x: number, y: number, dx: number, dy: number) => (roadEndsAt(WORLD_SEED, x, y, dx, dy, this.statusOf) ? TUNNEL_RUN : 0);
-    for (let i = 0; i < cars; i++) {
+    const lanes = new Map<string, Mover[]>();
+    /** Put a vehicle in a lane, keeping clear of the ones already there. */
+    const drive = (obj: THREE.Object3D, alongX: boolean, r: { lane: number; line: number; a0: number; a1: number }, o: { speed: number; half: number; bike: boolean; bus: boolean; lights: THREE.Object3D | null }) => {
+      const key = `${alongX ? 'x' : 'y'}:${r.line}:${o.bike ? 'b' : 'c'}`;
+      let group = lanes.get(key);
+      if (!group) lanes.set(key, (group = []));
+      const dir = alongX ? (r.lane === 0 ? -1 : 1) : r.lane === 0 ? 1 : -1;
+      let p = r.a0 + rnd() * CHUNK_SIZE;
+      for (let k = 0; k < 4 && group.some((g) => Math.abs((alongX ? g.x : g.y) - p) < 1.3); k++) p = r.a0 + ((p - r.a0 + 2.1) % CHUNK_SIZE);
+      const curb = r.lane === 0 ? -1 : 1;
+      const lat = r.line + 0.5 + (o.bike ? curb * 0.33 : -curb * 0.1);
+      const stops = o.bus ? c.stops.filter((s) => s.axis === (alongX ? 'x' : 'y') && s.line === r.line).map((s) => s.at) : null;
+      const bounds: [number, number] = alongX ? [r.a0 - tunnel(r.a0, r.line, -1, 0), r.a1 + tunnel(r.a1 - 1, r.line, 1, 0)] : [r.a0 - tunnel(r.line, r.a0, 0, -1), r.a1 + tunnel(r.line, r.a1 - 1, 0, 1)];
+      const m: Mover = {
+        obj,
+        chunk: c.key,
+        x: alongX ? p : lat,
+        y: alongX ? lat : p,
+        dx: alongX ? dir : 0,
+        dy: alongX ? 0 : dir,
+        speed: o.speed,
+        bounds,
+        axis: alongX ? 'x' : 'y',
+        phase: 0,
+        veh: { v: o.speed, half: o.half, lat, curb, base: r.a0, group, stops, dwell: 0, served: NaN, pull: 0, lights: o.lights },
+      };
+      group.push(m);
+      this.movers.push(m);
+      this.scene.add(obj);
+    };
+    const laneX = (r: ChunkMeta['roadsX'][number]) => ({ lane: r.lane, line: r.y, a0: r.x0, a1: r.x1 });
+    const laneY = (r: ChunkMeta['roadsY'][number]) => ({ lane: r.lane, line: r.x, a0: r.y0, a1: r.y1 });
+    for (let i = 0; i < q.cars; i++) {
       const alongX = rnd() < 0.5 ? c.roadsX.length > 0 : c.roadsY.length === 0;
-      const isBus = rnd() < 0.12;
+      const r = alongX ? (c.roadsX.length ? laneX(pick(c.roadsX)) : null) : c.roadsY.length ? laneY(pick(c.roadsY)) : null;
+      if (!r) continue;
+      const isBus = i < q.buses;
       const [g, l] = this.carGeos[isBus ? 8 : Math.floor(rnd() * 8)]!;
       const obj = new THREE.Group();
       const body = new THREE.Mesh(g, this.carMats.solid);
-      body.castShadow = this.shadows && this.quality.crowdShadows;
-      obj.add(body, new THREE.Mesh(l, this.carMats.lit));
-      if (alongX && c.roadsX.length) {
-        const r = pick(c.roadsX);
-        this.movers.push({ obj, chunk: c.key, x: r.x0 + rnd() * CHUNK_SIZE, y: r.y + 0.5, dx: r.lane === 0 ? -1 : 1, dy: 0, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.x0 - tunnel(r.x0, r.y, -1, 0), r.x1 + tunnel(r.x1 - 1, r.y, 1, 0)], axis: 'x', phase: 0 });
-      } else if (c.roadsY.length) {
-        const r = pick(c.roadsY);
-        this.movers.push({ obj, chunk: c.key, x: r.x + 0.5, y: r.y0 + rnd() * CHUNK_SIZE, dx: 0, dy: r.lane === 0 ? 1 : -1, speed: isBus ? 1.4 : 1.8 + rnd() * 1.4, bounds: [r.y0 - tunnel(r.x, r.y0, 0, -1), r.y1 + tunnel(r.x, r.y1 - 1, 0, 1)], axis: 'y', phase: 0 });
-      } else continue;
-      this.scene.add(obj);
+      body.castShadow = shadow;
+      const lights = new THREE.Mesh(l, this.carMats.lit);
+      lights.visible = false;
+      obj.add(body, lights);
+      drive(obj, alongX, r, { speed: isBus ? 1.3 : 1.7 + rnd() * 1.1, half: isBus ? 0.75 : 0.36, bike: false, bus: isBus, lights });
     }
-    const walkers = this.quality.walkers;
-    for (let i = 0; i < walkers && c.walks.length; i++) {
+    // cyclists ride the bike lanes of roads along X
+    for (let i = 0; i < q.cyclists && c.roadsX.length; i++) {
+      const mesh = new THREE.Mesh(bikeGeo(Math.floor(rnd() * BIKE_VARIANTS), true), this.charMat);
+      mesh.castShadow = shadow;
+      drive(mesh, true, laneX(pick(c.roadsX)), { speed: 0.9 + rnd() * 0.4, half: 0.22, bike: true, bus: false, lights: null });
+    }
+    // pedestrians keep to the building side of the sidewalk (furniture stands at the curb); some walk in pairs
+    let walkers = q.walkers;
+    while (walkers > 0 && c.walks.length) {
       const [x, y] = pick(c.walks);
-      const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, this.shadows && this.quality.crowdShadows);
-      ch.root.scale.setScalar(0.92);
       const axis = isAlongX(y) ? 'x' : 'y';
+      const across = axis === 'x' ? y : x;
+      const inner = ((across % 16) + 16) % 16 === 0 ? 0.12 : 0.62; // sidewalk offset 0 has the road on its + side
       const base = axis === 'x' ? c.cx * CHUNK_SIZE : c.cy * CHUNK_SIZE;
       const dir = rnd() < 0.5 ? 1 : -1;
-      this.movers.push({ obj: ch.root, ch, chunk: c.key, x: x + 0.3 + rnd() * 0.4, y: y + 0.3 + rnd() * 0.4, dx: axis === 'x' ? dir : 0, dy: axis === 'y' ? dir : 0, speed: 0.45 + rnd() * 0.35, bounds: [base, base + CHUNK_SIZE], axis, phase: rnd() * 10 });
-      this.scene.add(ch.root);
+      const speed = 0.45 + rnd() * 0.35;
+      const along = (axis === 'x' ? x : y) + 0.3 + rnd() * 0.4;
+      const n = walkers > 1 && rnd() < q.pairs ? 2 : 1;
+      const lat0 = across + inner + (n === 2 ? 0.02 : rnd() * 0.22);
+      for (let k = 0; k < n; k++) {
+        const ch = makeCharacter(pick(NPC_LOOKS), this.charMat, shadow);
+        ch.root.scale.setScalar(0.92);
+        const lat = lat0 + k * 0.22;
+        const a = along + k * 0.06;
+        this.movers.push({ obj: ch.root, ch, chunk: c.key, x: axis === 'x' ? a : lat, y: axis === 'x' ? lat : a, dx: axis === 'x' ? dir : 0, dy: axis === 'y' ? dir : 0, speed, bounds: [base, base + CHUNK_SIZE], axis, phase: rnd() * 10 + k * 1.7 });
+        this.scene.add(ch.root);
+      }
+      walkers -= n;
+    }
+  }
+
+  /**
+   * Ambient traffic, once per frame and allocation-free: signals cycle on the server clock; vehicles brake for
+   * red/yellow at stop lines and for whoever is ahead in their lane; buses pull in at stops; pedestrians wait
+   * for green before crosswalks.
+   */
+  private updateMovers(dt: number, now: number) {
+    updateSignals(now);
+    const lightsOn = this.lampsOn > 0.02;
+    for (const m of this.movers) {
+      const alongX = m.axis === 'x';
+      const d = alongX ? m.dx : m.dy;
+      let p = alongX ? m.x : m.y;
+      const sig = alongX ? signals.x : signals.y;
+      const veh = m.veh;
+      if (!veh) {
+        const wait = sig !== GREEN && beforeCrosswalk(p, d);
+        if (!wait) {
+          p += d * m.speed * dt;
+          m.phase += dt * 8 * m.speed * 1.4;
+        }
+        if (p < m.bounds[0]) p = m.bounds[1] - 0.01;
+        if (p >= m.bounds[1]) p = m.bounds[0];
+        if (alongX) m.x = p;
+        else m.y = p;
+        m.obj.position.set(m.x, 0.07, m.y);
+        m.obj.rotation.y = Math.atan2(m.dx, m.dy);
+        if (m.ch) pose(m.ch, m.phase, wait ? 0 : 1);
+        continue;
+      }
+      let limit = m.speed;
+      if (sig !== GREEN) {
+        const dist = stopLineAhead(p + d * veh.half, d, veh.base, CHUNK_SIZE) - 0.15;
+        // on yellow, only stop if it can be done comfortably
+        if (dist < 8 && (sig !== YELLOW || dist > (veh.v * veh.v) / (2 * BRAKE))) limit = Math.min(limit, Math.sqrt(2 * BRAKE * Math.max(0, dist)));
+      }
+      for (const o of veh.group) {
+        if (o === m || !o.veh) continue;
+        const ahead = ((alongX ? o.x : o.y) - p) * d;
+        if (ahead <= 0) continue;
+        const gap = ahead - o.veh.half - veh.half - 0.18;
+        if (gap < 6) limit = Math.min(limit, Math.sqrt(2 * BRAKE * Math.max(0, gap)));
+      }
+      let pullTo = 0;
+      if (veh.stops) {
+        if (veh.dwell > 0) {
+          veh.dwell -= dt;
+          limit = 0;
+          pullTo = 1;
+        } else
+          for (const s of veh.stops) {
+            if (s === veh.served) continue;
+            const ahead = (s - p) * d;
+            if (ahead < -0.05 || ahead > 6) continue;
+            limit = Math.min(limit, Math.sqrt(2 * BRAKE * 0.6 * Math.max(0, ahead)));
+            if (ahead < 1.6) pullTo = 1;
+            if (ahead < 0.08 && veh.v < 0.2) {
+              veh.dwell = 3.5;
+              veh.served = s;
+            }
+          }
+        veh.pull += Math.max(-dt * 0.8, Math.min(dt * 0.8, pullTo - veh.pull));
+      }
+      veh.v = veh.v < limit ? Math.min(limit, veh.v + ACCEL * dt) : limit;
+      p += d * veh.v * dt;
+      if (p < m.bounds[0] || p >= m.bounds[1]) {
+        p = p < m.bounds[0] ? m.bounds[1] - 0.01 : m.bounds[0];
+        veh.served = NaN;
+      }
+      const lat = veh.lat + veh.curb * veh.pull * 0.24;
+      if (alongX) {
+        m.x = p;
+        m.y = lat;
+      } else {
+        m.y = p;
+        m.x = lat;
+      }
+      m.obj.position.set(m.x, 0, m.y);
+      m.obj.rotation.y = alongX ? (m.dx > 0 ? 0 : Math.PI) : m.dy > 0 ? -Math.PI / 2 : Math.PI / 2;
+      if (veh.lights && veh.lights.visible !== lightsOn) veh.lights.visible = lightsOn;
     }
   }
 
@@ -1018,12 +1171,14 @@ export class World3D {
     this.sun.position.copy(this.target).addScaledVector(dir, 70);
     this.sun.target.position.copy(this.target);
     this.sun.color.copy(keyColor(hour, SUN));
-    this.sun.intensity = (isDay ? 0.4 + 2.4 * day : 0.45) * (1 - overcast * 0.7);
+    // golden hour: a warm, slightly stronger low sun around sunrise and sunset
+    const golden = Math.max(0, 1 - Math.abs(hour - 18.6) / 1.4, 1 - Math.abs(hour - 6.6) / 1.1) * (1 - overcast);
+    this.sun.intensity = (isDay ? 0.4 + 2.4 * day + golden * 0.7 : 0.45) * (1 - overcast * 0.7);
     const sky = keyColor(hour, SKY);
     const grey = new THREE.Color('#9aa6b4').multiplyScalar(0.35 + 0.65 * day);
     sky.lerp(grey, overcast);
     this.hemi.color.copy(sky).lerp(new THREE.Color('#ffffff'), 0.35);
-    this.hemi.groundColor.set(day > 0.3 ? '#6f7d52' : '#2a2f4a');
+    this.hemi.groundColor.set('#2a2f4a').lerp(GROUND_DAY, smooth(Math.min(1, day / 0.6))).lerp(GROUND_GOLD, golden * 0.6);
     this.hemi.intensity = 0.55 + 0.85 * day + this.flash * 3;
     this.renderer.setClearColor(sky);
     if (this.scene.fog instanceof THREE.Fog) {
@@ -1034,11 +1189,14 @@ export class World3D {
     this.flash = Math.max(0, this.flash - dt * 4);
 
     const lamps = clk.lamps;
+    // night glow: uniforms only (no geometry rebuilds); windows re-roll slowly on their own clocks
+    this.night.uTime.value = (now / 1000) % 86400;
+    this.night.uShare.value = windowShare(hour);
     if (Math.abs(lamps - this.lampsOn) > 0.005) {
       this.lampsOn = lamps;
-      (this.mats.lit as THREE.MeshStandardMaterial).emissiveIntensity = lamps * 1.6;
-      (this.mats.glow as THREE.MeshBasicMaterial).opacity = lamps * 0.85;
-      this.carMats.lit.emissiveIntensity = 0.3 + lamps * 2;
+      this.night.uLamps.value = lamps;
+      (this.mats.glow as THREE.MeshBasicMaterial).opacity = lamps * 0.9;
+      this.carMats.lit.emissiveIntensity = 0.3 + lamps * 2.2;
     }
     bus.dispatchEvent(new CustomEvent('clock', { detail: { hour: clk.hour, minute: clk.minute, phase: clk.phase, weather: k } }));
   }
@@ -1175,23 +1333,7 @@ export class World3D {
     this.updateAtmosphere(now, dt);
     this.updateRain(dt);
 
-    for (const m of this.movers) {
-      if (m.axis === 'x') {
-        m.x += m.dx * m.speed * dt;
-        if (m.x < m.bounds[0]) m.x = m.bounds[1] - 0.01;
-        if (m.x >= m.bounds[1]) m.x = m.bounds[0];
-      } else {
-        m.y += m.dy * m.speed * dt;
-        if (m.y < m.bounds[0]) m.y = m.bounds[1] - 0.01;
-        if (m.y >= m.bounds[1]) m.y = m.bounds[0];
-      }
-      m.obj.position.set(m.x, m.ch ? 0.07 : 0, m.y);
-      if (m.ch) {
-        m.phase += dt * 8 * m.speed * 1.4;
-        m.obj.rotation.y = Math.atan2(m.dx, m.dy);
-        pose(m.ch, m.phase, 1);
-      } else m.obj.rotation.y = m.axis === 'x' ? (m.dx > 0 ? 0 : Math.PI) : m.dy > 0 ? -Math.PI / 2 : Math.PI / 2;
-    }
+    this.updateMovers(dt, now);
 
     // plot markers bob and spin
     for (const c of this.chunks.values())

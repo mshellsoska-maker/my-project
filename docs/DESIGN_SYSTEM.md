@@ -66,8 +66,10 @@ portrait), `Empty`, `Spinner`, chips (`.chip`, `.chip-ico`).
   height of 7–56 tiles.
 - **Light:** one sun (direction, colour and intensity follow the game clock), hemisphere sky/ground fill, ACES
   tone mapping, distance haze in the sky colour.
-- **Night:** warm emissive windows (each building has a lit share), lamp heads, and additive light pools under
-  street lamps; cars switch on their headlights.
+- **Night:** a random, slowly changing share of windows glows warm (most in the evening, few after midnight);
+  signs, awning valances and lamp heads glow in their own colours; warm additive light pools lie under street
+  lamps and in front of shops and doors (not on Low); cars switch on headlights and red tail lights. Golden hour
+  has a low orange sun and warm ground bounce.
 - **Weather:** rain/storm (lightning flash), snow, fog (scene fog pulled in), cloudy (sun dimmed, sky greyed).
 - **Seasons** (from server time, visual only):
   - spring: fresh grass, pink blossom trees, drifting petals;

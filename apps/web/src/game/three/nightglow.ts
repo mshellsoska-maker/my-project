@@ -13,7 +13,7 @@ export interface NightUniforms {
   uLamps: { value: number };
   /** 0..1 share of windows lit right now (see windowShare). */
   uShare: { value: number };
-  /** Seconds, slowly re-rolls which windows are lit. */
+  /** Seconds (kept small, < 1 day, for float precision); slowly re-rolls which windows are lit. */
   uTime: { value: number };
   /** Overall emissive strength. */
   uGlow: { value: number };
@@ -65,8 +65,8 @@ varying vec3 vGlow;`,
   if (aLight.y > 0.0) {
     float k = aLight.x;
     float period = 25.0 + 70.0 * fract(k * 13.71);
-    float slot = floor(uTime / period + k * 7.0);
-    float h = fract(sin(k * 127.1 + slot * 311.7) * 43758.5453);
+    float slot = mod(floor(uTime / period + k * 7.0), 89.0);
+    float h = fract(sin(k * 127.1 + slot * 3.117) * 43758.5453);
     float on = step(h, uShare * aLight.y);
     float t = fract(k * 37.3);
     vec3 warm = vec3(1.0, 0.56, 0.22) * (0.75 + 0.5 * fract(k * 5.17));
