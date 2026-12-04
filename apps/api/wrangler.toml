@@ -1,0 +1,59 @@
+# Cloudflare Workers config (free plan). Nothing here is secret.
+# Secrets are set by the owner with `wrangler secret put <NAME>`:
+#   BOT_TOKEN, SESSION_SECRET, WEBHOOK_SECRET, ADMIN_TELEGRAM_IDS
+# See docs/DEPLOYMENT.md. Do not deploy without the owner's permission.
+name = "parallel"
+main = "src/index.ts"
+# Cloudflare account (an identifier, not a secret).
+account_id = "d228a0deeff88ff1fd0118b6ca02ccb3"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[assets]
+# Built by `pnpm build:site` (web app at /, admin panel at /admin/).
+directory = "../../dist/site"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "parallel"
+# Filled in by the owner after `wrangler d1 create parallel` (an id, not a secret).
+database_id = "735ae718-3073-4128-8d59-76494e03b469"
+migrations_dir = "../../migrations"
+
+# Real-time rooms inside buildings: one SQLite-backed Durable Object per building / apartment (Workers Free plan).
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "BuildingRooms"
+
+[[durable_objects.bindings]]
+name = "STREETS"
+class_name = "StreetRooms"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BuildingRooms"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["StreetRooms"]
+
+[triggers]
+# Housekeeping: finish projects, close periods/championships, deliver bot notifications.
+crons = ["*/10 * * * *"]
+
+[vars]
+ENVIRONMENT = "production"
+BOT_USERNAME = "PlayParallelBot"
+MINIAPP_SHORT_NAME = "Parallel"
+WEBAPP_URL = "https://parallel.mshellsoska.workers.dev/"
+
+[env.staging]
+name = "parallel-staging"
+[env.staging.vars]
+ENVIRONMENT = "staging"
+BOT_USERNAME = ""
+MINIAPP_SHORT_NAME = ""
+WEBAPP_URL = ""

@@ -1,0 +1,32 @@
+{
+  "name": "@parallel/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev:node": "tsx watch src/node-server.ts",
+    "start:node": "tsx src/node-server.ts",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate:local": "wrangler d1 migrations apply parallel --local",
+    "db:migrate:remote": "wrangler d1 migrations apply parallel --remote",
+    "typecheck": "tsc -p tsconfig.json"
+  },
+  "dependencies": {
+    "@parallel/database": "workspace:*",
+    "@parallel/economy": "workspace:*",
+    "@parallel/game-engine": "workspace:*",
+    "@parallel/shared": "workspace:*",
+    "@parallel/world-generator": "workspace:*",
+    "hono": "^4.13.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "@hono/node-server": "^1.19.0",
+    "@types/ws": "^8.18.2",
+    "tsx": "^4.20.0",
+    "wrangler": "^4.50.0",
+    "ws": "^8.21.0"
+  }
+}
