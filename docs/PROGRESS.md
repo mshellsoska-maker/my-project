@@ -46,6 +46,10 @@ _Last updated: 2026-12-04_
   obeys the signals (buses, cyclists, pedestrian pairs), shop facades and night windows; camera-facing culling
   keeps every tier under the 150k-triangle budget (PERFORMANCE.md).
 
+- City fill (0013): downtown skyscrapers (4 silhouettes, homes and offices), villa streets, an amusement park with
+  a turning ferris wheel and carousels and a roller coaster on 7 former lot blocks; 36 plots stay on sale.
+- Tests now: 134 Vitest + 14 Playwright E2E.
+
 ## In progress
 - Living city: districts with their own look, NPC customers in shops (decoration only).
 - Mission Engine for more professions (warehouse, courier, cafe), workstations, mission chains.

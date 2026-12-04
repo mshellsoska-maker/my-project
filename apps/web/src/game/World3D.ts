@@ -798,6 +798,8 @@ export class World3D {
     c.group.traverse((o) => {
       if (o instanceof THREE.Mesh && o.geometry !== undefined && !o.userData.shared && o.parent === c.group && !(o.userData.baseY !== undefined)) o.geometry.dispose();
     });
+    // spinners carry their bulbs as a child mesh: dispose both
+    for (const sp of c.spinners) sp.traverse((o) => o instanceof THREE.Mesh && o.parent !== c.group && o.geometry.dispose());
     this.chunks.delete(key);
     this.markersDirty = true;
     this.movers = this.movers.filter((m) => {
@@ -1336,12 +1338,18 @@ export class World3D {
 
     this.updateMovers(dt, now);
 
-    // plot markers bob and spin
-    for (const c of this.chunks.values())
+    // plot markers bob and spin; ferris wheels and carousels turn slowly (rotation from time, no allocations)
+    const ts = t / 1000;
+    for (const c of this.chunks.values()) {
+      for (const sp of c.spinners) {
+        const u = sp.userData.spin as { axis: 'x' | 'y' | 'z'; speed: number; phase: number };
+        sp.rotation[u.axis] = ts * u.speed + u.phase;
+      }
       for (const p of c.plots) {
         p.marker.rotation.y = t / 900;
         p.marker.position.y = (p.marker.userData.baseY as number) + Math.sin(t / 400 + p.id) * 0.08;
       }
+    }
     if (this.selection.visible) (this.selection.material as THREE.MeshBasicMaterial).opacity = 0.55 + 0.4 * Math.abs(Math.sin((t - this.selT) / 300));
 
     const me = useStore.getState().me;

@@ -1,6 +1,6 @@
 /** Procedural low-poly models: buildings by style, trees and street props, vehicles. */
 import type * as THREE from 'three';
-import { Float32BufferAttribute } from 'three';
+import { CatmullRomCurve3, Float32BufferAttribute, Vector3 } from 'three';
 import { getBuilding } from '@parallel/shared';
 import { Builder, col, faceLen, faceRect, rng, tone, type Face, type Template } from './geo';
 
@@ -60,8 +60,27 @@ export interface Batch {
   water: Builder;
   /** Warm light pools on the ground at night: [x, z, radius, colour] (additive decals, see chunk.ts). */
   pools?: [number, number, number, string][];
+  /** Parts that turn (ferris wheel, carousel): each becomes its own mesh, animated by the world (chunk.ts). */
+  spinners?: Spinner[];
 }
-export const newBatch = (): Batch => ({ solid: new Builder(), lit: new LitBuilder(), glass: new Builder(), water: new Builder(), pools: [] });
+
+/**
+ * A rotating part, built around its local origin (= the rotation centre). Never culled: it turns, so every face
+ * can face the camera. `geo` uses the solid material, `lit` the night-glow material (bulbs).
+ */
+export interface Spinner {
+  geo: Builder;
+  lit?: LitBuilder;
+  x: number;
+  y: number;
+  z: number;
+  axis: 'x' | 'y' | 'z';
+  /** Radians per second. */
+  speed: number;
+  /** Fixed yaw of the part (rotation order YXZ), so a wheel turning about its local z can face any direction. */
+  yaw?: number;
+}
+export const newBatch = (): Batch => ({ solid: new Builder(), lit: new LitBuilder(), glass: new Builder(), water: new Builder(), pools: [], spinners: [] });
 
 /** Following lit primitives are a window (occupancy factor > 0) or a glow of the given strength (≤ 0). */
 function mark(B: Batch, key: number, mode: number): Builder {
@@ -89,6 +108,10 @@ export function buildingHeight(type: string, level: number, construction: boolea
   if (def.style === 'garden') return 1.1;
   if (def.style === 'fountain') return 0.9;
   if (def.style === 'statue') return 1.4;
+  if (def.style === 'ferris') return 4.6;
+  if (def.style === 'carousel') return 1.5;
+  if (def.style === 'coaster') return 2.7;
+  if (def.style === 'skyscraper') return floors * FLOOR + 0.1 + 1.7;
   const roof = def.style === 'house' || def.style === 'cottage' || def.style === 'farm' || def.style === 'greenhouse' ? 0.6 : 0.25;
   return floors * FLOOR + 0.1 + roof + (def.style === 'tower' ? 0.8 : 0);
 }
@@ -646,9 +669,26 @@ export function building(B: Batch, type: string, variant: number, level: number,
       B.pools?.push([cx, cz, 0.95, '#ffd59a']);
       break;
     }
+    case 'skyscraper':
+      if (def?.category === 'residential') residenceTower(B, box, y0, H, variant, wall, r);
+      else skyscraper(B, box, y0, H, variant, wall, r);
+      break;
+    case 'ferris':
+      ferrisWheel(B, box, y0, variant, palette);
+      break;
+    case 'carousel':
+      carousel(B, box, y0, variant, palette);
+      break;
+    case 'coaster':
+      coaster(B, bx, bz, box, y0, variant, palette);
+      break;
     case 'house':
     case 'cottage':
     case 'farm': {
+      if (type === 'villa') {
+        villa(B, box, y0, variant, wall, r);
+        break;
+      }
       const wl = style === 'farm' ? col('#b8473a') : wall;
       S.box(box.x0 - 0.03, y0, box.z0 - 0.03, box.x1 - box.x0 + 0.06, 0.08, box.z1 - box.z0 + 0.06, '#9b958c');
       S.box(box.x0, y0 + 0.08, box.z0, box.x1 - box.x0, H - 0.08, box.z1 - box.z0, wl);
@@ -996,6 +1036,730 @@ export function building(B: Batch, type: string, variant: number, level: number,
   }
   mark(B, 0, -1);
   return buildingHeight(type, level, false);
+}
+
+// ---------------- landmarks: skyscrapers, villas, amusement rides ----------------
+const WARN = '#ff3b30';
+const STEEL = '#e9edf2';
+const DECK = '#c99a68';
+/** Darker curtain-wall panels: lighter than the tower's so tall glass shafts do not read as black slabs. */
+const CURTAIN_DARK = '#3d5a7c';
+/** Aircraft warning light: a red glow on top of tall structures. */
+const warnLight = (B: Batch, x: number, y: number, z: number, s = 0.1) => glowOn(B, 2).add('ico0', x, y, z, s, s, s, WARN);
+const inset = (b: Box, d: number): Box => ({ x0: b.x0 + d, z0: b.z0 + d, x1: b.x1 - d, z1: b.z1 - d });
+const centre = (b: Box): [number, number] => [(b.x0 + b.x1) / 2, (b.z0 + b.z1) / 2];
+
+/** A straight member from p0 to p1 (any direction): a box (or template) stretched along it. */
+function beam(b: Builder, x0: number, y0: number, z0: number, x1: number, y1: number, z1: number, t: number, c: THREE.Color | string, tpl: Template = 'box', t2 = t) {
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-5) return;
+  b.add(tpl, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, t, len, t2, c, Math.atan2(dx, dz), Math.acos(Math.max(-1, Math.min(1, dy / len))));
+}
+
+/**
+ * Glass curtain wall: a core box and one glass panel per floor and column on the faces the camera sees. Every
+ * panel is a night window with its own key; panels get a little lighter toward the top (sky reflection).
+ */
+function curtain(B: Batch, b: Box, ya: number, yb: number, wall: THREE.Color, r: () => number, occ: number, o: { perTile?: number; fins?: string | THREE.Color; dark?: number } = {}) {
+  const S = B.solid;
+  S.box(b.x0, ya, b.z0, b.x1 - b.x0, yb - ya, b.z1 - b.z0, tone(wall, -0.12));
+  const rows = Math.max(1, Math.round((yb - ya) / FLOOR));
+  const fh = (yb - ya) / rows;
+  const base = col(GLASS_DAY).clone().lerp(wall, 0.35);
+  const sky = col('#cfe6f7');
+  for (const fc of ['+z', '+x'] as Face[]) {
+    const len = faceLen(fc, b);
+    const n = Math.max(2, Math.round(len * (o.perTile ?? (DETAIL === 0 ? 1.6 : 3))));
+    for (let f = 0; f < rows; f++) {
+      const yy = ya + f * fh;
+      const light = base.clone().lerp(sky, (f / rows) * 0.4);
+      for (let i = 0; i < n; i++) {
+        const key = r();
+        faceRect(mark(B, key, occ), fc, b, (i / n) * len + 0.022, ((i + 1) / n) * len - 0.022, yy + 0.055, yy + fh - 0.045, key < (o.dark ?? 0.3) ? CURTAIN_DARK : light);
+      }
+    }
+    if (o.fins && DETAIL > 0) for (let i = 1; i < n; i++) fadd(S, 'box', fc, b, (i / n) * len, 0.035, (ya + yb) / 2, 0.03, yb - ya, 0.07, o.fins);
+  }
+}
+
+/** Double-height stone podium with a lit glass lobby, canopy, sign (offices) and planters. */
+function lobby(B: Batch, box: Box, y0: number, h: number, r: () => number, warm: boolean, sign: string | null) {
+  const S = B.solid;
+  const pod = inset(box, -0.05);
+  const lz = pod.x1 - pod.x0;
+  const lx = pod.z1 - pod.z0;
+  const stone = warm ? '#e2d6c2' : '#d8d2c6';
+  S.box(pod.x0, y0, pod.z0, lz, h, lx, stone);
+  S.box(pod.x0 - 0.03, y0 + h - 0.07, pod.z0 - 0.03, lz + 0.06, 0.08, lx + 0.06, tone(stone, -0.25));
+  for (const f of ['+z', '+x'] as Face[]) {
+    const len = faceLen(f, pod);
+    mark(B, r(), 2.4);
+    faceRect(B.lit, f, pod, 0.16, len - 0.16, y0 + 0.05, y0 + h * 0.82, warm ? '#5a6f86' : '#3d5873');
+    const nm = Math.max(3, Math.round(len * (DETAIL === 0 ? 1.2 : 2.6)));
+    for (let i = 0; i <= nm; i++) {
+      const u = 0.16 + (i / nm) * (len - 0.32);
+      faceRect(S, f, pod, u - 0.014, u + 0.014, y0 + 0.05, y0 + h * 0.82, DARK, 0.02);
+    }
+    faceRect(S, f, pod, 0.16, len - 0.16, y0 + h * 0.45, y0 + h * 0.47, DARK, 0.02);
+  }
+  canopy(B, '+z', pod, lz / 2, y0 + h * 0.5, Math.min(1.1, lz * 0.42), 0.42, warm ? '#c8a27a' : '#eef0f2', y0);
+  if (sign) signBoard(B, '+x', pod, lx / 2, y0 + h * 0.9, Math.min(lx * 0.55, 1.2), 0.2, sign, 'ring', 0);
+  if (DETAIL > 0)
+    for (const u of [0.32, lz - 0.32]) {
+      const [x, z] = facePt('+z', pod, u, 0.22);
+      S.box(x - 0.16, y0, z - 0.12, 0.32, 0.14, 0.24, '#9b958c');
+      tree(S, x, z, y0 + 0.14, 'bush', Math.floor(u * 10), 0.6);
+    }
+  pool(B, '+x', pod, lx / 2, 0.55, 1.2, '#ffd59a');
+}
+
+/** Office skyscraper: four silhouettes by variant (setbacks, slim crown + spire, twisting slabs, lit crown + helipad). */
+function skyscraper(B: Batch, box: Box, y0: number, H: number, variant: number, wall: THREE.Color, r: () => number) {
+  const S = B.solid;
+  const ph = FLOOR * 2;
+  const yA = y0 + ph;
+  const yTop = y0 + H;
+  const snap = (k: number) => y0 + Math.round((H * k) / FLOOR) * FLOOR;
+  const [cx, cz] = centre(box);
+  const occ = 0.8;
+  lobby(B, box, y0, ph, r, false, pick(SHOP_COLORS, variant + 3));
+  const v = ((variant % 4) + 4) % 4;
+  if (v === 0) {
+    // stepped setbacks with planted ledges and a mast
+    const tiers: [number, number][] = [
+      [0.06, snap(0.5)],
+      [0.32, snap(0.78)],
+      [0.58, yTop],
+    ];
+    let from = yA;
+    tiers.forEach(([d, top], i) => {
+      const tb = inset(box, d);
+      curtain(B, tb, from, top, wall, r, occ, { fins: i === 2 ? tone(wall, -0.35) : undefined });
+      parapet(S, tb, top, '#8c98a5', 0.07, 0.04);
+      if (i < 2 && DETAIL > 1) {
+        const nx = inset(box, tiers[i + 1]![0]);
+        tree(S, (nx.x1 + tb.x1) / 2, (nx.z1 + tb.z1) / 2, top, 'bush', variant + i, 0.55);
+        tree(S, (tb.x0 + nx.x0) / 2 + 0.6, (nx.z1 + tb.z1) / 2, top, 'bush', variant + i + 3, 0.5);
+        tree(S, (nx.x1 + tb.x1) / 2, (tb.z0 + nx.z0) / 2 + 0.6, top, 'bush', variant + i + 5, 0.5);
+      }
+      from = top;
+    });
+    S.box(cx - 0.28, yTop, cz - 0.28, 0.56, 0.36, 0.56, '#aab4bf');
+    S.box(cx - 0.05, yTop + 0.36, cz - 0.05, 0.1, 0.5, 0.1, '#c4ccd5');
+    S.box(cx - 0.02, yTop + 0.86, cz - 0.02, 0.04, 0.7, 0.04, '#d0d6dd');
+    warnLight(B, cx, yTop + 1.6, cz);
+  } else if (v === 1) {
+    // slim shaft with white fins, glowing corners, a stepped crown and a needle spire
+    const tb = inset(box, 0.3);
+    curtain(B, tb, yA, yTop, wall, r, occ, { fins: '#f3f5f8', dark: 0.3 });
+    parapet(S, inset(box, 0.06), yA, '#8c98a5', 0.06, 0.04);
+    if (DETAIL > 0) {
+      const L = glowOn(B, 0.8);
+      L.box(tb.x1 - 0.02, yA, tb.z1 - 0.02, 0.05, yTop - yA, 0.05, '#cfeeff');
+      L.box(tb.x0 - 0.03, yA, tb.z1 - 0.02, 0.05, yTop - yA, 0.05, '#cfeeff');
+      L.box(tb.x1 - 0.02, yA, tb.z0 - 0.03, 0.05, yTop - yA, 0.05, '#cfeeff');
+    }
+    let y = yTop;
+    for (let k = 0; k < 3; k++) {
+      const cb = inset(tb, 0.12 + k * 0.2);
+      const h = 0.34 - k * 0.05;
+      S.box(cb.x0, y, cb.z0, cb.x1 - cb.x0, h, cb.z1 - cb.z0, k % 2 ? '#c9d3dd' : '#e4e9ef');
+      for (const f of ['+z', '+x'] as Face[]) faceRect(glowOn(B, 1.1), f, cb, 0.08, faceLen(f, cb) - 0.08, y + h * 0.35, y + h * 0.6, '#a8e4ff');
+      y += h;
+    }
+    S.add('cone8', cx, y + 0.9, cz, 0.18, 1.8, 0.18, '#e6ebf0');
+    warnLight(B, cx, y + 1.85, cz, 0.09);
+  } else if (v === 2) {
+    // a twisting stack: one slab per floor, each turned a little more
+    const s = 1.86;
+    const rows = Math.max(1, Math.round((yTop - yA) / FLOOR));
+    const twist = 0.78;
+    const np = DETAIL === 0 ? 2 : 3;
+    const core = tone(wall, -0.3);
+    const light = col(GLASS_DAY).clone().lerp(wall, 0.35);
+    S.box(cx - s / 2, yA, cz - s / 2, s, 0.04, s, '#eef0f2');
+    for (let f = 0; f < rows; f++) {
+      const a0 = (f / rows) * twist;
+      const y = yA + f * FLOOR;
+      S.add('box', cx, y + FLOOR / 2, cz, s, FLOOR, s, core, a0);
+      S.add('box', cx, y + FLOOR - 0.02, cz, s + 0.1, 0.045, s + 0.1, '#eef0f2', a0);
+      for (let k = 0; k < 4; k++) {
+        const a = a0 + (k * Math.PI) / 2;
+        const nx = Math.sin(a);
+        const nz = Math.cos(a);
+        if (nx + nz < -0.3) continue;
+        for (let j = 0; j < np; j++) {
+          const u = ((j + 0.5) / np - 0.5) * s;
+          const key = r();
+          mark(B, key, occ).add('box', cx + nx * (s / 2 + 0.006) + Math.cos(a) * u, y + FLOOR * 0.5, cz + nz * (s / 2 + 0.006) - Math.sin(a) * u, s / np - 0.05, FLOOR - 0.12, 0.012, key < 0.3 ? CURTAIN_DARK : light.clone().lerp(col('#cfe6f7'), (f / rows) * 0.4), a);
+        }
+      }
+    }
+    const a = twist;
+    S.add('box', cx, yTop + 0.2, cz, s * 0.6, 0.4, s * 0.6, '#c9d3dd', a);
+    glowOn(B, 1).add('box', cx, yTop + 0.25, cz, s * 0.62, 0.06, s * 0.62, '#ffd9a0', a);
+    S.add('cyl6', cx, yTop + 0.85, cz, 0.06, 0.9, 0.06, '#d0d6dd');
+    warnLight(B, cx, yTop + 1.35, cz);
+  } else {
+    // dark corner piers, a recessed glowing crown and a helipad
+    const tb = inset(box, 0.1);
+    const yC = yTop - FLOOR * 3;
+    curtain(B, tb, yA, yC, wall, r, occ, { dark: 0.42 });
+    const pier = tone(wall, -0.45);
+    for (const [x, z] of [[tb.x1, tb.z1], [tb.x0, tb.z1], [tb.x1, tb.z0]] as const) S.box(x - 0.09, yA, z - 0.09, 0.18, yC - yA + 0.12, 0.18, pier);
+    S.box(tb.x0 - 0.03, yC, tb.z0 - 0.03, tb.x1 - tb.x0 + 0.06, 0.12, tb.z1 - tb.z0 + 0.06, '#dfe5ec');
+    const cb = inset(tb, 0.28);
+    curtain(B, cb, yC + 0.12, yTop, wall, r, 1.4, { perTile: 2, dark: 0.2 });
+    // crown frame: posts + rings that glow cyan at night
+    const L = glowOn(B, 1.3);
+    const cc = '#7fe3ff';
+    const ring = (y: number) => {
+      L.box(tb.x0, y, tb.z1 - 0.04, tb.x1 - tb.x0, 0.05, 0.04, cc);
+      L.box(tb.x1 - 0.04, y, tb.z0, 0.04, 0.05, tb.z1 - tb.z0, cc);
+      L.box(tb.x0, y, tb.z0, tb.x1 - tb.x0, 0.05, 0.04, cc);
+      L.box(tb.x0, y, tb.z0, 0.04, 0.05, tb.z1 - tb.z0, cc);
+    };
+    ring(yTop + 0.1);
+    if (DETAIL > 0) ring(yC + 0.7);
+    for (const [x, z] of [[tb.x1, tb.z1], [tb.x0, tb.z1], [tb.x1, tb.z0], [tb.x0, tb.z0]] as const) L.box(x - 0.04, yC + 0.12, z - 0.04, 0.06, yTop + 0.15 - yC - 0.12, 0.06, cc);
+    // helipad
+    S.add('cyl12', cx, yTop + 0.03, cz, 1.3, 0.06, 1.3, '#3a414c');
+    S.add('cyl12', cx, yTop + 0.065, cz, 1.12, 0.01, 1.12, '#f2c94c');
+    S.add('cyl12', cx, yTop + 0.07, cz, 1.04, 0.01, 1.04, '#3a414c');
+    S.box(cx - 0.17, yTop + 0.075, cz - 0.2, 0.06, 0.01, 0.4, '#ffffff');
+    S.box(cx + 0.11, yTop + 0.075, cz - 0.2, 0.06, 0.01, 0.4, '#ffffff');
+    S.box(cx - 0.11, yTop + 0.075, cz - 0.03, 0.22, 0.01, 0.06, '#ffffff');
+    if (DETAIL > 0) for (let k = 0; k < 8; k++) glowOn(B, 1.4).add('box', cx + Math.cos((k * Math.PI) / 4) * 0.6, yTop + 0.075, cz + Math.sin((k * Math.PI) / 4) * 0.6, 0.05, 0.03, 0.05, '#9cff9c');
+    warnLight(B, tb.x1 - 0.05, yTop + 0.25, tb.z1 - 0.05, 0.08);
+    warnLight(B, tb.x0 + 0.05, yTop + 0.25, tb.z0 + 0.05, 0.08);
+  }
+}
+
+/** Pool water: a lit surface (underwater lights glow cyan at night) with a lighter lane stripe. */
+function poolWater(B: Batch, x0: number, z0: number, w: number, d: number, y: number) {
+  const L = glowOn(B, 0.45);
+  L.flat(x0, z0, x0 + w, z0 + d, y, '#4fc6ec');
+  if (DETAIL > 0) L.flat(x0 + 0.08, z0 + d * 0.42, x0 + w - 0.08, z0 + d * 0.58, y + 0.002, '#8fe2f7');
+}
+
+/** Rooftop pool deck (loungers, umbrella, glass rail) or roof garden (planters, trees, pergola, string lights). */
+function roofTerrace(B: Batch, tb: Box, y: number, kind: 'pool' | 'garden', variant: number) {
+  const S = B.solid;
+  const winter = SEASON === 'winter';
+  const lz = tb.x1 - tb.x0;
+  const lx = tb.z1 - tb.z0;
+  S.box(tb.x0 + 0.06, y, tb.z0 + 0.06, lz - 0.12, 0.03, lx - 0.12, winter ? SNOW : kind === 'pool' ? DECK : '#b59a7a');
+  // elevator / stair housing at the back with the mast
+  S.box(tb.x0 + 0.12, y, tb.z0 + 0.12, 0.55, 0.42, 0.45, '#cfc8bc');
+  S.box(tb.x0 + 0.1, y + 0.42, tb.z0 + 0.1, 0.59, 0.04, 0.49, winter ? SNOW : '#9a9288');
+  S.box(tb.x0 + 0.38, y + 0.46, tb.z0 + 0.33, 0.03, 0.9, 0.03, '#c4ccd5');
+  warnLight(B, tb.x0 + 0.395, y + 1.4, tb.z0 + 0.345);
+  if (kind === 'pool') {
+    const px0 = tb.x0 + 0.85;
+    const pz0 = tb.z0 + 0.35;
+    const pw = lz - 1.15;
+    const pd = Math.min(0.75, lx - 1.1);
+    S.box(px0 - 0.06, y, pz0 - 0.06, pw + 0.12, 0.08, pd + 0.12, '#f1f3f5');
+    if (winter) S.box(px0, y + 0.03, pz0, pw, 0.06, pd, '#5a86b5');
+    else poolWater(B, px0, pz0, pw, pd, y + 0.084);
+    if (DETAIL > 0 && !winter) {
+      for (let k = 0; k < 3; k++) {
+        const lxp = px0 + 0.1 + k * 0.36;
+        S.add('box', lxp + 0.07, y + 0.08, pz0 + pd + 0.3, 0.15, 0.03, 0.34, '#f6f6f6');
+        S.add('box', lxp + 0.07, y + 0.12, pz0 + pd + 0.18, 0.15, 0.03, 0.12, '#f6f6f6', 0, 0.6);
+      }
+      S.add('cyl6', px0 + pw - 0.05, y + 0.25, pz0 + pd + 0.35, 0.025, 0.5, 0.025, '#e8e2d6');
+      S.add('cone8', px0 + pw - 0.05, y + 0.52, pz0 + pd + 0.35, 0.5, 0.14, 0.5, pick(['#f2c94c', '#e9455a', '#2fb3a3'], variant));
+    }
+  } else {
+    const n = DETAIL === 0 ? 2 : 4;
+    for (let k = 0; k < n; k++) {
+      const x = tb.x0 + 0.95 + (k % 2) * (lz - 1.35);
+      const z = tb.z0 + 0.45 + Math.floor(k / 2) * (lx - 0.9);
+      S.box(x - 0.2, y, z - 0.2, 0.4, 0.16, 0.4, '#9a8c7a');
+      tree(S, x, z, y + 0.16, k % 2 ? 'oak' : 'bush', variant + k, 0.6);
+    }
+    if (DETAIL > 0) {
+      // pergola with string lights over a seating corner
+      const gx = tb.x0 + 0.85;
+      const gz = tb.z1 - 0.75;
+      for (const [ox, oz] of [[0, 0], [0.9, 0], [0, 0.55], [0.9, 0.55]] as const) S.box(gx + ox, y, gz + oz, 0.04, 0.5, 0.04, '#7a5a3c');
+      for (let k = 0; k < 5; k++) S.box(gx + k * 0.22, y + 0.5, gz - 0.04, 0.03, 0.03, 0.67, '#8a6a4a');
+      if (DETAIL > 1) for (let k = 0; k < 6; k++) glowOn(B, 1.4).add('ico0', gx + 0.05 + k * 0.17, y + 0.46 - (k % 2) * 0.03, gz + 0.3, 0.04, 0.04, 0.04, '#ffd27a');
+      bench(S, gx + 0.47, gz + 0.3, y, true);
+    }
+  }
+  parapet(B.glass, inset(tb, 0.02), y, '#cfe8f5', 0.18, 0.03);
+}
+
+/** Lean balcony for towers (slab + rail; slab only on Low): many floors, so every triangle counts. */
+function towerBalcony(B: Batch, face: Face, box: Box, u: number, y: number, w: number, rail: THREE.Color | string) {
+  fadd(B.solid, 'box', face, box, u, 0.1, y, w, 0.035, 0.2, '#f2efe8');
+  if (DETAIL > 0) fadd(B.solid, 'box', face, box, u, 0.195, y + 0.085, w, 0.13, 0.012, rail);
+}
+
+/** Residential tower: warm facade, balcony bands, a setback on some variants, rooftop pool or garden. */
+function residenceTower(B: Batch, box: Box, y0: number, H: number, variant: number, wall: THREE.Color, r: () => number) {
+  const S = B.solid;
+  const ph = FLOOR * 2;
+  const yA = y0 + ph;
+  const yTop = y0 + H;
+  const v = ((variant % 4) + 4) % 4;
+  const setback = v % 2 === 1;
+  lobby(B, box, y0, ph, r, true, null);
+  const trim = tone(wall, -0.28);
+  const rail = v < 2 ? '#a9cde3' : FRAME;
+  const sections: [Box, number, number][] = setback
+    ? [
+        [inset(box, 0.08), yA, y0 + Math.round((H * 0.68) / FLOOR) * FLOOR],
+        [inset(box, 0.42), y0 + Math.round((H * 0.68) / FLOOR) * FLOOR, yTop],
+      ]
+    : [[inset(box, 0.12), yA, yTop]];
+  sections.forEach(([sb, ya, yb], si) => {
+    const nf = Math.round((yb - ya) / FLOOR);
+    S.box(sb.x0, ya, sb.z0, sb.x1 - sb.x0, yb - ya, sb.z1 - sb.z0, wall);
+    for (const fc of ['+z', '+x'] as Face[]) {
+      const len = faceLen(fc, sb);
+      const n = Math.max(2, Math.round(len * (DETAIL === 0 ? 1.4 : 1.8)));
+      const cols = windows(B, fc, sb, ya, nf, r, { perTile: DETAIL === 0 ? 1.4 : 1.8, litShare: 0.75, w: 0.22, sill: false, tall: (f, i) => (i + f) % 2 === 0 || v % 2 === 0 });
+      for (let f = 0; f < nf; f++) {
+        const yy = ya + f * FLOOR + 0.02;
+        if (v % 2 === 0) towerBalcony(B, fc, sb, len / 2, yy, len - 0.08, rail);
+        else for (let i = 0; i < n; i++) if ((i + f) % 2 === 0) towerBalcony(B, fc, sb, cols[i]!, yy, Math.min(0.42, len / n - 0.04), rail);
+        if (DETAIL > 1 && r() < 0.25) fadd(S, 'ico0', fc, sb, cols[Math.floor(r() * n)]!, 0.1, yy + 0.07, 0.1, 0.1, 0.1, '#5fae4b');
+      }
+      // corner pilasters frame the facade
+      fadd(S, 'box', fc, sb, 0.04, 0.02, (ya + yb) / 2, 0.08, yb - ya, 0.05, trim);
+    }
+    S.box(sb.x0 - 0.04, yb - 0.04, sb.z0 - 0.04, sb.x1 - sb.x0 + 0.08, 0.08, sb.z1 - sb.z0 + 0.08, tone(wall, 0.4));
+    if (setback && si === 0) {
+      // planted terrace on the setback
+      parapet(B.glass, sb, yb + 0.04, '#cfe8f5', 0.16, 0.03);
+      if (DETAIL > 0) {
+        const inner = sections[1]![0];
+        for (let k = 0; k < 3; k++) tree(S, inner.x1 + 0.17, sb.z0 + 0.5 + k * 0.75, yb + 0.04, k === 1 ? 'oak' : 'bush', variant + k, 0.45);
+        for (let k = 0; k < 2; k++) tree(S, sb.x0 + 0.6 + k * 0.8, inner.z1 + 0.17, yb + 0.04, 'bush', variant + k + 4, 0.45);
+      }
+    }
+  });
+  const top = sections[sections.length - 1]!;
+  roofTerrace(B, top[0], yTop + 0.04, v === 0 || v === 3 ? 'pool' : 'garden', variant);
+}
+
+/** Modern two-storey villa on a 3×3 lot: house at the back, pool deck in front, hedge and garden. */
+function villa(B: Batch, box: Box, y0: number, variant: number, wall: THREE.Color, r: () => number) {
+  const S = B.solid;
+  const winter = SEASON === 'winter';
+  const flat = variant % 2 === 0;
+  const X = (u: number) => box.x0 + u;
+  const Z = (u: number) => box.z0 + u;
+  const lz = box.x1 - box.x0;
+  const fh = FLOOR * 1.15;
+  const wood = '#a8744a';
+  const roofC = ROOFS[(variant + 3) % ROOFS.length]!;
+  // lot: lawn, deck, paths
+  S.box(box.x0 - 0.1, y0, box.z0 - 0.1, lz + 0.2, 0.02, lz + 0.2, winter ? SNOW : '#8fcf66');
+  const main: Box = { x0: X(0), z0: Z(0), x1: X(lz), z1: Z(1.25) };
+  const wing: Box = { x0: X(0), z0: Z(1.25), x1: X(1.05), z1: Z(1.95) };
+  const upper: Box = flat ? { x0: X(0.35), z0: Z(0), x1: X(lz), z1: Z(1.45) } : { x0: X(0), z0: Z(0), x1: X(lz), z1: Z(1.25) };
+  S.box(main.x0, y0, main.z0, main.x1 - main.x0, fh, main.z1 - main.z0, wall);
+  S.box(wing.x0, y0, wing.z0, wing.x1 - wing.x0, fh, wing.z1 - wing.z0, wall);
+  const y1 = y0 + fh;
+  S.box(upper.x0, y1, upper.z0, upper.x1 - upper.x0, fh, upper.z1 - upper.z0, flat ? tone(wall, 0.15) : wall);
+  // floor-to-ceiling windows: lit at night, thin dark frames
+  const bigWin = (fc: Face, b: Box, ya: number, u0: number, u1: number, n: number) => {
+    const w = (u1 - u0) / n;
+    for (let i = 0; i < n; i++) {
+      const key = r();
+      faceRect(mark(B, key, 1.3), fc, b, u0 + i * w + 0.02, u0 + (i + 1) * w - 0.02, ya + 0.04, ya + fh - 0.06, key < 0.35 ? GLASS_DARK : '#6f95b8');
+    }
+    faceRect(S, fc, b, u0 - 0.02, u1 + 0.02, ya + 0.02, ya + 0.045, DARK, 0.016);
+    faceRect(S, fc, b, u0 - 0.02, u1 + 0.02, ya + fh - 0.065, ya + fh - 0.04, DARK, 0.016);
+  };
+  // ground floor: living room glazing toward the pool, entrance in the wing
+  bigWin('+z', main, y0, 1.2, lz - 0.15, 3);
+  bigWin('+x', main, y0, 0.15, 1.1, 2);
+  bigWin('+x', wing, y0, 0.12, 0.6, 1);
+  door(B, '+z', wing, 0.55, y0 + 0.02, pick(DOORS, variant + 2));
+  fadd(glowOn(B, 1.3), 'box', '+z', wing, 0.85, 0.02, y0 + FLOOR * 0.62, 0.04, 0.06, 0.04, '#ffd89a');
+  pool(B, '+z', wing, 0.55, 0.45, 0.7, '#ffb866');
+  // upper floor
+  bigWin('+z', upper, y1, 0.2, faceLen('+z', upper) - 0.2, flat ? 4 : 3);
+  bigWin('+x', upper, y1, 0.15, faceLen('+x', upper) - 0.15, 3);
+  if (flat) {
+    // cantilevered upper box with wood cladding, thin roof slabs with overhang
+    faceRect(S, '+z', upper, 0, 0.18, y1, y1 + fh, wood, 0.014);
+    faceRect(S, '+x', upper, faceLen('+x', upper) - 0.12, faceLen('+x', upper), y1, y1 + fh, wood, 0.014);
+    const slab = (b: Box, y: number) => S.box(b.x0 - 0.08, y, b.z0 - 0.08, b.x1 - b.x0 + 0.16, 0.06, b.z1 - b.z0 + 0.16, '#f4f4f2');
+    slab(upper, y1 + fh);
+    slab(wing, y1);
+    S.box(main.x0 - 0.04, y1 - 0.03, main.z0 - 0.04, upper.x0 - main.x0 + 0.04, 0.05, main.z1 - main.z0 + 0.08, '#f4f4f2');
+    parapet(S, inset(upper, -0.08), y1 + fh + 0.06, '#e6e6e2', 0.05, 0.04);
+    if (DETAIL > 0) {
+      // roof terrace on the wing with a planter, glass rail
+      parapet(B.glass, wing, y1 + 0.06, '#cfe8f5', 0.16, 0.025);
+      if (!winter) tree(S, wing.x0 + 0.3, wing.z1 - 0.25, y1 + 0.06, 'bush', variant, 0.5);
+      for (let k = 0; k < 4; k++) S.add('box', upper.x0 + 0.5 + k * 0.32, y1 + fh + 0.1, upper.z0 + 0.4, 0.26, 0.02, 0.2, '#2c4370', 0, -0.35);
+    }
+  } else {
+    gable(S, upper, y1 + fh, 0.55, roofC, wall);
+    gable(S, wing, y1, 0.4, roofC, wall);
+    // stone base and a chimney
+    faceRect(S, '+z', main, 0, 1.15, y0, y0 + fh, '#cbbfae', 0.01);
+    S.box(X(0.45), y1 + fh + 0.2, Z(0.2), 0.16, 0.6, 0.16, '#9a8c7a');
+    S.box(X(0.43), y1 + fh + 0.8, Z(0.18), 0.2, 0.04, 0.2, winter ? SNOW : '#5e5248');
+    // balcony over the living room
+    if (DETAIL > 0) {
+      S.box(X(1.3), y1, Z(1.25), lz - 1.4, 0.04, 0.3, '#f1efe9');
+      B.glass.box(X(1.3), y1 + 0.04, Z(1.52), lz - 1.4, 0.15, 0.02, '#cfe8f5');
+    }
+  }
+  // pool deck with the pool, loungers, umbrella
+  const dx0 = X(1.12);
+  const dz0 = Z(1.3);
+  S.box(dx0, y0 + 0.02, dz0, box.x1 + 0.05 - dx0, 0.04, box.z1 + 0.05 - dz0, winter ? '#e9eef2' : DECK);
+  const px0 = X(1.3);
+  const pz0 = Z(1.62);
+  const pw = lz - 1.45;
+  const pd = 0.62;
+  S.box(px0 - 0.05, y0 + 0.06, pz0 - 0.05, pw + 0.1, 0.02, pd + 0.1, '#f2f2ee');
+  if (winter) S.box(px0, y0 + 0.06, pz0, pw, 0.035, pd, '#5a86b5');
+  else {
+    poolWater(B, px0, pz0, pw, pd, y0 + 0.084);
+    B.pools?.push([px0 + pw / 2, pz0 + pd / 2, 1.0, '#7fe0ff']);
+  }
+  if (DETAIL > 0 && !winter) {
+    for (let k = 0; k < 2; k++) {
+      const lxp = px0 + 0.12 + k * 0.38;
+      S.box(lxp, y0 + 0.08, pz0 + pd + 0.12, 0.16, 0.03, 0.3, '#f6f6f6');
+      S.add('box', lxp + 0.08, y0 + 0.13, pz0 + pd + 0.12, 0.16, 0.03, 0.12, '#f6f6f6', 0, -0.6);
+      if (DETAIL > 1) S.box(lxp + 0.02, y0 + 0.11, pz0 + pd + 0.2, 0.12, 0.012, 0.18, pick(['#2fb3a3', '#f2c94c', '#e9455a'], variant + k));
+    }
+    S.add('cyl6', box.x1 - 0.2, y0 + 0.3, box.z1 - 0.25, 0.025, 0.56, 0.025, '#e8e2d6');
+    S.add('cone8', box.x1 - 0.2, y0 + 0.58, box.z1 - 0.25, 0.55, 0.14, 0.55, pick(['#f6f2ea', '#2fb3a3', '#e9455a', '#f2c94c'], variant));
+  }
+  // garden in front of the wing: path, hedge on the street edges, a tree, garden lights
+  S.box(wing.x0 + 0.42, y0 + 0.02, wing.z1, 0.26, 0.015, box.z1 + 0.1 - wing.z1, '#ddd4c4');
+  const hedge = winter ? '#e3eaf0' : '#3f8f48';
+  S.box(box.x0 - 0.08, y0, box.z1 - 0.02, 0.48, 0.24, 0.14, hedge);
+  S.box(box.x0 + 0.72, y0, box.z1 - 0.02, 0.36, 0.24, 0.14, hedge);
+  S.box(box.x0 - 0.08, y0, box.z0 - 0.08, 0.14, 0.24, box.z1 - box.z0 + 0.06, hedge);
+  if (DETAIL > 0) {
+    S.box(box.x1 - 0.06, y0, box.z0 - 0.08, 0.14, 0.24, 1.3, hedge);
+    tree(S, box.x0 + 0.2, box.z1 - 0.35, y0, winter ? 'pine' : 'oak', variant + 1, 0.7);
+    for (const z of [wing.z1 + 0.2, wing.z1 + 0.55]) {
+      S.box(wing.x0 + 0.33, y0, z, 0.04, 0.14, 0.04, DARK);
+      glowOn(B, 1.3).box(wing.x0 + 0.325, y0 + 0.14, z - 0.005, 0.05, 0.03, 0.05, '#ffe2a8');
+    }
+  }
+}
+
+/** Ferris wheel: an A-frame with a slowly turning wheel (spinner) of pods with rim lights, booth and queue. */
+function ferrisWheel(B: Batch, box: Box, y0: number, variant: number, pal: readonly string[]) {
+  const S = B.solid;
+  const [cx, cz] = centre(box);
+  const winter = SEASON === 'winter';
+  const R = 1.72;
+  const podR = R + 0.24;
+  const hubY = y0 + podR + 0.38;
+  const yaw = Math.PI / 4 - 0.25;
+  const nx = Math.sin(yaw);
+  const nz = Math.cos(yaw);
+  const ux = Math.cos(yaw);
+  const uz = -Math.sin(yaw);
+  // paved plaza and boarding platform
+  S.box(box.x0, y0, box.z0, box.x1 - box.x0, 0.03, box.z1 - box.z0, winter ? '#e7ecf0' : '#e2d6c0');
+  S.add('box', cx, y0 + 0.06, cz, 1.0, 0.07, 1.1, '#cfc4b2', yaw);
+  // A-frames on both sides of the wheel, braced, and the axle
+  const leg = '#f1f3f6';
+  for (const s of [-1, 1]) {
+    const ax = cx + nx * s * 0.46;
+    const az = cz + nz * s * 0.46;
+    for (const k of [-1, 1]) {
+      beam(S, ax + ux * k * 1.25 + nx * s * 0.25, y0, az + uz * k * 1.25 + nz * s * 0.25, ax, hubY, az, 0.1, leg);
+      S.box(ax + ux * k * 1.25 + nx * s * 0.25 - 0.1, y0, az + uz * k * 1.25 + nz * s * 0.25 - 0.1, 0.2, 0.08, 0.2, '#b9b2a6');
+    }
+    const by = y0 + (hubY - y0) * 0.45;
+    const sp = 1.25 * 0.55;
+    beam(S, ax + ux * sp + nx * s * 0.14, by, az + uz * sp + nz * s * 0.14, ax - ux * sp + nx * s * 0.14, by, az - uz * sp + nz * s * 0.14, 0.06, leg);
+  }
+  beam(S, cx - nx * 0.6, hubY, cz - nz * 0.6, cx + nx * 0.6, hubY, cz + nz * 0.6, 0.16, '#9aa3ad', 'cyl8');
+  warnLight(B, cx + nx * 0.6, hubY + 0.1, cz + nz * 0.6, 0.07);
+  // the wheel (local: in the XY plane, turning about z)
+  const W = new Builder();
+  const WL = new LitBuilder().mark(0, -1.5);
+  const rim = pal[variant % pal.length]!;
+  const ns = DETAIL === 0 ? 16 : DETAIL === 1 ? 20 : 24;
+  for (const zz of [-0.16, 0.16]) {
+    for (let i = 0; i < ns; i++) {
+      const a0 = (i / ns) * Math.PI * 2;
+      const a1 = ((i + 1) / ns) * Math.PI * 2;
+      beam(W, R * Math.cos(a0), R * Math.sin(a0), zz, R * Math.cos(a1), R * Math.sin(a1), zz, 0.07, rim);
+      if (DETAIL > 1 && i % 2 === 0) {
+        const r2 = R * 0.56;
+        const b0 = (i / ns) * Math.PI * 2;
+        const b1 = ((i + 2) / ns) * Math.PI * 2;
+        beam(W, r2 * Math.cos(b0), r2 * Math.sin(b0), zz, r2 * Math.cos(b1), r2 * Math.sin(b1), zz, 0.04, STEEL);
+      }
+    }
+    // spokes: white steel by day, glowing lines at night
+    WL.mark(0, -0.55);
+    for (let i = 0; i < ns / 2; i++) {
+      const a = (i / (ns / 2)) * Math.PI * 2 + (zz > 0 ? Math.PI / ns : 0);
+      beam(WL, 0, 0, zz * 0.5, R * Math.cos(a), R * Math.sin(a), zz, 0.035, '#f4f1ea');
+    }
+    WL.mark(0, -1.5);
+  }
+  W.add('cyl12', 0, 0, 0, 0.42, 0.42, 0.42, '#d9dee4', 0, Math.PI / 2);
+  W.add('cyl12', 0, 0, 0, 0.26, 0.5, 0.26, rim, 0, Math.PI / 2);
+  // pods: round cabins with a window band (round, so turning with the wheel still reads right)
+  const pods = DETAIL === 0 ? 10 : 12;
+  for (let i = 0; i < pods; i++) {
+    const a = (i / pods) * Math.PI * 2;
+    const c = Math.cos(a);
+    const sn = Math.sin(a);
+    beam(W, R * c, R * sn, 0, (podR - 0.12) * c, (podR - 0.12) * sn, 0, 0.04, STEEL);
+    const pc = pal[(i + variant) % pal.length]!;
+    W.add('cyl8', podR * c, podR * sn, 0, 0.34, 0.34, 0.34, pc, 0, Math.PI / 2);
+    W.add('cyl8', podR * c, podR * sn, 0, 0.36, 0.14, 0.36, '#2b3d52', 0, Math.PI / 2);
+    WL.add('octa', podR * c, podR * sn, 0.18, 0.07, 0.07, 0.04, '#fff1c4');
+  }
+  // rim lights, alternating warm white and the wheel colour
+  const nb = DETAIL === 0 ? 18 : 30;
+  for (const zz of [-0.2, 0.2]) {
+    if (DETAIL === 0 && zz < 0) continue;
+    for (let i = 0; i < nb; i++) {
+      const a = ((i + 0.5) / nb) * Math.PI * 2;
+      WL.add('octa', (R + 0.04) * Math.cos(a), (R + 0.04) * Math.sin(a), zz, 0.12, 0.12, 0.07, i % 3 ? '#fff1c4' : tone(rim, 0.35));
+    }
+  }
+  WL.add('octa', 0, 0, 0.27, 0.3, 0.3, 0.05, '#ffe08a');
+  B.spinners?.push({ geo: W, lit: WL, x: cx, y: hubY, z: cz, axis: 'z', speed: 0.11, yaw });
+  // ticket booth with a striped roof and a glowing sign, queue rails
+  const bb: Box = { x0: box.x1 - 0.75, z0: box.z1 - 0.62, x1: box.x1 - 0.2, z1: box.z1 - 0.2 };
+  S.box(bb.x0, y0, bb.z0, 0.55, 0.42, 0.42, '#f6f2ea');
+  mark(B, r0(variant), 1.8);
+  faceRect(B.lit, '+z', bb, 0.1, 0.45, y0 + 0.16, y0 + 0.34, '#5b7d9e');
+  const roofB = { x0: bb.x0 - 0.06, z0: bb.z0 - 0.06, x1: bb.x1 + 0.06, z1: bb.z1 + 0.06 };
+  for (let k = 0; k < 5; k++) S.box(roofB.x0 + k * 0.134, y0 + 0.42, roofB.z0, 0.134, 0.06, roofB.z1 - roofB.z0, k % 2 ? '#f6f2ea' : pal[0]!);
+  signBoard(B, '+x', bb, 0.21, y0 + 0.62, 0.36, 0.14, pal[1 % pal.length]!, 'ring', -0.2);
+  if (DETAIL > 0) {
+    const qz = box.z1 - 0.95;
+    for (let k = 0; k < 3; k++) S.box(box.x1 - 1.6 + k * 0.5, y0, qz, 0.03, 0.2, 0.03, '#3a3f4a');
+    S.box(box.x1 - 1.6, y0 + 0.18, qz, 1.03, 0.025, 0.03, pal[0]!);
+    lamp(B, box.x0 + 0.25, box.z1 - 0.25, y0, 0);
+    lamp(B, box.x1 - 0.25, box.z0 + 0.25, y0, Math.PI / 2);
+    bench(S, box.x0 + 0.95, box.z1 - 0.2, y0, true);
+    bench(S, box.x1 - 0.2, box.z0 + 1.0, y0, false);
+    for (const [px, pz] of [[box.x0 + 1.6, box.z1 - 0.25], [box.x1 - 0.25, box.z0 + 1.65], [box.x0 + 0.3, box.z0 + 0.3]] as const) {
+      S.box(px - 0.17, y0, pz - 0.17, 0.34, 0.14, 0.34, '#b9b2a6');
+      if (!winter) tree(S, px, pz, y0 + 0.14, 'flowers', variant);
+      tree(S, px, pz, y0 + 0.14, 'bush', variant + 2, 0.5);
+    }
+  }
+  B.pools?.push([cx, cz, 1.9, '#ffd59a'], [bb.x0 + 0.2, bb.z1 + 0.3, 0.8, '#ffc27a']);
+}
+const r0 = (v: number) => ((v * 0.618034) % 1) + 0.001;
+
+/** Carousel: a turning platform with poles and horses under a striped conical roof with valance bulbs. */
+function carousel(B: Batch, box: Box, y0: number, variant: number, pal: readonly string[]) {
+  const S = B.solid;
+  const [cx, cz] = centre(box);
+  const winter = SEASON === 'winter';
+  const R = Math.min(box.x1 - box.x0, box.z1 - box.z0) / 2;
+  S.add('cyl12', cx, y0 + 0.04, cz, R * 2, 0.08, R * 2, '#d8cfc0');
+  S.add('cyl12', cx, y0 + 0.09, cz, R * 1.9, 0.02, R * 1.9, '#c5baa8');
+  const G = new Builder();
+  const GL = new LitBuilder().mark(0, -1.4);
+  const a1 = pal[variant % pal.length]!;
+  const a2 = pal[(variant + 1) % pal.length]!;
+  const pr = R * 0.9;
+  G.add('cyl12', 0, 0.03, 0, pr * 2, 0.06, pr * 2, '#f1e6d2');
+  G.add('cyl12', 0, 0.035, 0, pr * 2 + 0.02, 0.04, pr * 2 + 0.02, a2);
+  G.add('cyl8', 0, 0.5, 0, 0.3, 0.9, 0.3, '#f5d58a');
+  G.add('cyl8', 0, 0.5, 0, 0.32, 0.5, 0.32, a1);
+  const gold = '#d9b24c';
+  const nh = DETAIL === 0 ? 6 : 8;
+  const horse = ['#f8f4ec', '#6b4a35', '#f2e3c4', '#3a3f4a'];
+  for (let i = 0; i < nh; i++) {
+    const a = (i / nh) * Math.PI * 2;
+    const hr = pr * 0.68;
+    const px = Math.cos(a) * hr;
+    const pz = Math.sin(a) * hr;
+    const tx = -Math.sin(a);
+    const tz = Math.cos(a);
+    const ry = -a - Math.PI / 2;
+    const hy = 0.36 + (i % 2) * 0.07;
+    G.add('cyl6', px, 0.48, pz, 0.025, 0.86, 0.025, gold);
+    const hc = horse[(i + variant) % horse.length]!;
+    G.add('box', px, hy, pz, 0.24, 0.09, 0.07, hc, ry);
+    G.add('box', px + tx * 0.11, hy + 0.08, pz + tz * 0.11, 0.06, 0.13, 0.05, hc, ry, 0, -0.5);
+    G.add('box', px + tx * 0.15, hy + 0.14, pz + tz * 0.15, 0.1, 0.05, 0.05, hc, ry);
+    G.add('box', px, hy + 0.055, pz, 0.1, 0.02, 0.08, i % 2 ? a1 : a2, ry);
+    if (DETAIL > 1) {
+      G.add('box', px + tx * 0.08, hy - 0.08, pz + tz * 0.08, 0.03, 0.12, 0.05, hc, ry, 0, 0.45);
+      G.add('box', px - tx * 0.08, hy - 0.08, pz - tz * 0.08, 0.03, 0.12, 0.05, hc, ry, 0, -0.45);
+      G.add('box', px - tx * 0.14, hy + 0.01, pz - tz * 0.14, 0.06, 0.03, 0.03, '#3a2a20', ry, 0, 0.6);
+    }
+  }
+  // striped conical roof: one triangle per segment + a dark underside, a valance with bulbs, a finial
+  const ry0 = 0.92;
+  const rr = R * 1.02;
+  const apex = [0, ry0 + 0.48, 0];
+  const nseg = 12;
+  for (let i = 0; i < nseg; i++) {
+    const t0 = (i / nseg) * Math.PI * 2;
+    const t1 = ((i + 1) / nseg) * Math.PI * 2;
+    const p0 = [Math.cos(t0) * rr, ry0, Math.sin(t0) * rr];
+    const p1 = [Math.cos(t1) * rr, ry0, Math.sin(t1) * rr];
+    let c: THREE.Color | string = i % 2 ? '#f8f4ec' : a1;
+    if (winter && i % 2) c = SNOW;
+    G.tri(p1, p0, apex, c);
+    G.tri(p0, p1, [0, ry0, 0], '#5a4a52');
+    const tm = (t0 + t1) / 2;
+    G.add('box', Math.cos(tm) * rr, ry0 - 0.05, Math.sin(tm) * rr, rr * 0.52, 0.11, 0.02, i % 2 ? a2 : '#f8f4ec', -tm - Math.PI / 2);
+    GL.add('octa', Math.cos(t0) * rr * 1.01, ry0 - 0.1, Math.sin(t0) * rr * 1.01, 0.08, 0.08, 0.08, i % 2 ? '#ffe9b0' : '#fff6e0');
+    if (DETAIL > 0) {
+      GL.add('octa', Math.cos(tm) * rr * 1.01, ry0 - 0.1, Math.sin(tm) * rr * 1.01, 0.07, 0.07, 0.07, '#ffd27a');
+      GL.add('octa', Math.cos(tm) * rr * 0.72, ry0 + 0.15, Math.sin(tm) * rr * 0.72, 0.06, 0.06, 0.06, '#ffd27a');
+    }
+  }
+  G.add('cyl8', 0, ry0 + 0.52, 0, 0.06, 0.1, 0.06, gold);
+  G.add('octa', 0, ry0 + 0.62, 0, 0.1, 0.16, 0.1, gold);
+  GL.add('box', 0, ry0 - 0.02, 0, 0.3, 0.02, 0.3, '#fff1d6');
+  B.spinners?.push({ geo: G, lit: GL, x: cx, y: y0 + 0.1, z: cz, axis: 'y', speed: 0.55 });
+  B.pools?.push([cx, cz, R * 1.6, '#ffcf8a']);
+}
+
+/**
+ * Roller coaster on a 5×4 lot: a closed Catmull-Rom track (lift hill, drop, vertical loop, camel hill) on support
+ * columns, a station with a train, and chasing lights on the loop and lift hill. Static.
+ */
+function coaster(B: Batch, bx: number, bz: number, box: Box, y0: number, variant: number, pal: readonly string[]) {
+  const S = B.solid;
+  const winter = SEASON === 'winter';
+  const railC = pal[variant % pal.length]!;
+  const P = (x: number, y: number, z: number) => new Vector3(bx + x, y0 + y, bz + z);
+  const loop: Vector3[] = [];
+  const lc = { x: 3.1, y: 0.5 + 0.72, r: 0.72 };
+  for (let k = 1; k < 8; k++) {
+    const f = (k / 8) * Math.PI * 2;
+    loop.push(P(lc.x + lc.r * Math.sin(f), lc.y - lc.r * Math.cos(f), 3.36 - (k / 8) * 0.34));
+  }
+  const pts = [
+    P(3.7, 0.55, 0.78),
+    P(2.6, 0.55, 0.78),
+    P(1.5, 0.6, 0.78),
+    P(0.72, 0.95, 1.2),
+    P(0.62, 1.85, 2.0),
+    P(0.72, 2.55, 2.75),
+    P(1.15, 2.5, 3.32),
+    P(1.85, 1.3, 3.4),
+    P(2.4, 0.5, 3.38),
+    P(3.1, 0.5, 3.36),
+    ...loop,
+    P(3.1, 0.5, 3.02),
+    P(3.8, 0.55, 3.0),
+    P(4.38, 0.95, 2.45),
+    P(4.42, 1.65, 1.75),
+    P(4.32, 0.95, 1.15),
+    P(4.25, 0.6, 0.85),
+  ];
+  const curve = new CatmullRomCurve3(pts, true, 'centripetal');
+  const N = DETAIL === 0 ? 64 : DETAIL === 1 ? 84 : 100;
+  const sp = curve.getSpacedPoints(N);
+  const T: Vector3[] = [];
+  const L: Vector3[] = [];
+  const U: Vector3[] = [];
+  let prevL: Vector3 | null = null;
+  for (let i = 0; i < N; i++) {
+    const t = sp[(i + 1) % N]!.clone().sub(sp[i]!).normalize();
+    const h = Math.hypot(t.x, t.z);
+    let l: Vector3 = h > 0.3 || !prevL ? new Vector3(-t.z, 0, t.x).normalize() : prevL.clone();
+    if (prevL && l.dot(prevL) < 0) l = l.negate();
+    prevL = l;
+    T.push(t);
+    L.push(l);
+    U.push(new Vector3().crossVectors(l, t).normalize());
+  }
+  const spine = tone(railC, -0.35);
+  const inLoop = (p: Vector3) => p.x - bx > 2.2 && p.x - bx < 4.0 && p.z - bz > 2.9 && p.y - y0 > 0.62;
+  for (let i = 0; i < N; i++) {
+    const j = (i + 1) % N;
+    const a = sp[i]!;
+    const b = sp[j]!;
+    for (const s of [-0.085, 0.085]) beam(S, a.x + L[i]!.x * s, a.y + L[i]!.y * s, a.z + L[i]!.z * s, b.x + L[j]!.x * s, b.y + L[j]!.y * s, b.z + L[j]!.z * s, 0.035, railC);
+    if (DETAIL > 1) beam(S, a.x - U[i]!.x * 0.07, a.y - U[i]!.y * 0.07, a.z - U[i]!.z * 0.07, b.x - U[j]!.x * 0.07, b.y - U[j]!.y * 0.07, b.z - U[j]!.z * 0.07, 0.05, spine);
+    if (i % 2 === 0) beam(S, a.x - L[i]!.x * 0.1 - U[i]!.x * 0.03, a.y - L[i]!.y * 0.1 - U[i]!.y * 0.03, a.z - L[i]!.z * 0.1 - U[i]!.z * 0.03, a.x + L[i]!.x * 0.1 - U[i]!.x * 0.03, a.y + L[i]!.y * 0.1 - U[i]!.y * 0.03, a.z + L[i]!.z * 0.1 - U[i]!.z * 0.03, 0.025, '#5a606a');
+    // supports: a column under the track (an A-pair under high track), none inside the loop
+    if (i % 3 === 0 && !inLoop(a) && a.y - y0 > 0.3) {
+      const top = a.y - 0.1;
+      S.box(a.x - 0.03, y0, a.z - 0.03, 0.06, top - y0, 0.06, '#eef0f2');
+      if (a.y - y0 > 1.3 && DETAIL > 0 && i % 6 === 0) for (const s of [-1, 1]) beam(S, a.x + L[i]!.x * s * 0.3, y0, a.z + L[i]!.z * s * 0.3, a.x, a.y - 0.6, a.z, 0.04, '#eef0f2');
+      S.box(a.x - 0.07, y0, a.z - 0.07, 0.14, 0.05, 0.14, '#b9b2a6');
+    }
+    // chasing lights on the loop and the lift hill
+    if (i % (DETAIL === 0 ? 6 : 3) === 1 && (inLoop(a) || a.y - y0 > 0.8)) for (const sd of [-0.12, 0.12]) glowOn(B, 1.5).add('octa', a.x + L[i]!.x * sd, a.y + L[i]!.y * sd, a.z + L[i]!.z * sd, 0.09, 0.09, 0.09, (i / 3) % 2 < 1 ? '#fff1c4' : tone(railC, 0.3));
+  }
+  // loop legs
+  for (const s of [-1, 1]) beam(S, bx + lc.x + s * 0.55, y0, bz + 3.15, bx + lc.x + s * lc.r * 0.9, lc.y - 0.15, bz + 3.2, 0.06, '#eef0f2');
+  // station: platform, posts, striped roof with a glowing sign, stairs; the train waits at the platform
+  const st: Box = { x0: bx + 1.55, z0: bz + 0.25, x1: bx + 3.75, z1: bz + 1.3 };
+  S.box(st.x0, y0, bz + 0.92, st.x1 - st.x0, 0.42, 0.36, '#cfc4b2');
+  S.box(st.x0, y0, st.z0, st.x1 - st.x0, 0.42, 0.36, '#cfc4b2');
+  S.box(st.x0 + 0.8, y0, bz + 1.28, 0.5, 0.14, 0.22, '#b9b2a6');
+  S.box(st.x0 + 0.8, y0, bz + 1.5, 0.5, 0.07, 0.2, '#b9b2a6');
+  const ry = y0 + 1.15;
+  for (const x of [st.x0 + 0.05, (st.x0 + st.x1) / 2, st.x1 - 0.1]) for (const z of [st.z0 + 0.05, st.z1 - 0.1]) S.box(x, y0 + 0.42, z, 0.05, ry - y0 - 0.42, 0.05, '#f1f3f6');
+  const sw = (st.x1 - st.x0 + 0.2) / 8;
+  for (let k = 0; k < 8; k++) S.box(st.x0 - 0.1 + k * sw, ry, st.z0 - 0.08, sw, 0.07, st.z1 - st.z0 + 0.16, winter ? SNOW : k % 2 ? '#f6f2ea' : pal[(variant + 2) % pal.length]!);
+  glowOn(B, 1).box(st.x0 + 0.2, ry - 0.01, st.z0 + 0.2, st.x1 - st.x0 - 0.4, 0.01, st.z1 - st.z0 - 0.4, '#fff1d6');
+  signBoard(B, '+z', { x0: st.x0, z0: st.z0 - 0.08, x1: st.x1, z1: st.z1 + 0.08 }, (st.x1 - st.x0) / 2, ry + 0.24, 1.2, 0.26, railC, 'ring', -0.15);
+  for (const s of [-1, 1]) S.box(bx + (st.x0 - bx + st.x1 - bx) / 2 + s * 0.42 - 0.015, ry + 0.07, st.z1 - 0.05, 0.03, 0.1, 0.03, DARK);
+  // trains: one at the station, one at the top of the lift hill
+  const car = (i: number, front: boolean, riders: boolean) => {
+    const p = sp[i]!;
+    const t = T[i]!;
+    const u = U[i]!;
+    const yaw2 = Math.atan2(-t.z, t.x);
+    const pitch = Math.asin(Math.max(-1, Math.min(1, t.y)));
+    const c = p.clone().addScaledVector(u, 0.1);
+    S.add('box', c.x, c.y, c.z, 0.26, 0.1, 0.22, pal[(variant + 1) % pal.length]!, yaw2, 0, pitch);
+    S.add('box', c.x - t.x * 0.06 + u.x * 0.08, c.y - t.y * 0.06 + u.y * 0.08, c.z - t.z * 0.06 + u.z * 0.08, 0.05, 0.08, 0.2, '#2a2f38', yaw2, 0, pitch);
+    if (front) S.add('box', c.x + t.x * 0.14, c.y + t.y * 0.14, c.z + t.z * 0.14, 0.06, 0.08, 0.2, '#f2c94c', yaw2, 0, pitch);
+    if (riders && DETAIL > 0)
+      for (const s of [-0.05, 0.05]) {
+        const q = c.clone().addScaledVector(u, 0.12).addScaledVector(L[i]!, s);
+        S.add('ico0', q.x, q.y, q.z, 0.07, 0.08, 0.07, s < 0 ? '#e0b48a' : '#a8714a');
+      }
+  };
+  const near = (x: number, y: number, z: number) => {
+    let best = 0;
+    let bd = 1e9;
+    for (let i = 0; i < N; i++) {
+      const d = sp[i]!.distanceToSquared(new Vector3(bx + x, y0 + y, bz + z));
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    return best;
+  };
+  const step = Math.max(1, Math.round(0.3 / (curve.getLength() / N)));
+  const i0 = near(2.1, 0.55, 0.78);
+  for (let k = 0; k < 4; k++) car((i0 + k * step) % N, k === 0, k > 0 && k < 3);
+  const i1 = near(0.7, 2.5, 2.8);
+  for (let k = 0; k < 3; k++) car((i1 - k * step + N) % N, k === 0, true);
+  // queue rails and lamps
+  if (DETAIL > 0) {
+    for (let k = 0; k < 3; k++) S.box(st.x0 + 1.5 + k * 0.4, y0, bz + 1.6, 0.03, 0.2, 0.03, '#3a3f4a');
+    S.box(st.x0 + 1.5, y0 + 0.18, bz + 1.6, 0.83, 0.025, 0.03, railC);
+    lamp(B, box.x1 - 0.2, box.z1 - 0.2, y0, Math.PI);
+  }
+  B.pools?.push([(st.x0 + st.x1) / 2, st.z1 + 0.35, 1.3, '#ffd59a'], [bx + lc.x, bz + 3.2, 1.2, tone(railC, 0.3).getStyle()]);
 }
 
 // ---------------- vehicles ----------------

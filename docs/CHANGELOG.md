@@ -2,6 +2,13 @@
 
 ## Unreleased
 ### Added
+- 3D models for the city-fill landmarks (visual only, `game/three/models.ts`): skyscrapers in four silhouettes
+  (setbacks, crown + spire, twisting slabs, lit crown + helipad) with glass curtain walls, lobbies and red warning
+  lights; residential sky towers with balcony bands and a rooftop pool or garden; modern villas with a pool, deck and
+  hedges; a ferris wheel and a carousel that turn slowly (`Batch.spinners`, one extra mesh each, animated by the world
+  without allocations); a roller coaster with a lift hill, a vertical loop, a station and two trains. Night lights
+  (rim bulbs, glowing spokes, valance bulbs, chasing lights, pool glow), winter variants (pool covers, snow), all in
+  the asset catalog with extra variants.
 - City fill (migration 0013): 7 empty lot blocks of Nova City are built up: two downtown blocks and two more of
   skyscrapers (`skyscraper` offices — a workplace for designers, accountants, programmers and managers — and
   `sky_residence` homes), two villa streets (`villa`, buyable homes), an amusement park (`ferris_wheel`,

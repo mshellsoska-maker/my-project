@@ -57,6 +57,18 @@ function Section({ title, children, cols = 3 }: { title: string; children: React
 
 const NATURE = ['oak', 'pine', 'snowpine', 'palm', 'bush', 'flowers', 'rock', 'cactus', 'streettree'];
 const SEASONS: Season[] = ['spring', 'summer', 'autumn', 'winter'];
+/** Extra silhouettes of the landmark types (variant 0 of every type is in the main list). */
+const LANDMARK_VARIANTS: [string, number, Season][] = [
+  ['skyscraper', 1, 'summer'],
+  ['skyscraper', 2, 'summer'],
+  ['skyscraper', 3, 'summer'],
+  ['sky_residence', 1, 'summer'],
+  ['sky_residence', 2, 'summer'],
+  ['sky_residence', 3, 'winter'],
+  ['villa', 1, 'summer'],
+  ['villa', 0, 'winter'],
+  ['carousel', 1, 'winter'],
+];
 
 function vehicleThumb(kind: 'car' | 'van' | 'bus', c: number) {
   return () => {
@@ -95,6 +107,15 @@ export function CatalogScreen() {
       <Section title={t('catalog.buildings')}>
         {BUILDINGS.map((b) => (
           <Thumb key={b.id} k={`b:${b.id}`} label={nameOf(b.id)} sub={b.style} make={batchThumb(b.id, (B) => building(B, b.id, 0, 1, false, 0, 0), 'summer')} />
+        ))}
+        {LANDMARK_VARIANTS.map(([id, v, season]) => (
+          <Thumb
+            key={`${id}:${v}:${season}`}
+            k={`bv:${id}:${v}:${season}`}
+            label={nameOf(id)}
+            sub={season === 'winter' ? `v${v} · ${t('catalog.winter')}` : `v${v}`}
+            make={batchThumb(`bv:${id}:${v}:${season}`, (B) => building(B, id, v, 1, false, 0, 0), season)}
+          />
         ))}
         <Thumb k="b:construction" label={t('catalog.construction')} make={batchThumb('c', (B) => building(B, 'apartment', 0, 1, true, 0, 0), 'summer')} />
       </Section>

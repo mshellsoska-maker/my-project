@@ -81,6 +81,27 @@ export interface ChunkMeta {
   walks: [number, number][];
   /** Bus stops: the road lane tile line (y for roads along X, x for roads along Y) and the bus's stop position. */
   stops: { axis: 'x' | 'y'; line: number; at: number }[];
+  /** Rotating parts (ferris wheels, carousels): own meshes with `userData.spin = { axis, speed, phase }`, turned by the world each frame. */
+  spinners: THREE.Object3D[];
+}
+
+/** One mesh per spinner (solid, with its bulbs as a child mesh on the night-glow material). */
+export function spinnerMeshes(B: Batch, solid: THREE.Material, lit: THREE.Material, shadows: boolean): THREE.Object3D[] {
+  const out: THREE.Object3D[] = [];
+  for (const s of B.spinners ?? []) {
+    const g = s.geo.geometry();
+    if (!g) continue;
+    const mesh = new THREE.Mesh(g, solid);
+    mesh.castShadow = mesh.receiveShadow = shadows;
+    mesh.position.set(s.x, s.y, s.z);
+    mesh.rotation.order = 'YXZ';
+    mesh.rotation.y = s.yaw ?? 0;
+    mesh.userData.spin = { axis: s.axis, speed: s.speed, phase: (Math.abs(s.x * 1.7 + s.z * 2.3) % 6.283) };
+    const lg = s.lit?.geometry();
+    if (lg) mesh.add(new THREE.Mesh(lg, lit));
+    out.push(mesh);
+  }
+  return out;
 }
 
 /**
@@ -125,7 +146,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   // static, never rotated: faces turned away from the fixed camera are dropped (geo.ts); the solid
   // material casts shadows from both sides, so the shadow map still gets every silhouette
   ground.cull = B.lit.cull = B.glass.cull = B.water.cull = B.solid.cull = true;
-  const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [], stops: [] };
+  const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [], stops: [], spinners: [] };
   const tileAt = (lx: number, ly: number) => (lx < 0 || ly < 0 || lx >= CHUNK_SIZE || ly >= CHUNK_SIZE ? -1 : gen.tiles[ly * CHUNK_SIZE + lx]!);
   const occupied = new Set<number>();
   for (const b of d.buildings) for (let x = b.x; x < b.x + b.w; x++) for (let y = b.y; y < b.y + b.d; y++) occupied.add(hash2(x, y));
@@ -316,6 +337,11 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   add(B.water.geometry(), M.water, false, true, 1);
   add(B.glass.geometry(), M.glass, false, false, 2);
   add(street.sig?.geometry() ?? null, signalMaterial(), false, false);
+  // rotating parts are separate meshes (never culled, they turn); the world animates them (World3D.frame)
+  for (const m of spinnerMeshes(B, M.solid, M.lit, opts.shadows)) {
+    meta.group.add(m);
+    meta.spinners.push(m);
+  }
   const gg = glowGeometry([...glow, ...(B.pools ?? [])]);
   if (gg) add(gg, M.glow, false, false, 3);
   return meta;

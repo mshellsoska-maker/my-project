@@ -136,3 +136,31 @@ two densest (city hall plaza 26,26 and the 42,10 block). Main-pass triangles / d
 
 All three tiers are inside the 150k / 60-call budgets again. (three.js does not add the shadow pass to
 `renderer.info`; it renders the same reduced geometry.)
+
+## Landmarks: skyscrapers, villas, rides (2026-12-04)
+- Baked into each chunk's existing solid / lit / glass batches (camera-facing culling applies), except the turning
+  parts: every ferris wheel and carousel adds **one spinner mesh** (solid material, with its bulbs as a child mesh on
+  the lit material), i.e. +2 draw calls per ride. Spinner geometry is not culled (it turns). `World3D` sets each
+  spinner's rotation from the frame time once per frame (a loop over a short list, no allocations); spinner
+  geometries are disposed with their chunk.
+- Triangles per model with the real builders and culling (`facadeDetail` Low 0 / Medium 1 / High 2; spinner
+  triangles after the `+`). For comparison: business_tower 434 / 510 / 528, cottage 139 / 249 / 369.
+
+  | Model | Low | Medium | High |
+  |---|---|---|---|
+  | skyscraper v0 setbacks | 446 | 882 | 1002 |
+  | skyscraper v1 crown + spire | 386 | 816 | 816 |
+  | skyscraper v2 twisting slabs | 892 | 1274 | 1274 |
+  | skyscraper v3 lit crown + helipad | 592 | 1048 | 1048 |
+  | sky_residence v0–v3 | 522–862 | 916–1784 | 976–1924 |
+  | villa (flat / gable) | 164 / 168 | 382 / 330 | 394 / 342 |
+  | ferris_wheel | 160 + 1664 | 606 + 2312 | 606 + 2744 |
+  | carousel | 52 + 908 | 52 + 1244 | 52 + 1532 |
+  | roller_coaster | 1492 | 2162 | 3090 |
+
+  Buildings of the densest new chunk (1:1: two downtown blocks + the amusement park, 22 buildings) cost 12.6k /
+  20.4k / 23.2k triangles in total.
+- Measured in the browser (SwiftShader, Pixel 7 viewport, summer 13:00, default zoom, 6 samples after loading) at
+  the new districts — downtown 61,58 · 57,42 · 74,57, park 42,57, villas 9,57 — main-pass triangles / draw calls:
+  Low 77–102k / 22–36, Medium 103–113k / 30–52, High 113–125k / 34–47 (budgets 150k / 60). A first version measured up to 178k on High; balconies on towers were slimmed (slab +
+  rail), bulbs became octahedra, track segments and the coaster spine / inner wheel rings are tier-dependent.

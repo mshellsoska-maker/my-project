@@ -192,7 +192,7 @@ export function novaSystemBuildings(): SystemBuildingSeed[] {
     for (const [type, ox, oy] of b.buildings) {
       const def = getBuilding(type);
       if (!def) throw new Error(`Nova layout references unknown building ${type}`);
-      out.push({ id, type, x: x0 + ox, y: y0 + oy, w: def.w, d: def.d, variant: (id * 7) % 4, phase: b.phase ?? 1 });
+      out.push({ id, type, x: x0 + ox, y: y0 + oy, w: def.w, d: def.d, variant: (id * 7) % 4, phase: (b.phase ?? 1) as 1 | 2 });
       id++;
     }
   }

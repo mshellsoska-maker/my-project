@@ -54,6 +54,17 @@ export function batchObject(B: Batch): THREE.Object3D {
   add(B.lit, c.lit);
   add(B.water, c.water);
   add(B.glass, c.glass);
+  for (const sp of B.spinners ?? []) {
+    const sg = new THREE.Group();
+    sg.position.set(sp.x, sp.y, sp.z);
+    sg.rotation.order = 'YXZ';
+    sg.rotation.y = sp.yaw ?? 0;
+    const geo = sp.geo.geometry();
+    if (geo) sg.add(new THREE.Mesh(geo, c.solid));
+    const lg = sp.lit?.geometry();
+    if (lg) sg.add(new THREE.Mesh(lg, c.lit));
+    g.add(sg);
+  }
   return g;
 }
 
