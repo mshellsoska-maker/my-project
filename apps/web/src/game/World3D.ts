@@ -47,6 +47,29 @@ const ELEV = Math.atan(1 / Math.SQRT2);
 const AZIM = THREE.MathUtils.degToRad(45);
 const CAM_DIST = 120;
 
+/**
+ * X-ray silhouettes: players (you in cyan, others in violet) stay visible behind tall buildings. A ghost copy of
+ * each body part draws only where something nearer already covers it (depthFunc GreaterDepth), additively, before
+ * the character itself (renderOrder), so the character never tints itself.
+ */
+const ghostMat = (color: string) =>
+  new THREE.MeshBasicMaterial({ color, blending: THREE.AdditiveBlending, opacity: 0.55, depthWrite: false, depthFunc: THREE.GreaterDepth, fog: false });
+const GHOST_ME = ghostMat('#22d3ee');
+const GHOST_OTHER = ghostMat('#8b5cf6');
+const GHOST_PARTS = (ch: Character) => [ch.body, ch.legL, ch.legR, ch.armL, ch.armR];
+function addGhost(ch: Character, mat: THREE.Material) {
+  for (const m of GHOST_PARTS(ch)) {
+    m.renderOrder = 6;
+    const g = new THREE.Mesh(m.geometry, mat);
+    g.renderOrder = 5;
+    g.userData.ghost = true;
+    m.add(g);
+  }
+}
+function syncGhost(ch: Character) {
+  for (const m of GHOST_PARTS(ch)) for (const g of m.children) if (g.userData.ghost) (g as THREE.Mesh).geometry = m.geometry;
+}
+
 interface Mover {
   obj: THREE.Object3D;
   ch?: Character;
@@ -983,9 +1006,13 @@ export class World3D {
   // ---------------------------------------------------------------- players
   private ensurePlayer(id: string, name: string, look: Appearance, isMe: boolean): PlayerView {
     let pv = isMe ? this.me : this.players.get(id);
-    if (pv) restyle(pv.ch, look);
+    if (pv) {
+      restyle(pv.ch, look);
+      syncGhost(pv.ch);
+    }
     if (!pv) {
       const ch = makeCharacter(look, this.charMat, this.shadows);
+      addGhost(ch, isMe ? GHOST_ME : GHOST_OTHER);
       ch.root.scale.setScalar(1.12);
       this.scene.add(ch.root);
       const label = document.createElement('div');

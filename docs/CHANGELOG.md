@@ -2,6 +2,8 @@
 
 ## Unreleased
 ### Added
+- Players stay visible behind tall buildings: an x-ray silhouette (you in cyan, others in violet) is drawn only
+  where something nearer covers the character (depth test GREATER, additive, no extra draw call when visible).
 - 3D models for the city-fill landmarks (visual only, `game/three/models.ts`): skyscrapers in four silhouettes
   (setbacks, crown + spire, twisting slabs, lit crown + helipad) with glass curtain walls, lobbies and red warning
   lights; residential sky towers with balcony bands and a rooftop pool or garden; modern villas with a pool, deck and
