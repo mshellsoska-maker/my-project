@@ -18,6 +18,8 @@ export const HOME_OFFERS: Readonly<Record<string, HomeOffer>> = {
   house_sys: { kind: 'house', price: 9_000, units: 1 },
   apartment_sys: { kind: 'apartment', price: 4_000, units: 24 },
   tower_res: { kind: 'apartment', price: 6_500, units: 40 },
+  villa: { kind: 'house', price: 22_000, units: 1 },
+  sky_residence: { kind: 'apartment', price: 12_000, units: 60 },
 };
 
 /** Player-built homes (owned with the building). */

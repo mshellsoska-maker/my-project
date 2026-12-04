@@ -58,7 +58,9 @@ Day lasts 2 real hours by default; weather is deterministic per region and time.
 ### Nova City size and the map
 Nova City is 8×8 street blocks (128×128 tiles, chunks −1…2): the original centre (bank, Job Center, City Hall,
 market) and 48 districts around it — housing, shopping streets, an office quarter, industry, farms, parks, a bus
-station and 11 blocks of plots for sale. The camera streams only the chunks around it, so a bigger city costs no
+station, a downtown of skyscrapers, villa streets, an amusement park (ferris wheel, roller coaster, carousels) and
+4 blocks of plots for sale (the other 7 lot blocks were built up by the city in 0013; plots outside Nova City are
+sold in developed territories). The camera streams only the chunks around it, so a bigger city costs no
 frame time. A minimap (top right on the World tab) shows the city as the camera sees it, with you and the camera's
 view; tapping it opens the city map: drag, zoom, tap a place to fly the camera there.
 

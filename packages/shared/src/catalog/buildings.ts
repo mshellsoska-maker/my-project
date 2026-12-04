@@ -26,7 +26,11 @@ export type BuildingStyle =
   | 'market'
   | 'garden'
   | 'fountain'
-  | 'statue';
+  | 'statue'
+  | 'skyscraper'
+  | 'ferris'
+  | 'carousel'
+  | 'coaster';
 
 export interface Cost {
   pc: number;
@@ -144,6 +148,13 @@ export const BUILDINGS: BuildingDef[] = [
   sys('apartment_sys', 'residential', 'apartment', 3, 3, 6, BRICK, { housing: 24 }),
   sys('tower_res', 'residential', 'tower', 3, 3, 9, WARM, { housing: 40 }),
   sys('house_sys', 'residential', 'house', 2, 2, 1, WARM, { housing: 4 }),
+  // city fill (migration 0013): downtown skyscrapers, villas and the amusement park on former empty lots
+  sys('skyscraper', 'commercial', 'skyscraper', 3, 3, 22, GLASS),
+  sys('sky_residence', 'residential', 'skyscraper', 3, 3, 18, ['#e9e4da', '#d8dde3', '#c9d6e2', '#e6d9c8'], { housing: 60 }),
+  sys('villa', 'residential', 'cottage', 3, 3, 2, ['#f6f1e7', '#f3e1c7', '#e8eef2', '#f2dccf'], { housing: 6 }),
+  sys('ferris_wheel', 'park', 'ferris', 4, 4, 0, ['#e9455a', '#3aa0e8', '#f5b82e']),
+  sys('carousel', 'park', 'carousel', 2, 2, 0, ['#e9455a', '#8f5bd6', '#f08a3c', '#2fb3a3']),
+  sys('roller_coaster', 'park', 'coaster', 5, 4, 0, ['#e9455a', '#2f7de1', '#f5b82e']),
 
   // ---- Player-buildable ----
   player('house', 'residential', 'house', 2, 2, 1, 1, { pc: 2500, items: { planks: 15, stone_blocks: 10 } }, 180, WARM, { housing: 4 }),

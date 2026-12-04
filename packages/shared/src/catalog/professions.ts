@@ -41,12 +41,12 @@ export const PROFESSIONS: ProfessionDef[] = [
   { id: 'driver', task: 'deliver', skill: 'logistics', basePay: 160, minLevel: 2, workplaces: ['bus_station'] },
   { id: 'mechanic', task: 'assemble', skill: 'production', basePay: 175, minLevel: 3, workplaces: ['factory', 'car_dealer', 'metalworks'], theme: 'car' },
   { id: 'logistician', task: 'load', skill: 'logistics', basePay: 185, minLevel: 4, workplaces: ['warehouse', 'market', 'bus_station'] },
-  { id: 'designer', task: 'sequence', skill: 'architecture', basePay: 185, minLevel: 4, workplaces: ['community_center', 'business_tower', 'office', 'tailor'] },
-  { id: 'accountant', task: 'register', skill: 'management', basePay: 200, minLevel: 5, workplaces: ['bank', 'business_tower', 'office'], theme: 'office' },
-  { id: 'programmer', task: 'sequence', skill: 'entrepreneurship', basePay: 220, minLevel: 6, workplaces: ['business_tower', 'office'] },
+  { id: 'designer', task: 'sequence', skill: 'architecture', basePay: 185, minLevel: 4, workplaces: ['community_center', 'business_tower', 'skyscraper', 'office', 'tailor'] },
+  { id: 'accountant', task: 'register', skill: 'management', basePay: 200, minLevel: 5, workplaces: ['bank', 'business_tower', 'skyscraper', 'office'], theme: 'office' },
+  { id: 'programmer', task: 'sequence', skill: 'entrepreneurship', basePay: 220, minLevel: 6, workplaces: ['business_tower', 'skyscraper', 'office'] },
   { id: 'engineer', task: 'assemble', skill: 'production', basePay: 220, minLevel: 6, workplaces: ['factory', 'construction_center'], theme: 'machine' },
   { id: 'architect', task: 'sequence', skill: 'architecture', basePay: 240, minLevel: 7, workplaces: ['city_hall', 'construction_center'] },
-  { id: 'manager', task: 'schedule', skill: 'management', basePay: 250, minLevel: 8, workplaces: ['bank', 'business_tower', 'community_center'] },
+  { id: 'manager', task: 'schedule', skill: 'management', basePay: 250, minLevel: 8, workplaces: ['bank', 'business_tower', 'skyscraper', 'community_center'] },
   { id: 'project_manager', task: 'schedule', skill: 'urban_development', basePay: 280, minLevel: 10, workplaces: ['city_hall', 'construction_center'] },
 ];
 

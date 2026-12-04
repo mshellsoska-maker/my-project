@@ -607,6 +607,7 @@ const BY_STYLE: Partial<Record<BuildingStyle, () => InteriorDef>> = {
   bank,
   office: () => office(false),
   tower: () => office(true),
+  skyscraper: () => office(true),
   shop: () => shop('shop'),
   market: () => shop('market'),
   cafe: () => shop('cafe'),
@@ -622,7 +623,7 @@ const BY_STYLE: Partial<Record<BuildingStyle, () => InteriorDef>> = {
 };
 
 /** Residential towers are homes even though they share the tower look with offices. */
-const RESIDENTIAL_TOWER = new Set(['tower_res', 'tower_block']);
+const RESIDENTIAL_TOWER = new Set(['tower_res', 'tower_block', 'sky_residence']);
 
 const cache = new Map<string, InteriorDef | null>();
 

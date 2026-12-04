@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CHUNK_SIZE, Tile, WORLD_SEED, getBuilding } from '@parallel/shared';
 import { generateChunk, resolveTile, chunkLots } from './chunk';
-import { NOVA_BLOCKS, novaLots, novaSystemBuildings } from './nova';
+import { NOVA_BLOCKS, NOVA_FILL, NOVA_FILLED_LOTS, novaFillBuildings, novaLots, novaSystemBuildings } from './nova';
 import { gridCell, inNovaCity } from './layout';
 import { terrainAt } from './terrain';
 
@@ -49,8 +49,10 @@ describe('world generator', () => {
   });
   it('lots are on lot tiles, never overlapping', () => {
     const lots = novaLots();
-    expect(lots.length).toBe(99);
-    expect(novaLots(1).length).toBe(36);
+    // 11 lot blocks were put on sale (0002 + 0007); the city fill built up 7 of them (0013)
+    expect(novaLots(1).length + novaLots(2).length).toBe(99);
+    expect(lots.length).toBe(36);
+    expect(NOVA_FILLED_LOTS.length).toBe(63);
     const occ = new Set<string>();
     for (const l of lots)
       for (let y = l.y; y < l.y + 4; y++)
@@ -81,5 +83,22 @@ describe('world generator', () => {
         }
     }
     expect(novaLots(2).length).toBeGreaterThan(40);
+  });
+
+  it('the city fill builds up only former lot blocks, inside them, without overlaps', () => {
+    const lotBlocks = new Set(NOVA_BLOCKS.filter((b) => b.kind === 'lots').map((b) => `${b.bx},${b.by}`));
+    for (const b of NOVA_FILL) expect(lotBlocks.has(`${b.bx},${b.by}`), `${b.bx},${b.by}`).toBe(true);
+    const seen = new Set(novaSystemBuildings().flatMap((b) => Array.from({ length: b.w * b.d }, (_, i) => `${b.x + (i % b.w)},${b.y + Math.floor(i / b.w)}`)));
+    const fill = novaFillBuildings();
+    expect(fill.filter((b) => b.type === 'skyscraper' || b.type === 'sky_residence').length).toBeGreaterThanOrEqual(10);
+    expect(fill.some((b) => b.type === 'ferris_wheel')).toBe(true);
+    for (const b of fill)
+      for (let y = b.y; y < b.y + b.d; y++)
+        for (let x = b.x; x < b.x + b.w; x++) {
+          expect(gridCell(x, y), `${b.type}@${x},${y}`).toBe('block');
+          expect(resolveTile(WORLD_SEED, x, y, wild).tile, `${b.type}@${x},${y}`).not.toBe(Tile.LOT);
+          expect(seen.has(`${x},${y}`), `overlap ${b.type}@${x},${y}`).toBe(false);
+          seen.add(`${x},${y}`);
+        }
   });
 });

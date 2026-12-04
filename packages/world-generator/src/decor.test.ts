@@ -3,7 +3,7 @@ import { NOVA_CITY, Tile, WORLD_SEED, isWater } from '@parallel/shared';
 import { generateChunk, resolveTile } from './chunk';
 import { FLAT_DECOR, LINEAR_DECOR, blockDecor, chunkDecor, type DecorItem } from './decor';
 import { gridCell } from './layout';
-import { NOVA_BLOCKS, novaFootprint } from './nova';
+import { novaBlocksNow, novaFootprint } from './nova';
 
 const wild = () => 'wild' as const;
 const developed = () => 'developed' as const;
@@ -33,7 +33,7 @@ describe('block decor', () => {
   });
 
   it('decorates every built-up Nova block with a fair amount of props', () => {
-    for (const b of NOVA_BLOCKS) {
+    for (const b of novaBlocksNow()) {
       if (b.kind === 'lots' || b.kind === 'park') continue;
       const items = blockDecor(WORLD_SEED, b);
       const props = items.filter((i) => !FLAT_DECOR.has(i.kind) && !LINEAR_DECOR.has(i.kind));
@@ -79,7 +79,7 @@ describe('block decor', () => {
 
   it('marks every 4×4 lot (Nova lots blocks and developed land) and nothing in the wild', () => {
     const lots = novaChunks.flatMap(([cx, cy]) => chunkDecor(WORLD_SEED, cx, cy, wild).filter((i) => i.kind === 'lot'));
-    expect(lots.length).toBe(NOVA_BLOCKS.filter((b) => b.kind === 'lots').length * 9);
+    expect(lots.length).toBe(novaBlocksNow().filter((b) => b.kind === 'lots').length * 9);
     for (const l of lots) for (const [x, y] of tilesOf(l)) expect(resolveTile(WORLD_SEED, x, y, wild).tile).toBe(Tile.LOT);
     const dev = chunkDecor(WORLD_SEED, 6, 1, developed);
     expect(dev.length).toBeGreaterThan(0);

@@ -2,6 +2,11 @@
 
 ## Unreleased
 ### Added
+- City fill (migration 0013): 7 empty lot blocks of Nova City are built up: two downtown blocks and two more of
+  skyscrapers (`skyscraper` offices — a workplace for designers, accountants, programmers and managers — and
+  `sky_residence` homes), two villa streets (`villa`, buyable homes), an amusement park (`ferris_wheel`,
+  `roller_coaster`, `carousel`, cafe, fountains). 36 plots in 4 blocks stay on sale; lots players already own
+  are kept.
 - Performance: chunk geometry keeps only faces the fixed isometric camera can see (`Builder.cull`), the solid
   material casts shadows from both sides, and road tiles are merged into runs. 30–48% fewer triangles per chunk;
   default-zoom views measured 62–131k triangles on all tiers (budget 150k, was up to 251k). The world now passes

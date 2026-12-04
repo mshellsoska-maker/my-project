@@ -16,8 +16,8 @@ export interface NovaBlock {
   /** [buildingType, ox, oy] relative to the block interior origin. */
   buildings: [string, number, number][];
   pond?: { x: number; y: number; w: number; h: number };
-  /** 1 = original centre (0002), 2 = expansion districts (0007). */
-  phase?: 1 | 2;
+  /** 1 = original centre (0002), 2 = expansion districts (0007), 3 = city fill (0013). */
+  phase?: 1 | 2 | 3;
 }
 
 export const NOVA_BLOCKS: NovaBlock[] = [
@@ -119,6 +119,55 @@ function expansionBlocks(): NovaBlock[] {
 }
 NOVA_BLOCKS.push(...expansionBlocks());
 
+/**
+ * City fill (phase 3, migration 0013): most empty lot blocks become downtown skyscrapers, villas and an amusement
+ * park. Phases 1–2 above stay as they were (their ids and lots are fixed by migrations 0002 / 0007); these blocks
+ * override the lot blocks at the same position. Lots in them are withdrawn from sale unless a player owns one.
+ */
+const FILL: Record<string, Omit<NovaBlock, 'bx' | 'by' | 'phase'>[]> = {
+  k: [
+    { kind: 'commerce', ground: Tile.PLAZA, buildings: [['skyscraper', 1, 1], ['sky_residence', 7, 1], ['fountain_plaza', 4, 5], ['cafe', 10, 4], ['skyscraper', 1, 7], ['skyscraper', 7, 7]] },
+    { kind: 'commerce', ground: Tile.PLAZA, buildings: [['skyscraper', 1, 1], ['skyscraper', 5, 1], ['sky_residence', 9, 1], ['grocery', 1, 6], ['skyscraper', 5, 6], ['sky_residence', 9, 7], ['cafe', 1, 9]] },
+  ],
+  a: [{ kind: 'park', ground: Tile.PARK, buildings: [['ferris_wheel', 1, 1], ['roller_coaster', 6, 1], ['carousel', 2, 7], ['cafe', 6, 7], ['fountain_plaza', 9, 7], ['carousel', 5, 10]] }],
+  v: [{ kind: 'residential', ground: Tile.GRASS, buildings: [['villa', 1, 1], ['villa', 5, 1], ['villa', 9, 1], ['villa', 1, 5], ['garden', 5, 5], ['villa', 9, 5], ['villa', 1, 9], ['villa', 5, 9], ['villa', 9, 9]] }],
+};
+/** [bx, by, district, set] — lot blocks that get built up. Blocks (-1,0), (-2,3), (4,4) and (0,5) stay on sale. */
+const FILL_MAP: [number, number, keyof typeof FILL, number][] = [
+  [3, 2, 'k', 0],
+  [3, 3, 'k', 1],
+  [4, 3, 'k', 0],
+  [4, -1, 'k', 1],
+  [2, 3, 'a', 0],
+  [0, 3, 'v', 0],
+  [-1, -1, 'v', 0],
+];
+export const NOVA_FILL: NovaBlock[] = FILL_MAP.map(([bx, by, k, i]) => ({ bx, by, ...FILL[k]![i]!, phase: 3 as const }));
+
+export interface FillBuildingSeed {
+  type: string;
+  x: number;
+  y: number;
+  w: number;
+  d: number;
+  variant: number;
+}
+/** Buildings of the city fill (no fixed ids: migration 0013 lets the database number them). */
+export function novaFillBuildings(): FillBuildingSeed[] {
+  return NOVA_FILL.flatMap((b) =>
+    b.buildings.map(([type, ox, oy], k) => {
+      const def = getBuilding(type);
+      if (!def) throw new Error(`Nova fill references unknown building ${type}`);
+      const x = b.bx * GRID_PERIOD + BLOCK_START + ox;
+      const y = b.by * GRID_PERIOD + BLOCK_START + oy;
+      return { type, x, y, w: def.w, d: def.d, variant: (((x * 31 + y * 17 + k) % 4) + 4) % 4 };
+    }),
+  );
+}
+const filled = (bx: number, by: number) => NOVA_FILL.some((b) => b.bx === bx && b.by === by);
+/** Lot blocks that were built up by the city fill. */
+export const NOVA_FILLED_LOTS = NOVA_FILL.flatMap((b) => lotsOfBlock(b.bx, b.by));
+
 export interface SystemBuildingSeed {
   id: number;
   type: string;
@@ -151,9 +200,12 @@ export function novaSystemBuildings(): SystemBuildingSeed[] {
   return out;
 }
 
-/** Lots (4×4) offered for sale in Nova City (block coordinates are relative to the original centre). */
+/**
+ * Lots (4×4) of Nova City's lot blocks. With a phase: the lots that phase's migration put on sale (history, fixed).
+ * Without: the lots on the map now (blocks built up by the city fill excluded).
+ */
 export function novaLots(phase?: 1 | 2): { x: number; y: number }[] {
-  return NOVA_BLOCKS.filter((b) => b.kind === 'lots' && (phase === undefined || (b.phase ?? 1) === phase)).flatMap((b) => lotsOfBlock(b.bx, b.by));
+  return NOVA_BLOCKS.filter((b) => b.kind === 'lots' && (phase === undefined ? !filled(b.bx, b.by) : (b.phase ?? 1) === phase)).flatMap((b) => lotsOfBlock(b.bx, b.by));
 }
 
 let footprint: Uint8Array | null = null;
@@ -162,14 +214,20 @@ export function novaFootprint(): Uint8Array {
   if (footprint) return footprint;
   const n = NOVA_CITY.size;
   footprint = new Uint8Array(n * n);
-  for (const s of novaSystemBuildings())
+  for (const s of [...novaSystemBuildings(), ...novaFillBuildings()])
     for (let y = s.y; y < s.y + s.d; y++) for (let x = s.x; x < s.x + s.w; x++) footprint[(y - NOVA_CITY.originY) * n + (x - NOVA_CITY.originX)] = 1;
   return footprint;
+}
+
+/** The blocks of Nova City as they stand now: phases 1–2 with the lot blocks the city fill built up replaced. */
+export function novaBlocksNow(): NovaBlock[] {
+  return [...NOVA_BLOCKS.filter((b) => !filled(b.bx, b.by)), ...NOVA_FILL];
 }
 
 /** Block definition for an interior tile of Nova City. */
 let blockIndex: Map<string, NovaBlock> | null = null;
 export function novaBlockAt(x: number, y: number): NovaBlock | undefined {
-  blockIndex ??= new Map(NOVA_BLOCKS.map((b) => [`${b.bx},${b.by}`, b]));
+  // later entries win: the city fill overrides the lot blocks it builds up
+  blockIndex ??= new Map([...NOVA_BLOCKS, ...NOVA_FILL].map((b) => [`${b.bx},${b.by}`, b]));
   return blockIndex.get(`${Math.floor(x / GRID_PERIOD)},${Math.floor(y / GRID_PERIOD)}`);
 }

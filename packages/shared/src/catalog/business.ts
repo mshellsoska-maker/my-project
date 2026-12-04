@@ -17,6 +17,7 @@ export const BUSINESS_PRICES: Readonly<Record<string, number>> = {
   car_dealer: 40_000,
   factory: 45_000,
   business_tower: 120_000,
+  skyscraper: 250_000,
 };
 
 const WORKPLACE_TYPES = new Set(PROFESSIONS.flatMap((p) => p.workplaces));

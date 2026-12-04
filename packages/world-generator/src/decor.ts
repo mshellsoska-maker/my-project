@@ -10,7 +10,7 @@
 import { Rng, hash32 } from '@parallel/game-engine';
 import { BLOCK_SIZE, BLOCK_START, CHUNK_SIZE, GRID_PERIOD, getBuilding } from '@parallel/shared';
 import { chunkLots, generateChunk, isNovaChunk, type StatusLookup, type WorldObject } from './chunk';
-import { NOVA_BLOCKS, type NovaBlock } from './nova';
+import { novaBlocksNow, type NovaBlock } from './nova';
 
 export type DecorKind =
   // ground-level (flat) items
@@ -687,7 +687,7 @@ export function chunkDecor(seed: number, cx: number, cy: number, status: StatusL
   if (st !== 'developed') return [];
   const out: DecorItem[] = [];
   if (nova) {
-    novaIndex ??= new Map(NOVA_BLOCKS.map((b) => [`${b.bx},${b.by}`, b]));
+    novaIndex ??= new Map(novaBlocksNow().map((b) => [`${b.bx},${b.by}`, b]));
     const objs = new Set((objects ?? generateChunk(seed, cx, cy, status).objects).map((o) => objKey(o.x, o.y)));
     const per = CHUNK_SIZE / GRID_PERIOD;
     for (let j = 0; j < per; j++)
