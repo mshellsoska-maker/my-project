@@ -43,6 +43,8 @@ export interface AppVariables {
   user: UserRow | null;
   isAdmin: boolean;
   adminRole: string | null;
+  /** In-process call into this API (the bot's admin panel reuses the admin endpoints with their checks). */
+  internal: (req: Request) => Promise<Response>;
 }
 
 export type AppEnv = { Bindings: Env; Variables: AppVariables };

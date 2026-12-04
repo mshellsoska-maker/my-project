@@ -70,3 +70,14 @@ immutable audit logs and ranking snapshots (DB triggers). See DATABASE.md.
 
 ## Reporting
 Report vulnerabilities privately to the project owner; do not open public issues with exploit details.
+
+## Admin panel in the Telegram bot
+- Only updates with the webhook secret header are processed; admin commands and buttons work only in private chats
+  and only for accounts with a role in `admin_roles` (looked up by Telegram id on every update). Players get no
+  answer at all, so the panel is not discoverable.
+- Buttons carry no authority: every tap is re-checked. The bot calls the regular admin API in-process with an admin
+  session token signed for that one call (2 min TTL, never sent to Telegram or logged), so role areas
+  (e.g. moderators cannot grant or change flags), owner-only grants and money flags, validation and the immutable
+  audit log apply unchanged.
+- Grants are idempotent per tap (callback id / message id as the key); turning on `monetization` or `real_prizes`
+  and banning need a second confirmation tap.

@@ -13,7 +13,13 @@ Every response carries `X-Server-Time` (ms) so the client can sync its clock.
 - **Validation:** all bodies are parsed with zod schemas from `packages/shared/src/schemas.ts`.
 - **Rate limits:** per-user in-memory limits on hot endpoints (best effort per isolate) plus daily DB counters
   for anything that grants points or money.
-- **Admin:** `/admin/*` needs an admin token (`POST /auth/admin { code }`, code from the bot's `/admin` command).
+- **Admin:** `/admin/*` needs an admin token (`POST /auth/admin { code }`, code from the bot: `/admin` → "Код для веб-админки").
+- **Admin in the bot** (`apps/api/src/routes/botadmin.ts`): staff (a role in `admin_roles`, looked up by Telegram id;
+  others get silence) use `/admin` (inline menu: overview, maintenance on/off, flags, reports, self grants for the
+  owner, web admin code), `/p name|ID` (player card with grant / ban buttons), `/grant ID amount [reason]`,
+  `/ban ID reason`, `/unban ID`, `/maint on|off`. Each action calls the admin endpoints below in-process with a
+  2-minute admin token minted for that call, so role areas, owner-only rules, idempotency (the callback id is the
+  key) and the audit log are the same as in the web panel. The webhook asks for `callback_query` updates.
   Access is by role → areas (`owner` all; `admin`, `moderator`, `economy` subsets). Every admin read of player
   data and every mutation is written to the append-only audit log.
 

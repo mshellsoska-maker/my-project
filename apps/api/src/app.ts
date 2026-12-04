@@ -47,6 +47,7 @@ export function createApp(opts: AppOptions = {}) {
   api.use('*', async (c, next) => {
     c.set('db', c.env.DB);
     c.set('now', clock());
+    c.set('internal', async (req: Request) => app.fetch(req, c.env));
     const s = await loadSettings(c.env.DB, c.var.now);
     c.set('cfg', s.cfg);
     c.set('flags', s.flags);

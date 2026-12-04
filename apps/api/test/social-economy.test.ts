@@ -203,6 +203,9 @@ describe('bot & admin', () => {
     const admin = await w.player(999, 'Owner');
     void admin;
     await hook('/admin');
+    expect(String(sent.at(-1)!.text)).toContain('админка');
+    // the web admin code comes from the menu button
+    await w.req('POST', '/telegram/webhook', { update_id: 7, callback_query: { id: 'cb-code-0001', from: { id: 999 }, message: { message_id: 5, chat: { id: 999, type: 'private' } }, data: 'ad:code' } }, undefined, { 'x-telegram-bot-api-secret-token': 'whsecret' });
     const code = /<code>([^<]+)<\/code>/.exec(String(sent.at(-1)!.text))![1]!;
     const s = await w.req('POST', '/auth/admin', { code });
     expect(s.status).toBe(200);
@@ -226,12 +229,13 @@ describe('bot setup', () => {
     const w = makeWorld();
     const calls: { method: string; body: Record<string, unknown> }[] = [];
     let current = '';
+    let updates: unknown = undefined;
     setTgFetch(async (url, init) => {
       const method = url.split('/').pop()!;
       const body = JSON.parse(String(init.body)) as Record<string, unknown>;
       calls.push({ method, body });
-      if (method === 'setWebhook') current = String(body.url);
-      return new Response(JSON.stringify({ ok: true, result: method === 'getWebhookInfo' ? { url: current } : true }));
+      if (method === 'setWebhook') [current, updates] = [String(body.url), body.allowed_updates];
+      return new Response(JSON.stringify({ ok: true, result: method === 'getWebhookInfo' ? { url: current, allowed_updates: updates } : true }));
     });
     // no WEBAPP_URL: cron leaves the bot alone
     await runCron(w.env, w.clock.now);
@@ -241,6 +245,7 @@ describe('bot setup', () => {
     const hook = calls.find((x) => x.method === 'setWebhook')!;
     expect(hook.body.url).toBe('https://game.example.dev/api/v1/telegram/webhook');
     expect(hook.body.secret_token).toBe('whsecret');
+    expect(hook.body.allowed_updates).toContain('callback_query');
     expect(calls.some((x) => x.method === 'setChatMenuButton')).toBe(true);
     // already configured: only the cheap check runs
     const n = calls.length;
@@ -249,7 +254,8 @@ describe('bot setup', () => {
     // admin action: owner only, audited
     await w.player(999, 'Owner');
     await w.req('POST', '/telegram/webhook', { update_id: 77, message: { message_id: 1, chat: { id: 999, type: 'private' }, from: { id: 999 }, text: '/admin' } }, undefined, { 'x-telegram-bot-api-secret-token': 'whsecret' });
-    const code = /<code>([^<]+)<\/code>/.exec(String(calls.at(-1)!.body.text))![1]!;
+    await w.req('POST', '/telegram/webhook', { update_id: 78, callback_query: { id: 'cb-code-0002', from: { id: 999 }, message: { message_id: 5, chat: { id: 999, type: 'private' } }, data: 'ad:code' } }, undefined, { 'x-telegram-bot-api-secret-token': 'whsecret' });
+    const code = /<code>([^<]+)<\/code>/.exec(String(calls.filter((x) => x.method === 'sendMessage').at(-1)!.body.text))![1]!;
     const s = await w.req('POST', '/auth/admin', { code });
     const r = await w.req('POST', '/admin/telegram/setup', {}, s.body.token);
     expect(r.status).toBe(200);

@@ -2,6 +2,10 @@
 
 ## Unreleased
 ### Added
+- Admin panel right in the Telegram bot: `/admin` opens an inline menu (overview, maintenance on/off in one tap,
+  feature flags, open reports, owner's self grants, web admin code); `/p` finds a player and shows a card with
+  grant and ban buttons; `/grant`, `/ban`, `/unban`, `/maint on|off`. Same roles, checks and audit as the web panel;
+  staff see the admin commands in the bot menu.
 - Seller missions (Mission Engine, Update 3.0 phase 1–2): a seller shift in a shop is a short mission of 2–3 steps
   at real stations inside the building — scan at the till (price book for damaged barcodes), take payment (card or
   cash, change in the fewest notes), check a delivery in storage, take boxes from the rack and carry one in your

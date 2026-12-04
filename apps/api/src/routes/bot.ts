@@ -2,9 +2,10 @@
 import { Hono } from 'hono';
 import { periodFor, seasonFor } from '@parallel/shared';
 import type { AppEnv, Env } from '../env';
-import { randomToken, safeEqual, sha256Hex } from '../lib/auth';
+import { safeEqual } from '../lib/auth';
 import { escapeHtml, miniAppLink, tg } from '../lib/telegram';
 import { fulfilPayment, type SuccessfulPayment } from '../services/payments';
+import { handleAdminCallback, handleAdminCommand, type TgCallback } from './botadmin';
 import type { Db } from '@parallel/database';
 
 export const bot = new Hono<AppEnv>();
@@ -18,6 +19,7 @@ interface Update {
   update_id: number;
   message?: { message_id: number; chat: { id: number; type: string }; from?: TgUser; text?: string; successful_payment?: SuccessfulPayment };
   pre_checkout_query?: { id: string; from: TgUser; currency: string; total_amount: number; invoice_payload: string };
+  callback_query?: TgCallback;
 }
 
 const T = {
@@ -113,16 +115,6 @@ async function handleCommand(env: Env, db: Db, now: number, msg: NonNullable<Upd
       await reply(env, chat, `🌟 <b>${s.id}</b> · ${s.slug.replace(/-/g, ' ')}\n${l === 'ru' ? 'Осталось дней' : 'Days left'}: ${days}`, { reply_markup: playButton(env, l, 'season') });
       return;
     }
-    case '/admin': {
-      const u = await userByTg(db, from.id);
-      if (!u) return;
-      const role = await db.prepare('SELECT role FROM admin_roles WHERE user_id = ?').bind(u.id).first<{ role: string }>();
-      if (!role) return; // silent for non-admins
-      const code = randomToken(24);
-      await db.prepare('INSERT INTO admin_login_codes (code_hash, user_id, expires_at) VALUES (?, ?, ?)').bind(await sha256Hex(code), u.id, now + 10 * 60_000).run();
-      await reply(env, chat, `Admin login code (10 min, single use):\n<code>${code}</code>`);
-      return;
-    }
     default:
       if (cmd.startsWith('/')) await reply(env, chat, T[l].help);
   }
@@ -155,6 +147,11 @@ bot.post('/webhook', async (c) => {
     await fulfilPayment(db, now, upd.update_id, upd.message.from.id, upd.message.successful_payment);
     return c.json({ ok: true });
   }
-  if (upd.message) await handleCommand(c.env, db, now, upd.message);
+  if (upd.callback_query) {
+    await handleAdminCallback(c, upd.callback_query);
+    return c.json({ ok: true });
+  }
+  // staff commands (admin panel in the bot) first; players never see them
+  if (upd.message && !(await handleAdminCommand(c, upd.message))) await handleCommand(c.env, db, now, upd.message);
   return c.json({ ok: true });
 });
