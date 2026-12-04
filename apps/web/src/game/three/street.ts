@@ -528,20 +528,17 @@ export function streetFurniture(ctx: StreetCtx, kind: StreetKind, x: number, z: 
   }
 }
 
-/** Catalog preview of one street item on a patch of sidewalk (road toward +x). */
+/** Catalog preview of one street item on its sidewalk tile (road toward +x). */
 export function streetPreview(kind: StreetKind, season: Season = 'summer') {
   return (B: Batch) => {
-    const g = B.solid;
     const y = 0.07;
     if (kind === 'signal') {
-      sidewalkTile(g, -0.5, -0.5, y, ROAD_PX | ROAD_PZ, season, 12345);
-      g.flat(0.5, -0.5, 1.5, 1.5, 0, '#4b515c');
-      g.flat(-0.5, 0.5, 0.5, 1.5, 0, '#4b515c');
+      sidewalkTile(B.solid, -0.5, -0.5, y, ROAD_PX | ROAD_PZ, season, 12345);
       streetFurniture({ B, sig: null, season }, kind, -0.5, -0.5, y, 0, 0, 0, 0);
       return;
     }
-    for (let k = -1; k <= 1; k++) sidewalkTile(g, -0.5, k - 0.5, y, ROAD_PX, season, 777 + k * 31);
-    if (kind === 'parking' || kind === 'busstop') g.flat(0.5, -1.5, 1.5, 1.5, 0, '#4b515c');
-    streetFurniture({ B, sig: null, season }, kind, -0.5, -0.5, y, 1, 0, kind === 'newsbox' ? 0 : kind === 'parking' ? 2 : 1, 1);
+    sidewalkTile(B.solid, -0.5, -0.5, y, ROAD_PX, season, 777);
+    if (kind === 'parking' || kind === 'busstop') B.solid.flat(0.5, -0.5, 1, 0.5, 0, '#4b515c');
+    streetFurniture({ B, sig: null, season }, kind, -0.5, -0.5, y, 1, 0, kind === 'newsbox' ? 0 : kind === 'parking' ? 2 : 1, kind === 'bikerack' ? 3 : 1);
   };
 }
