@@ -60,7 +60,17 @@ export const T = {
 };
 export type Template = keyof typeof T;
 
+/**
+ * Face culling for static world geometry. The world camera never turns (true isometric, looking from +x +y +z),
+ * so faces that point away from it are never seen: dropping them while baking saves ~30–40% of the triangles.
+ * Materials of such geometry cast shadows from both sides (`shadowSide: DoubleSide`), so silhouettes stay whole.
+ */
+const VIEW = new THREE.Vector3(1, 1, 1).normalize();
+const hidden = (n: THREE.Vector3) => n.dot(VIEW) < -1e-3;
+
 export class Builder {
+  /** Drop faces turned away from the world camera. Only for geometry baked in place and never rotated afterwards. */
+  cull = false;
   pos: number[] = [];
   nor: number[] = [];
   col: number[] = [];
@@ -84,6 +94,10 @@ export class Builder {
     const p = g.attributes.position!;
     const n = g.attributes.normal!;
     for (let i = 0; i < p.count; i++) {
+      if (this.cull && i % 3 === 0 && hidden(tmpN.fromBufferAttribute(n, i).applyMatrix3(normalM).normalize())) {
+        i += 2;
+        continue;
+      }
       tmpV.fromBufferAttribute(p, i).applyMatrix4(m);
       tmpN.fromBufferAttribute(n, i).applyMatrix3(normalM).normalize();
       this.pos.push(tmpV.x, tmpV.y, tmpV.z);
@@ -102,6 +116,7 @@ export class Builder {
     const ab = new THREE.Vector3(b[0]! - a[0]!, b[1]! - a[1]!, b[2]! - a[2]!);
     const ac = new THREE.Vector3(c[0]! - a[0]!, c[1]! - a[1]!, c[2]! - a[2]!);
     const nn = ab.cross(ac).normalize();
+    if (this.cull && hidden(nn)) return;
     for (const v of [a, b, c]) {
       this.pos.push(v[0]!, v[1]!, v[2]!);
       this.nor.push(nn.x, nn.y, nn.z);

@@ -122,6 +122,9 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   const Z0 = d.cy * CHUNK_SIZE;
   const ground = new Builder();
   const B: Batch = newBatch();
+  // static, never rotated: faces turned away from the fixed camera are dropped (geo.ts); the solid
+  // material casts shadows from both sides, so the shadow map still gets every silhouette
+  ground.cull = B.lit.cull = B.glass.cull = B.water.cull = B.solid.cull = true;
   const meta: ChunkMeta = { key: `${d.cx}:${d.cy}`, cx: d.cx, cy: d.cy, status: d.status, group: new THREE.Group(), buildings: [], plots: [], roadsX: [], roadsY: [], walks: [], stops: [] };
   const tileAt = (lx: number, ly: number) => (lx < 0 || ly < 0 || lx >= CHUNK_SIZE || ly >= CHUNK_SIZE ? -1 : gen.tiles[ly * CHUNK_SIZE + lx]!);
   const occupied = new Set<number>();
@@ -133,9 +136,16 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
   const covered = gen.status === 'developed' ? null : buildMountains(d.cx, d.cy, statusOf, B, ground, glow);
 
   // ---- ground: one top per tile, side walls wherever the neighbour is lower (curbs, river banks)
+  // road tops are one even colour, so a run of road tiles along a row becomes a single quad
+  let run: { x0: number; x1: number; z: number; h: number; c: THREE.Color } | null = null;
+  const flushRun = () => {
+    if (run) ground.flat(run.x0, run.z, run.x1, run.z + 1, run.h, run.c);
+    run = null;
+  };
   for (let ly = 0; ly < CHUNK_SIZE; ly++)
     for (let lx = 0; lx < CHUNK_SIZE; lx++) {
       const t = tileAt(lx, ly);
+      if (t !== Tile.ROAD || lx === 0) flushRun();
       const x = X0 + lx;
       const z = Z0 + ly;
       const h = t === Tile.BRIDGE ? tileHeight(Tile.WATER) : tileHeight(t);
@@ -144,7 +154,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
       let c = col(SEASON_GROUND[season][t] ?? TILE_COLORS[t] ?? '#ff00ff');
       const jitter = ((hv % 1000) / 1000 - 0.5) * 0.07;
       if (t === Tile.PLAZA) c = tone(c, (x + z) % 2 === 0 ? 0.04 : -0.02);
-      else if (t === Tile.ROAD) c = tone(c, jitter * 0.4);
+
       else if (isWater(t) || t === Tile.BRIDGE) c = col('#3d6f7e');
       else c = tone(c, jitter);
       if (t === Tile.FARMLAND && season !== 'winter') {
@@ -154,6 +164,9 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
         // streets (street.ts): pavers + raised curbs toward the road
         const isRoad = (nx: number, ny: number) => tileAt(nx, ny) === Tile.ROAD;
         sidewalkTile(ground, x, z, h, (isRoad(lx + 1, ly) ? ROAD_PX : 0) | (isRoad(lx - 1, ly) ? ROAD_NX : 0) | (isRoad(lx, ly + 1) ? ROAD_PZ : 0) | (isRoad(lx, ly - 1) ? ROAD_NZ : 0), season, hv);
+      } else if (t === Tile.ROAD) {
+        if (run) run.x1 = x + 1;
+        else run = { x0: x, x1: x + 1, z, h, c };
       } else ground.flat(x, z, x + 1, z + 1, h, c);
       if (t === Tile.PLAZA) ground.flat(x + 0.05, z + 0.05, x + 0.95, z + 0.95, h + 0.002, tone(c, hv % 3 === 0 ? 0.07 : hv % 3 === 1 ? 0.02 : -0.04));
       const side = tone(c, -0.22);
@@ -208,6 +221,7 @@ export function buildChunk(d: ChunkDTO, statusOf: (cx: number, cy: number) => Ch
         roadMarkings(ground, x, z);
       } else if (t === Tile.SIDEWALK && hv % 9 === 0) meta.walks.push([x, z]);
     }
+  flushRun();
 
   // ---- natural & street objects
   const street: StreetCtx = { B, sig: new Builder(), season: getSeason() };

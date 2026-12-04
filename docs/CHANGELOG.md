@@ -2,6 +2,24 @@
 
 ## Unreleased
 ### Added
+- Performance: chunk geometry keeps only faces the fixed isometric camera can see (`Builder.cull`), the solid
+  material casts shadows from both sides, and road tiles are merged into runs. 30–48% fewer triangles per chunk;
+  default-zoom views measured 62–131k triangles on all tiers (budget 150k, was up to 251k). The world now passes
+  the tier's `decor` level to chunk building.
+- E2E: tests with two players close their extra browser contexts afterwards (leftover 3D pages slowed later
+  tests in software GL); new two-client street test. Full suite: 14 passing in ~4 min.
+- Streets & traffic life (visual only): sidewalks are warm stone pavers with a raised granite curb toward the road
+  (distinct from snow and grass in every season; swept-snow ridge in winter, fallen leaves in autumn); stop lines
+  before crosswalks, green bike lanes along roads running along X, parking bays (white) and bus bays (yellow) along
+  roads running along Y. Deterministic street furniture on sidewalk tiles (`streetObject` in world-generator,
+  tested: only on sidewalks, never on crossings): traffic signals on two corners of every junction, hydrants, bins
+  (+ recycling), bus shelters (one per direction per 32 tiles, glowing ad panel), benches facing the road,
+  newspaper boxes, bike racks, parked cars with meters at the curb; snow on shelters, bins, benches and parked
+  cars in winter. Models in `game/three/street.ts`, in the asset catalog. Traffic: signals cycle on the server
+  clock (one shader, two uniforms); cars and buses brake for red/yellow at the stop line and keep their distance
+  in a lane; buses pull in at bus stops and dwell; cyclists ride the bike lanes; pedestrians keep to the building
+  side, wait for green before crosswalks and sometimes walk in pairs. Ambient NPCs are decoration only (no names,
+  no stats). Car headlight meshes are hidden by day. New quality fields `buses`, `cyclists`, `pairs`.
 - Facades and night lighting (visual only): shops read as shops from the street: awnings, valance and sign in the
   shop's colour with an icon made of simple shapes (shirt, apple, house, wheel, bread, scissors, cup, basket…; no
   real brands), a blade sign on two-storey shops, glass doors, kick plates; car dealer show car and flags, market

@@ -22,6 +22,12 @@ async function enter(page: Page, name: string) {
   return errors;
 }
 
+// tests with two players open their own browser contexts: close them so their 3D pages stop rendering
+// (in software GL a leftover page slows every later test)
+test.afterEach(async ({ browser, context }) => {
+  await Promise.all(browser.contexts().filter((c) => c !== context).map((c) => c.close()));
+});
+
 const nav = (page: Page, label: string) =>
   page.locator("nav").getByText(label, { exact: true }).click();
 

@@ -6,7 +6,7 @@
 | Pixel ratio cap | 1× | 1.5× | 2× |
 | Antialiasing | off | on | on |
 | Sun shadows | off | 1024², PCF | 2048², soft PCF |
-| Cars / walkers per chunk | 2 / 2 | 3 / 4 | 5 / 6 |
+| Cars (of them buses) / walkers / cyclists per chunk | 3 (1) / 2 / 0 | 5 (1) / 4 / 1 | 7 (2) / 6 / 2 |
 | Crowd (NPC, car) shadows | — | — | yes |
 | Seasonal particles, UI glass blur | off | on | on |
 
@@ -96,3 +96,43 @@ Total first load ≈ 390 KB.
   Medium 1 → ~28k, High 2 → ~31k, versus ~18k before. In a real view (21 buildings in 4 chunks) buildings cost
   ~10k (Low) / 13.6k (Medium) / 15k (High) triangles: about +6k on High. Sign icons use only boxes, cylinders
   and low-poly icosahedra (no tori or subdivided spheres).
+
+## Streets and traffic (2026-12-04)
+- Street furniture and parked cars are baked into each chunk's solid / lit / glass batches; sidewalk pavers, curbs
+  and road paint go into the ground mesh. The only new mesh is the signal lenses: **+1 draw call per developed
+  chunk**, one shared `ShaderMaterial` whose two uniforms (`sx`, `sy`) switch red/yellow/green; no textures.
+- Triangles per developed chunk (measured with the real builders): furniture ~7k on High (signals 72, hydrant 60,
+  bin 48, shelter 144, bench 48, newsbox 96, bike rack 72, parked car + meter ~96–130 each); newspaper boxes and
+  bike racks are skipped below High and benches on Low. Ground: ~3.3k (two pavers + curb per sidewalk tile, bike
+  lanes, bays, stop lines) instead of ~0.4k. In total about +10k per chunk on High, i.e. ~+40k at default zoom
+  with 4 chunks in view. Parked cars use a lean 90-triangle model with box wheels.
+- Ambient traffic: more cars (cheap: one mesh by day, the headlight mesh is hidden until lamps turn on),
+  1–2 buses and 0–2 cyclists (one mesh each) per chunk; walker counts are unchanged (5 meshes each).
+  At default zoom on High: 44–51 draw calls (budget 60).
+- CPU: `updateMovers()` (signals, braking, queues, bus stops, pedestrian waits) is allocation-free and costs
+  ~0.02 ms per frame for 30 movers (measured in the browser, 1000 iterations).
+- Note: with facades and block decor from the same release, a full 4-chunk view on High first measured up to
+  251k triangles, above the 150k budget. Fixed by camera-facing culling, see below.
+
+## Camera-facing culling (2026-12-04)
+The world camera is fixed (true isometric from +x +y +z, it never turns), so chunk geometry is baked with only the
+faces the camera can see: `Builder.cull` (geo.ts) drops every triangle whose normal points away from the camera
+(bottoms, the -x / -z sides of boxes, the back half of cylinders, cones and crowns). Only static chunk batches use
+it; vehicles, characters, markers, interiors and catalog samples keep every face because they rotate.
+The solid material casts shadows from both sides (`shadowSide: DoubleSide`), so shadow silhouettes stay whole
+(compared on screenshots at noon and 18:00 on Medium: no visible difference). Runs of road tiles along a row are
+merged into one quad (the road surface has one even colour now).
+
+Per developed chunk (8 Nova City chunks, real builders): Low 30k → 18.7k, Medium 35.7k → ~22k, High 38.9k → ~24k.
+
+Measured in the browser, SwiftShader, Pixel 7 viewport, summer 13:00, default zoom, at 5 spots including the
+two densest (city hall plaza 26,26 and the 42,10 block). Main-pass triangles / draw calls:
+
+| Tier | before | after |
+|---|---|---|
+| Low | 105–147k / 21–31 | 62–93k / 21–32 |
+| Medium | 123–199k / 24–43 | 85–118k / 28–44 |
+| High | 130–251k / 31–51 | 76–131k / 30–50 |
+
+All three tiers are inside the 150k / 60-call budgets again. (three.js does not add the shadow pass to
+`renderer.info`; it renders the same reduced geometry.)

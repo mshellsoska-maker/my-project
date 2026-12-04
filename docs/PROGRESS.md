@@ -37,10 +37,17 @@ _Last updated: 2026-12-04_
 - Private chat 16+ with filter (0009), admin grants for the owner (0011), road tunnels and building icons, live
   streets on the server (street Durable Object).
 - Maintenance mode: staff pass through from the game; players see a localized message (maintenance.test.ts).
-- Tests now: 119 Vitest; typecheck and lint clean.
+- Tests now: 132 Vitest + 14 Playwright E2E; typecheck and lint clean.
+- Admin in the Telegram bot (`/admin`, inline buttons: overview, flags, grants, player card, reports, web login
+  code; bot-admin.test.ts).
+- Live streets on the client: players near each other see one another walk (tap the ground to walk), chat
+  bubbles and emotes; E2E "two players on the same street see each other walk and react live".
+- Living city visuals (phase 3): block decor, streets with pavers/curbs/signals/bus stops/furniture, traffic that
+  obeys the signals (buses, cyclists, pedestrian pairs), shop facades and night windows; camera-facing culling
+  keeps every tier under the 150k-triangle budget (PERFORMANCE.md).
 
 ## In progress
-- Streets on the client (World3D renders street members, tap to walk), two-client street E2E.
+- Living city: districts with their own look, NPC customers in shops (decoration only).
 - Mission Engine for more professions (warehouse, courier, cafe), workstations, mission chains.
 - Interactive-world spec §30–48, still open: building info card (hours, services), request access to locked rooms,
   channels beyond the room (building/org/city), meetings, rentals, joint tasks from the person menu.

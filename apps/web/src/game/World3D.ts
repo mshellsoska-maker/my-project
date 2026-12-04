@@ -252,7 +252,8 @@ export class World3D {
 
     const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ vertexColors: true, flatShading: true, roughness: 0.85, metalness: 0, ...o });
     this.mats = {
-      solid: std({}),
+      // chunk geometry keeps only faces the fixed camera sees (Builder.cull), so shadows are cast from both sides
+      solid: std({ shadowSide: THREE.DoubleSide }),
       ground: std({ roughness: 1 }),
       lit: std({ roughness: 0.25, metalness: 0.1, emissive: new THREE.Color('#ffc977'), emissiveIntensity: 0 }),
       glass: std({ transparent: true, opacity: 0.55, roughness: 0.1, depthWrite: false }),
@@ -783,7 +784,7 @@ export class World3D {
     const key = chunkKey(d.cx, d.cy);
     if (this.chunks.has(key)) return;
     this.statuses.set(key, d.status);
-    const meta = buildChunk(d, this.statusOf, this.mats, { shadows: this.shadows });
+    const meta = buildChunk(d, this.statusOf, this.mats, { shadows: this.shadows, decor: this.quality.decor });
     this.scene.add(meta.group);
     this.chunks.set(key, meta);
     this.markersDirty = true;

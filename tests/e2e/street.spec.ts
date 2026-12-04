@@ -36,6 +36,11 @@ const screenOf = (p: Page, x: number, y: number) =>
     [x, y] as const,
   );
 
+// close the two players' contexts so their 3D pages stop rendering after the test
+test.afterEach(async ({ browser, context }) => {
+  await Promise.all(browser.contexts().filter((c) => c !== context).map((c) => c.close()));
+});
+
 test('two players on the same street see each other walk and react live', async ({ browser }) => {
   test.setTimeout(120_000);
   const n = Date.now() % 100000;
