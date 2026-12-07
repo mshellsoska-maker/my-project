@@ -1,0 +1,760 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Minimal Core — студия 34 м²</title>
+<meta name="claude:search" content="Демонстрационный дизайн-проект квартиры-студии 34 м² в стиле современного минимализма. Интерактивный архитектурный план сверху с переключением пустой и меблированной планировки, слоями размеров, зонирования, освещения, сетей и ракурсов, экспортом SVG. Ниже — экспликация, спецификация мебели, палитра, материалы, бюджет и техническое задание для визуализации. Похоже на проектный альбом архитектурного бюро.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: architectural album of one studio, calm and exact
+   IDEA   a bureau drawing sheet with a title block, followed by the project booklet
+   PICTURE the interactive floor plan, full width under a modest header
+   COLOUR white ground, warm graphite ink, light oak #C8A97E accent, warm greys
+   TYPE   Jost for headings, Inter for text and numbers
+   LAYOUT header + key figures; plan sheet full width; booklet sections in two columns, stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111214);--ink:light-dark(#1d1c1a,#ebe8e3);--mut:light-dark(#6c675f,#a6a198);--line:light-dark(#e7e3dd,#2b2d31);--panel:light-dark(#f7f5f1,#181a1d);--oak:#c8a97e;--oakd:light-dark(#86663b,#d8bb8f);--ok:light-dark(#2f7346,#86c79a);--bad:light-dark(#b3261e,#f08a80)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:64px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,"Segoe UI",Roboto,Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Jost,"Futura PT",Inter,Arial,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.08;margin:0}
+h1{font-size:clamp(34px,5vw,52px)}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:18px 0 6px}
+p{margin:0 0 10px;max-width:72ch}
+.wrap{max-width:1240px;margin:0 auto;padding:0 max(4vw,16px)}
+header{padding:clamp(24px,4vw,48px) 0 18px;border-bottom:1px solid var(--line)}
+.top{display:flex;flex-wrap:wrap;gap:18px 40px;align-items:flex-end;justify-content:space-between}
+.code{font-family:Jost,Inter,sans-serif;font-weight:500;color:var(--oakd);font-size:18px;margin-bottom:6px}
+.sub{color:var(--mut);font-size:17px;margin-top:8px}
+.kpi{display:grid;grid-template-columns:repeat(4,minmax(0,auto));gap:0 28px}
+.kpi div{border-left:2px solid var(--oak);padding-left:10px}
+.kpi b{display:block;font:600 24px/1.1 Jost,Inter,sans-serif;white-space:nowrap}
+.kpi span{font-size:13px;color:var(--mut)}
+.demo{font-size:13px;color:var(--mut);margin-top:16px;padding:8px 12px;background:var(--panel);border-radius:6px;display:inline-block}
+.bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:14px 0 10px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--oak)}
+button:focus-visible,label.chk:focus-within{outline:2px solid var(--oak);outline-offset:2px}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+label.chk{display:inline-flex;align-items:center;gap:6px;font-size:14px;min-height:40px;padding:0 4px;cursor:pointer;white-space:nowrap}
+label.chk input{width:18px;height:18px;accent-color:#a8834f}
+.zoom{display:inline-flex;gap:4px;align-items:center;margin-left:auto}
+.zoom output{font-size:13px;color:var(--mut);width:44px;text-align:center}
+.viewer{border:1px solid var(--line);border-radius:10px;overflow:auto;background:var(--panel)}
+.viewer svg{display:block;width:calc(var(--z,1)*100%);min-width:calc(var(--z,1)*760px);height:auto}
+.hit{cursor:pointer}
+.below{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:18px;margin-top:14px}
+.card{border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:14px}
+.card h3{margin-top:0}
+.card dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 12px;margin:6px 0 0}
+.card dt{color:var(--mut)}
+.card dd{margin:0}
+.legend{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px 14px;font-size:13px}
+.legend div{display:flex;align-items:center;gap:8px}
+.legend svg{flex:none;width:38px;height:20px}
+.codebox{display:none;margin-top:12px}
+.codebox textarea{width:100%;height:160px;font:12px/1.4 ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--ink);padding:8px}
+.toast{font-size:13px;color:var(--ok);min-width:0}
+nav.scroll{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);display:flex;gap:4px;overflow-x:auto;padding:8px max(4vw,16px);white-space:nowrap;margin-top:28px}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:6px 10px;border-radius:6px}
+nav.scroll a:hover{background:var(--panel)}
+section{padding:36px 0 8px;border-bottom:1px solid var(--line)}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 36px}
+.scrollx{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--mut);font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+tfoot td{font-weight:600;border-bottom:0}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.sw div{border:1px solid var(--line);border-radius:8px;overflow:hidden;font-size:13px}
+.sw i{display:block;height:72px}
+.sw p{margin:0;padding:8px 10px}
+.sw b{display:block;font-weight:600}
+.bud{display:grid;gap:8px}
+.brow{display:grid;grid-template-columns:minmax(0,15em) minmax(0,1fr) 4.5em 5.5em;gap:10px;align-items:center;font-size:14px}
+.brow .tr{height:14px;background:var(--panel);border-radius:3px;overflow:hidden}
+.brow .tr i{display:block;height:100%;background:var(--oak)}
+.brow span{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+ul{padding-left:20px;margin:6px 0 12px}
+li{margin:3px 0}
+.qc li{list-style:none;margin-left:-20px}
+.qc .y{color:var(--ok);font-weight:600}
+.qc .x{color:var(--bad);font-weight:600}
+pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-height:620px;overflow:auto}
+.warn{border-left:3px solid var(--oak);padding:4px 0 4px 14px}
+footer{padding:28px 0 40px;color:var(--mut);font-size:13px}
+@media(max-width:820px){.below,.two{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:repeat(2,minmax(0,auto));gap:10px 24px}.zoom{margin-left:0}}
+@media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}.brow{grid-template-columns:minmax(0,1fr) 4em 5em}.brow .tr{grid-column:1/-1;order:3}}
+</style>
+</head>
+<body>
+<header>
+ <div class="wrap">
+  <div class="code">P-01 · портфолио AI-студии дизайна интерьеров</div>
+  <div class="top">
+   <div>
+    <h1>Minimal Core</h1>
+    <div class="sub">Квартира-студия 34 м² · современный минимализм · один человек, пара или инвестор под аренду</div>
+   </div>
+   <div class="kpi">
+    <div><b>34,0 м²</b><span>общая площадь</span></div>
+    <div><b>Студия</b><span>1 жилое пространство</span></div>
+    <div><b>$13 000</b><span>ремонт и меблировка</span></div>
+    <div><b>$51</b><span>проект: 34 × $1,50</span></div>
+   </div>
+  </div>
+  <div class="demo">Демонстрационная концепция для портфолио, не выполненный заказ. Все размеры условные проектные данные.</div>
+ </div>
+</header>
+
+<main class="wrap">
+ <div class="bar" role="toolbar" aria-label="Управление планом">
+  <div class="seg" role="group" aria-label="Режим">
+   <button id="mEmpty" aria-pressed="false">Пустая планировка</button>
+   <button id="mFurn" aria-pressed="true">С мебелью</button>
+  </div>
+  <label class="chk"><input type="checkbox" id="lDim" checked>Размеры</label>
+  <label class="chk"><input type="checkbox" id="lZone">Зонирование</label>
+  <label class="chk"><input type="checkbox" id="lLight">Освещение</label>
+  <label class="chk"><input type="checkbox" id="lNet">Сети</label>
+  <label class="chk"><input type="checkbox" id="lView">Ракурсы</label>
+  <div class="zoom"><button id="zOut" aria-label="Уменьшить">−</button><output id="zVal">100%</output><button id="zIn" aria-label="Увеличить">+</button></div>
+ </div>
+ <div class="viewer" id="viewer" aria-label="План квартиры"></div>
+ <div class="bar">
+  <button id="cpSvg">Копировать SVG</button>
+  <button id="shSvg" aria-expanded="false">Показать код SVG</button>
+  <span class="toast" id="toast" role="status"></span>
+ </div>
+ <div class="codebox" id="codebox"><textarea id="svgCode" readonly aria-label="Код SVG"></textarea></div>
+ <div class="below">
+  <div class="card" id="roomCard" aria-live="polite"></div>
+  <div class="card"><h3>Условные обозначения</h3><div class="legend" id="legend"></div></div>
+ </div>
+</main>
+
+<nav class="scroll" aria-label="Разделы">
+ <a href="#concept">1 Концепция</a><a href="#desc">2 Описание</a><a href="#expl">3 Экспликация</a><a href="#sizes">4 Размеры</a><a href="#viewer">5–6 План</a><a href="#spec">7 Мебель</a><a href="#zones">8 Зонирование</a><a href="#light">9 Свет</a><a href="#palette">10 Палитра</a><a href="#mat">11 Материалы</a><a href="#budget">12 Бюджет</a><a href="#rooms">13 Помещения</a><a href="#tz">14 ТЗ для ChatGPT</a><a href="#views">15 Ракурсы</a><a href="#qc">Контроль</a><a href="#expert">Проверка</a>
+</nav>
+
+<div class="wrap">
+<section id="concept">
+ <h2>1. Архитектурная концепция: ядро порядка и свободный свет</h2>
+ <div class="two">
+  <div>
+   <p>Всё, что создаёт визуальный шум, собрано в «ядро» у входа: санузел у существующего стояка, Г-образный встроенный шкаф прихожей и кухня единой линией вдоль западной стены. Остальная площадь остаётся пустой, светлой и читается одной осью длиной 8,2 м от входной двери до окон.</p>
+   <p>Спальная зона расположена у окон за стеклянной перегородкой в тонком профиле. Она получает прямой свет и отдаёт его вглубь, в кухню-гостиную. Льняная штора по перегородке закрывает спальню, когда нужна приватность.</p>
+  </div>
+  <div>
+   <p>Материалов всего четыре: тёплый белый, тёплый серый, светлый дуб и стекло. Фасады без ручек, двери скрытого монтажа, цоколи утоплены, пол из одной доски проходит через всю жилую часть без порогов.</p>
+   <p>Формат подходит и для жизни, и для аренды: износостойкие покрытия, стандартные модули мебели, хранение спрятано за фасадами, и квартира быстро возвращается в «выставочное» состояние.</p>
+  </div>
+ </div>
+</section>
+
+<section id="desc">
+ <h2>2. Описание квартиры</h2>
+ <div class="two">
+  <ul>
+   <li><b>Дом:</b> монолитно-каркасный, комфорт-класс, 9-й этаж из 16 (условно).</li>
+   <li><b>Форма:</b> прямоугольник 4,20 × 8,24 м в чистоте, высота потолка 2,70 м.</li>
+   <li><b>Ориентация:</b> вход с севера из общего коридора; фасад с двумя окнами 140 × 150 см выходит на юг.</li>
+   <li><b>Стены:</b> наружные и межквартирные несущие (железобетон / фасадная панель 35 см); перегородки санузла 10 см (ПГП + отделка); стеклянная перегородка 5 см.</li>
+  </ul>
+  <ul>
+   <li><b>Инженерия:</b> шахта со стояками ХВС/ГВС/канализации и вентканалом в юго-западном углу санузла; мокрые зоны не переносятся.</li>
+   <li><b>Отопление:</b> два радиатора под окнами (Р1, Р2).</li>
+   <li><b>Электрика:</b> щиток в прихожей у входной двери; плита электрическая (индукция), газа нет.</li>
+   <li><b>Система координат плана:</b> 0/0 в северо-западном внутреннем углу; X на восток, Y на юг, см.</li>
+  </ul>
+ </div>
+</section>
+
+<section id="expl">
+ <h2>3. Экспликация помещений</h2>
+ <div class="scrollx"><table class="stack" id="explT"></table></div>
+</section>
+
+<section id="sizes">
+ <h2>4. Размеры помещений</h2>
+ <div class="scrollx"><table class="stack" id="sizeT"></table></div>
+ <p style="margin-top:10px;color:var(--mut);font-size:14px">Пункты 5 и 6 (исходная и меблированная планировка) находятся в просмотрщике вверху страницы: кнопки «Пустая планировка» и «С мебелью».</p>
+</section>
+
+<section id="spec">
+ <h2>7. Спецификация мебели и оборудования</h2>
+ <div class="scrollx"><table class="stack" id="specT"></table></div>
+</section>
+
+<section id="zones">
+ <h2>8. Функциональное зонирование</h2>
+ <div class="two">
+  <div>
+   <p>Зоны идут от «шумной» к «тихой»: вход и хранение, затем мокрые процессы и кухня, затем общая зона, а у окон сон и работа. Граница между общей и спальной частью физическая (стекло + штора), остальные зоны разделены мебелью и светом без стен.</p>
+   <p>Кухонный рабочий треугольник «мойка — варочная — холодильник» вытянут в линию 270 см: мойка у стояка, варочная в середине, колонна холодильника замыкает кухню и визуально отделяет её от гостиной.</p>
+  </div>
+  <div class="scrollx"><table class="stack" id="zoneT"></table></div>
+ </div>
+</section>
+
+<section id="light">
+ <h2>9. Концепция освещения</h2>
+ <div class="two">
+  <div>
+   <h3>Сценарии</h3>
+   <ul>
+    <li><b>Дневной.</b> Два южных окна, прозрачная перегородка пропускает свет до кухни. Включена только подсветка рабочей поверхности кухни (3000 K).</li>
+    <li><b>Вечерний.</b> Магнитный трек над гостиной на 30–50 %, подвес над столом 2700 K, бра в спальне. Потолочные точки выключены.</li>
+    <li><b>Рабочий.</b> Настольная лампа 4000 K у окна, точки кухни и прихожей на 100 %, CRI ≥ 90.</li>
+    <li><b>Ночной.</b> Подсветка цоколя шкафа прихожей по датчику движения, 2700 K, 10 %.</li>
+   </ul>
+   <p>Все источники тёплые (2700–3000 K), кроме рабочего места. Ra/CRI ≥ 90, корпуса белые или графит матовые, без декоративных люстр.</p>
+  </div>
+  <div class="scrollx"><table class="stack" id="lightT"></table></div>
+ </div>
+</section>
+
+<section id="palette">
+ <h2>10. Цветовая палитра</h2>
+ <div class="sw" id="sw"></div>
+</section>
+
+<section id="mat">
+ <h2>11. Отделочные материалы</h2>
+ <div class="scrollx"><table class="stack" id="matT"></table></div>
+</section>
+
+<section id="budget">
+ <h2>12. Распределение бюджета: $13 000, около $382 за м²</h2>
+ <div class="bud" id="bud"></div>
+ <p style="margin-top:12px;color:var(--mut);font-size:14px">Ориентир по ценам СНГ на 2026 год, сегмент «доступный / универсальный»: работы бригады, материалы среднего ценового уровня, кухня и шкафы на заказ из ЛДСП/HPL, техника встраиваемая базовых линеек.</p>
+</section>
+
+<section id="rooms">
+ <h2>13. Дизайнерские особенности помещений</h2>
+ <div class="two" id="roomsD"></div>
+</section>
+
+<section id="tz">
+ <h2>14. Техническое задание для ChatGPT</h2>
+ <p>Текст собирается из тех же данных, что и план, поэтому геометрия, координаты мебели и проёмы совпадают с чертежом.</p>
+ <div class="bar"><button id="cpTz">Копировать ТЗ</button><span class="toast" id="toast2" role="status"></span></div>
+ <pre id="tzText"></pre>
+</section>
+
+<section id="views">
+ <h2>15. Ракурсы для фотореалистичной визуализации</h2>
+ <p>Точки камер отмечены на плане слоем «Ракурсы». Высота камеры указана от пола, фокусное расстояние в эквиваленте полного кадра.</p>
+ <div class="scrollx"><table class="stack" id="viewT"></table></div>
+</section>
+
+<section id="qc">
+ <h2>Контроль качества</h2>
+ <p>Проверки выполняются скриптом по данным плана при каждой загрузке страницы.</p>
+ <ul class="qc" id="qcL"></ul>
+ <h3>Ключевые проходы</h3>
+ <div class="scrollx"><table class="stack" id="passT"></table></div>
+</section>
+
+<section id="expert">
+ <h2>Требует проверки профильным специалистом</h2>
+ <div class="warn">
+ <ul>
+  <li><b>Перепланировка и естественный свет.</b> Кухонная зона и гостиная получают дневной свет через прозрачную перегородку. Нужно проверить соответствие нормам КЕО/инсоляции и порядок согласования перегородки в вашей стране.</li>
+  <li><b>Стеклянная перегородка.</b> Крепление профиля к плите перекрытия, закалённое стекло 8 мм, расчёт раздвижной двери высотой 2,6 м.</li>
+  <li><b>Электрика (проект ЭОМ).</b> Отдельные линии под индукцию, духовой шкаф, ПММ, стиральную машину, тёплый пол; дифавтоматы в санузле и на кухне; выделенная мощность квартиры.</li>
+  <li><b>Вентиляция.</b> Подключение кухонной вытяжки к вентканалу только с обратным клапаном и без снижения естественной тяги, иначе рециркуляция. Приток в спальную зону через оконные клапаны, перетекание в санузел через подрез двери.</li>
+  <li><b>Сантехника.</b> Дренаж кухонной мойки к стояку с уклоном 2–3 % (около 1,5 м), гидроизоляция санузла с заведением на стены, низкий душевой поддон без переноса стояков.</li>
+  <li><b>Нагрузки.</b> ТВ 50″ крепится к усиленному каркасу задней стенки шкафа; подвесные тумбы и консоль на закладных.</li>
+  <li>Несущие стены и шахты проектом не затрагиваются. Чертёж является концептуальной схемой, а не рабочей или сертифицированной строительной документацией.</li>
+ </ul>
+ </div>
+</section>
+</div>
+<footer class="wrap">P-01 Minimal Core · демонстрационная концепция · 12.2026 · AI-студия дизайна интерьеров. Тариф проектирования $1,50 за м².</footer>
+
+<script>
+{
+const W=420,D=824,HC=270,TOTAL=34.0,PRICE=1.5,BUDGET=13000;
+const fmt=(n,d=1)=>n.toFixed(d).replace('.',',');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const area=p=>{let s=0;for(let i=0;i<p.length;i++){const a=p[i],b=p[(i+1)%p.length];s+=a[0]*b[1]-b[0]*a[1]}return Math.abs(s)/2/10000};
+const bb=p=>{const xs=p.map(q=>q[0]),ys=p.map(q=>q[1]);const x=Math.min(...xs),y=Math.min(...ys);return{x,y,w:Math.max(...xs)-x,h:Math.max(...ys)-y}};
+
+/* ---------- DATA (plan coordinates, cm; origin = NW inner corner, X east, Y south) ---------- */
+const rooms=[
+ {id:'r1',no:1,name:'Прихожая',poly:[[190,0],[420,0],[420,218],[190,218]],lab:[315,115],floor:'Керамогранит 60×120, «тёплый бетон»',purpose:'Вход, верхняя одежда, обувь, сезонное хранение',
+  pal:'стены #F4F2EE, фасады шкафа в цвет стен, пол #CFC8BE, скамья светлый дуб #C8A97E',
+  mat:'пол — керамогранит 60×120 матовый «тёплый бетон»; стены — матовая моющаяся краска; шкаф — фасады МДФ под покраску в цвет стен, без ручек (врезной профиль), до потолка; скамья — массив дуба; зеркало 45×190 без рамы на северной стене слева от входной двери',
+  light:'2 встраиваемых светильника 3000 K; LED-подсветка утопленного цоколя шкафа по датчику движения; подсветка внутри шкафа',
+  feat:'Г-образный шкаф до потолка общей длиной 288 см «растворяется» в стене. Его обратная сторона со стороны гостиной облицована шпоном дуба и служит ТВ-панелью. Открытый проём 100 см ведёт в кухню-гостиную без двери.',views:['V7']},
+ {id:'r2',no:2,name:'Санузел',poly:[[0,0],[180,0],[180,208],[0,208]],lab:[135,100],floor:'Керамогранит 60×120, светлый бежевый, + электрический тёплый пол',purpose:'Совмещённый санузел: душ, раковина, унитаз, стирка',
+  pal:'стены и пол #E3DACB монолитно, сантехника белая матовая, смесители и трап графит #3A3936',
+  mat:'стены и пол — керамогранит 60×120 светлый бежевый матовый, раскладка без вертикальных швов в зоне раковины; затирка в цвет плитки; столешница — компакт-плита 12 мм белый камень; стекло душа прозрачное 8 мм в профиле графит',
+  light:'встраиваемый светильник IP44 3000 K; светильник IP65 над душем; LED-подсветка зеркального шкафа 4000 K',
+  feat:'Монолитная отделка одним форматом плитки визуально увеличивает помещение. Инсталляция и шахта зашиты в один короб с полкой 20 см. Стиральная машина глубиной 45 см спрятана под столешницей.',views:['V6']},
+ {id:'r3',no:3,name:'Кухня-гостиная',poly:[[0,218],[420,218],[420,534],[0,534]],lab:[110,440],floor:'Инженерная доска, дуб светлый натуральный, прямая укладка',purpose:'Кухня, обеденная зона, гостиная',
+  pal:'стены #F4F2EE, нижние фасады #D9D4CC, верхние фасады #F4F2EE, столешница #EDEAE4, дерево #C8A97E, текстиль #E8DFD1, акценты #3A3936',
+  mat:'пол — инженерная доска дуб светлый 180×1800; кухня — нижние фасады HPL тёплый серый матовый, верхние в два ряда до потолка белая матовая эмаль, столешница и фартук высотой 60 см — компакт-плита белый камень 12 мм; ТВ-панель — шпон дуба; стол — шпон дуба; диван — рогожка светлый бежевый; ковёр — шерсть тёплый серый',
+  light:'LED-профиль под верхними шкафами 3000 K; 2 встраиваемых светильника над кухней; подвес Ø30 2700 K над столом; магнитный трек 1,2 м с тремя спотами 3000 K, диммируемый; торшер у дивана',
+  feat:'Кухня одной линией без ручек; колонна холодильника до потолка замыкает её со стороны гостиной. Стол 110×70 раскладывается до 150 см, ещё два складных стула хранятся в шкафу. Диван стоит спинкой к стеклянной перегородке, ТВ висит на дубовой панели шкафа прихожей.',views:['V1','V2','V3']},
+ {id:'r4',no:4,name:'Спальная зона',poly:[[0,539],[420,539],[420,824],[0,824]],lab:[100,640],floor:'Инженерная доска, дуб светлый (единое покрытие с гостиной)',purpose:'Сон и небольшое рабочее место у окна',
+  pal:'стены #F4F2EE, изголовье-панель светлый дуб #C8A97E, текстиль #E8DFD1 и #D9D4CC, металл стола #F4F2EE',
+  mat:'пол — та же инженерная доска; изголовье — глухой фрагмент перегородки, шпон дуба, высота 120 см, выше рифлёное стекло; шторы — лён, скрытый карниз в нише потолка; рабочий стол — столешница дуб, опоры белый металл',
+  light:'2 бра у изголовья 2700 K; 2 встраиваемых светильника; скрытая LED-подсветка карнизной ниши 2700 K; настольная лампа 4000 K у рабочего места',
+  feat:'Кровать с подъёмным механизмом даёт ещё около 1,2 м³ хранения. Изголовье встроено в перегородку, поэтому прикроватные тумбы подвесные. Рабочий стол стоит у окна W1 и получает лучший дневной свет в квартире.',views:['V4','V5']}
+];
+const bearing=[[-18,-18,18,877],[420,-18,18,877],[0,-18,420,18],[0,824,420,35]];
+const parts=[[180,0,10,218],[0,208,180,10]];
+const glass=[0,534,420,5];
+const openings=[
+ {id:'D1',k:'door',n:'Входная дверь',ax:'h',at:240,len:90,w0:-18,t:18,hinge:'end',sw:-1,H:210,rooms:['r1'],wall:'N',note:'открывание наружу, в общий коридор'},
+ {id:'D2',k:'door',n:'Дверь санузла',ax:'v',at:100,len:70,w0:180,t:10,hinge:'end',sw:1,H:200,rooms:['r2','r1'],wall:'E/W',note:'скрытого монтажа, открывание в прихожую'},
+ {id:'D3',k:'slide',n:'Раздвижная стеклянная дверь',ax:'h',at:50,len:80,w0:534,t:5,H:260,rooms:['r3','r4'],wall:'P',note:'полотно движется вдоль перегородки со стороны гостиной'},
+ {id:'W1',k:'win',n:'Окно W1',ax:'h',at:40,len:140,w0:824,t:35,H:150,sill:85,rooms:['r4'],wall:'S',note:'двустворчатое, поворотно-откидное'},
+ {id:'W2',k:'win',n:'Окно W2',ax:'h',at:260,len:140,w0:824,t:35,H:150,sill:85,rooms:['r4'],wall:'S',note:'двустворчатое, поворотно-откидное'}
+];
+const furn=[
+ {id:'f1',k:'ward',n:'Встроенный шкаф, секция вдоль стены',r:'r1',x:360,y:0,w:60,h:158,H:270,front:'W',dim:'158×60×270'},
+ {id:'f2',k:'ward',n:'Встроенный шкаф, секция с ТВ-панелью на обороте',r:'r1',x:290,y:158,w:130,h:60,H:270,front:'N',dim:'130×60×270'},
+ {id:'f3',k:'bench',n:'Скамья-обувница',r:'r1',x:190,y:15,w:35,h:80,H:45,dim:'80×35×45'},
+ {id:'f5',k:'shower',n:'Душевой поддон низкий + стеклянная перегородка',r:'r2',x:0,y:0,w:90,h:90,H:200,dim:'90×90, стекло h 200'},
+ {id:'f6',k:'vanity',n:'Столешница с раковиной',r:'r2',x:90,y:0,w:90,h:55,H:85,dim:'90×55×85'},
+ {id:'f7',k:'washer',n:'Стиральная машина узкая (под столешницей)',r:'r2',x:105,y:4,w:60,h:45,H:82,ov:1,dim:'60×45×82'},
+ {id:'f8',k:'inst',n:'Короб инсталляции с полкой',r:'r2',x:0,y:100,w:20,h:78,H:120,dim:'78×20×120'},
+ {id:'f9',k:'wc',n:'Унитаз подвесной',r:'r2',x:20,y:121,w:55,h:36,H:40,dim:'36×55'},
+ {id:'f10',k:'towel',n:'Полотенцесушитель электрический',r:'r2',x:100,y:200,w:50,h:8,H:80,dim:'50×8×80'},
+ {id:'f11',k:'kitchen',n:'Кухня линейная (мойка, ПММ 45, рабочая зона, индукция + духовой шкаф, колонна с холодильником)',r:'r3',x:0,y:218,w:60,h:270,H:270,dim:'270×60, столешница h 90, колонна h 270'},
+ {id:'f12',k:'table',n:'Обеденный стол раскладной',r:'r3',x:160,y:300,w:70,h:110,H:75,dim:'110(150)×70×75'},
+ {id:'f13',k:'chair',n:'Стул обеденный',r:'r3',x:230,y:310,w:45,h:45,H:80,back:'E',dim:'45×45×80'},
+ {id:'f14',k:'chair',n:'Стул обеденный',r:'r3',x:230,y:360,w:45,h:45,H:80,back:'E',dim:'45×45×80'},
+ {id:'f15',k:'sofa',n:'Диван прямой трёхместный',r:'r3',x:225,y:437,w:190,h:95,H:80,back:'S',dim:'190×95×80'},
+ {id:'f16',k:'round',n:'Журнальный стол круглый',r:'r3',x:317,y:347,w:55,h:55,H:42,dim:'Ø55×42'},
+ {id:'f17',k:'tv',n:'Подвесная ТВ-консоль + ТВ 50″',r:'r3',x:295,y:218,w:120,h:30,H:30,dim:'120×30×30 (низ на 40); ТВ 112×65'},
+ {id:'f18',k:'rug',n:'Ковёр',r:'r3',x:250,y:330,w:160,h:200,H:1,ov:1,dim:'200×160'},
+ {id:'f19',k:'bed',n:'Кровать с подъёмным механизмом (матрас 160×200)',r:'r4',x:180,y:541,w:170,h:210,H:45,dim:'170×210×45'},
+ {id:'f20',k:'ns',n:'Прикроватная консоль подвесная',r:'r4',x:136,y:541,w:40,h:30,H:45,dim:'40×30×15'},
+ {id:'f21',k:'ns',n:'Прикроватная консоль подвесная',r:'r4',x:354,y:541,w:40,h:30,H:45,dim:'40×30×15'},
+ {id:'f22',k:'desk',n:'Рабочий стол у окна',r:'r4',x:15,y:759,w:110,h:55,H:75,dim:'110×55×75'},
+ {id:'f23',k:'ochair',n:'Рабочее кресло',r:'r4',x:40,y:704,w:55,h:55,H:90,dim:'55×55×90'}
+];
+const fixtures=[
+ {id:'x1',k:'riser',n:'Шахта: стояки ХВС/ГВС/К1 + вентканал',r:'r2',x:0,y:183,w:25,h:25},
+ {id:'x2',k:'rad',n:'Радиатор Р1',r:'r4',x:50,y:814,w:120,h:10},
+ {id:'x3',k:'rad',n:'Радиатор Р2',r:'r4',x:270,y:814,w:120,h:10}
+];
+const lights=[
+ {t:'down',x:250,y:40,g:'L1'},{t:'down',x:250,y:140,g:'L1'},
+ {t:'down',x:45,y:45,g:'L2'},{t:'down',x:110,y:180,g:'L2'},
+ {t:'line',x1:38,y1:224,x2:38,y2:424,g:'L3'},
+ {t:'down',x:100,y:265,g:'L4'},{t:'down',x:100,y:345,g:'L4'},
+ {t:'pend',x:195,y:355,g:'L5'},
+ {t:'track',x1:350,y1:265,x2:350,y2:385,g:'L6'},
+ {t:'lamp',x:410,y:425,g:'L7'},
+ {t:'sconce',x:160,y:543,g:'L8'},{t:'sconce',x:372,y:543,g:'L8'},
+ {t:'down',x:265,y:640,g:'L9'},{t:'down',x:265,y:790,g:'L9'},
+ {t:'line',x1:4,y1:812,x2:416,y2:812,g:'L10'},
+ {t:'lamp',x:28,y:772,g:'L11'},
+ {t:'line',x1:364,y1:4,x2:364,y2:154,g:'L12'}
+];
+const lightGroups=[
+ ['L1','Прихожая','Встраиваемый светильник GU10 7 Вт, 2 шт.','3000 K'],
+ ['L2','Санузел','Встраиваемые IP44 и IP65 (душ), 2 шт.','3000 K'],
+ ['L3','Кухня','LED-профиль под верхними шкафами, 12 Вт/м, 2 м','3000 K'],
+ ['L4','Кухня','Встраиваемый светильник, 2 шт.','3000 K'],
+ ['L5','Обеденная зона','Подвес Ø30 см, матовый белый','2700 K'],
+ ['L6','Гостиная','Магнитный трек 1,2 м, 3 спота, диммер','3000 K'],
+ ['L7','Гостиная','Торшер с тканевым абажуром','2700 K'],
+ ['L8','Спальная зона','Бра с поворотным плафоном, 2 шт.','2700 K'],
+ ['L9','Спальная зона','Встраиваемый светильник, 2 шт.','3000 K'],
+ ['L10','Спальная зона','Скрытая LED-лента в карнизной нише','2700 K'],
+ ['L11','Рабочее место','Настольная лампа с регулировкой','4000 K'],
+ ['L12','Прихожая','Подсветка цоколя шкафа по датчику движения','2700 K']
+];
+const nets=[
+ {t:'water',x:6,y:248,n:'Вода/канализация: мойка'},{t:'water',x:6,y:300,n:'ПММ'},{t:'water',x:135,y:6,n:'Раковина, стиральная машина'},
+ {t:'sock',x:3,y:340,n:'Розетки над столешницей'},{t:'sock',x:3,y:400,n:'Розетка варочной (отд. линия)'},
+ {t:'sock',x:355,y:221,n:'ТВ + интернет'},{t:'sock',x:417,y:480,n:'Розетка у дивана'},
+ {t:'sock',x:178,y:542,n:'Розетка + USB у кровати'},{t:'sock',x:352,y:542,n:'Розетка + USB у кровати'},{t:'sock',x:3,y:780,n:'Розетки рабочего места'},
+ {t:'panel',x:345,y:-9,n:'Электрощиток ЩК'},{t:'router',x:390,y:20,n:'Слаботочный щиток / роутер в шкафу'}
+];
+const zones=[
+ {n:'Прихожая',c:'#efe8dc',p:[[190,0],[420,0],[420,218],[190,218]],l:[300,30]},
+ {n:'Санузел',c:'#dbe5e9',p:[[0,0],[180,0],[180,208],[0,208]],l:[160,40]},
+ {n:'Кухня',c:'#ead8bd',p:[[0,218],[160,218],[160,534],[0,534]],l:[110,250]},
+ {n:'Обеденная',c:'#e7dcc6',p:[[160,280],[280,280],[280,430],[160,430]],l:[260,290]},
+ {n:'Гостиная',c:'#dcd6cc',p:[[280,218],[420,218],[420,534],[215,534],[215,430],[280,430]],l:[395,300]},
+ {n:'Сон',c:'#dfe3e7',p:[[136,539],[420,539],[420,824],[136,824]],l:[400,690]},
+ {n:'Работа',c:'#e9e1cd',p:[[0,690],[136,690],[136,824],[0,824]],l:[110,700]},
+ {n:'Хранение',c:'#cfc6b6',p:[[360,0],[420,0],[420,218],[290,218],[290,158],[360,158]],l:[395,80]}
+];
+const views=[
+ {id:'V1',x:240,y:232,dir:95,h:140,f:18,n:'Общий вид от прихожей к окнам',fr:'слева кухня-линия и колонна холодильника, по центру обеденный стол, справа диван спинкой к стеклянной перегородке; за стеклом кровать и два окна'},
+ {id:'V2',x:405,y:300,dir:190,h:140,f:24,n:'Кухня и обеденная зона',fr:'фронт кухни 270 см целиком, стол с двумя стульями, подвес над столом, справа край ТВ-консоли'},
+ {id:'V3',x:120,y:505,dir:320,h:120,f:24,n:'Гостиная к ТВ-стене',fr:'диван сбоку, журнальный стол, ковёр, ТВ на дубовой панели шкафа, проём в прихожую'},
+ {id:'V4',x:400,y:800,dir:225,h:140,f:24,n:'Спальная зона от окна W2',fr:'кровать, изголовье-панель из дуба в перегородке, бра, стекло перегородки с видом в гостиную, рабочий стол слева'},
+ {id:'V5',x:30,y:565,dir:40,h:140,f:24,n:'Спальная зона от раздвижной двери',fr:'кровать в три четверти, два окна со шторами, рабочее кресло на переднем плане'},
+ {id:'V6',x:176,y:135,dir:180,h:150,f:18,n:'Санузел от двери',fr:'столешница с раковиной и зеркальным шкафом справа, душ в дальнем углу, подвесной унитаз слева'},
+ {id:'V7',x:240,y:195,dir:285,h:150,f:18,n:'Прихожая к входной двери',fr:'входная дверь, зеркало в рост слева от неё, скамья, фасады шкафа справа'}
+];
+const passes=[
+ {n:'Перед кухонным фронтом (кухня — стол)',a:[60,310],b:[160,310],min:90},
+ {n:'Прихожая: скамья — шкаф',a:[225,60],b:[360,60],min:90},
+ {n:'Проём прихожая — кухня-гостиная',a:[190,212],b:[290,212],min:80},
+ {n:'Перед унитазом',a:[75,150],b:[180,150],min:60},
+ {n:'Изножье кровати — радиатор',a:[300,751],b:[300,814],min:60},
+ {n:'Кровать — восточная стена',a:[350,650],b:[420,650],min:60},
+ {n:'Кровать — рабочее кресло',a:[95,730],b:[180,730],min:60},
+ {n:'Стул — журнальный стол',a:[275,375],b:[317,375],min:40},
+ {n:'Диван — журнальный стол',a:[345,402],b:[345,437],min:30},
+ {n:'ТВ — диван (дистанция просмотра 50″)',a:[400,248],b:[400,437],min:150}
+];
+const palette=[
+ ['#F4F2EE','Тёплый белый','стены, потолок, верхние фасады'],['#E8DFD1','Светлый бежевый','текстиль, шторы, обивка'],['#E3DACB','Песочный','керамогранит санузла'],
+ ['#D9D4CC','Тёплый серый светлый','нижние фасады кухни, плед'],['#CFC8BE','Тёплый бетон','пол прихожей'],['#A8A198','Тёплый серый','ковёр, мелкие акценты'],
+ ['#C8A97E','Светлый дуб','пол, ТВ-панель, стол, изголовье'],['#3A3936','Графит','фурнитура, смесители, профили света']
+];
+const materials=[
+ ['Пол жилой части','Инженерная доска 180×1800, дуб светлый, масло-воск матовое','#C8A97E','Без порогов от кухни до окон; 32–33 класс износостойкости'],
+ ['Пол прихожей','Керамогранит 60×120 матовый, «тёплый бетон»','#CFC8BE','Стык с доской — пробковый компенсатор, без порога'],
+ ['Санузел, пол и стены','Керамогранит 60×120 светлый бежевый, матовый','#E3DACB','Монолитная раскладка, затирка в цвет, тёплый пол'],
+ ['Стены','Краска матовая моющаяся, класс 2 по стойкости к мытью','#F4F2EE','Одна краска на всю квартиру'],
+ ['Потолок','Окрашенная штукатурка по плите, ниша под карниз у окон','#F4F2EE','Без натяжного потолка, высота 270 сохраняется'],
+ ['Кухня, низ','Фасады HPL матовые, без ручек (профиль Gola)','#D9D4CC','Цоколь утоплен на 5 см'],
+ ['Кухня, верх','МДФ эмаль матовая, два ряда до потолка','#F4F2EE','Сливается со стеной'],
+ ['Столешница и фартук','Компакт-плита 12 мм, белый камень','#EDEAE4','Фартук 60 см из того же материала'],
+ ['Шкафы прихожей','МДФ под покраску в цвет стен, push-to-open','#F4F2EE','До потолка, без карниза'],
+ ['ТВ-панель, изголовье','Шпон дуба на МДФ, вертикальная фреза 20 мм','#C8A97E','Единственная фактура в интерьере'],
+ ['Стеклянная перегородка','Алюминиевый профиль 20 мм RAL 9010, стекло закалённое 8 мм','#F4F2EE','Рифлёное стекло выше изголовья'],
+ ['Межкомнатная дверь','Скрытого монтажа под покраску, h 200','#F4F2EE','Только санузел'],
+ ['Текстиль','Лён и рогожка, без рисунка','#E8DFD1','Шторы в пол на скрытом карнизе']
+];
+const budget=[
+ ['Работы бригады (черновые и чистовые)',28],['Черновые материалы и инженерия',10],['Чистовые материалы',12],['Встроенная мебель: кухня, шкафы, панели',20],
+ ['Кухонная техника',8],['Сантехника',5],['Мебель: диван, кровать, столы, стулья',10],['Освещение',3],['Текстиль и декор',2],['Резерв',2]
+];
+
+/* ---------- derived ---------- */
+rooms.forEach(r=>{r.a=area(r.poly);r.b=bb(r.poly)});
+const sumA=rooms.reduce((s,r)=>s+r.a,0);
+const fxy=f=>({x:f.x,y:f.y,w:f.w,h:f.h});
+const dist=p=>Math.round(Math.hypot(p.b[0]-p.a[0],p.b[1]-p.a[1]));
+
+/* ---------- palettes ---------- */
+const PL={sheet:'#ffffff',ink:'#1d1c1a',mut:'#6c675f',wall:'#3a3936',hatch:'#a29d95',part:'#8d8982',fs:'#3d3b38',ff:'#fbfaf8',dim:'#4a4844',acc:'#a8834f',glass:'#5f8796',lab:'#ffffff',zone:.55,light:'#c48a1e',net:'#2f6f9e'};
+const PD={sheet:'#16181b',ink:'#ebe8e3',mut:'#a6a198',wall:'#d6d0c6',hatch:'#6a665f',part:'#8d8982',fs:'#d6d1c8',ff:'#1d2024',dim:'#b9b4ab',acc:'#d8bb8f',glass:'#8fb6c4',lab:'#16181b',zone:.22,light:'#f0b54a',net:'#7fb5df'};
+const isDark=()=>{const t=document.documentElement.dataset.theme;if(t==='dark')return true;if(t==='light')return false;return matchMedia('(prefers-color-scheme: dark)').matches};
+
+/* ---------- primitives: plan (x,y) -> sheet (y, W-x); plan rotated so north is left, windows right ---------- */
+const R=(x,y,w,h,a)=>`<rect x="${y}" y="${W-x-w}" width="${h}" height="${w}" ${a}/>`;
+const Ln=(x1,y1,x2,y2,a)=>`<line x1="${y1}" y1="${W-x1}" x2="${y2}" y2="${W-x2}" ${a}/>`;
+const Ci=(x,y,r,a)=>`<circle cx="${y}" cy="${W-x}" r="${r}" ${a}/>`;
+const El=(x,y,rx,ry,a)=>`<ellipse cx="${y}" cy="${W-x}" rx="${ry}" ry="${rx}" ${a}/>`;
+const Pl=(pts,a,close)=>`<${close?'polygon':'polyline'} points="${pts.map(p=>p[1]+','+(W-p[0])).join(' ')}" ${a}/>`;
+const SX=(x,y)=>y, SY=(x,y)=>W-x;
+
+function furnSvg(f,C){
+ const s=`fill="${C.ff}" stroke="${C.fs}" stroke-width="1"`,t=`fill="none" stroke="${C.fs}" stroke-width=".6"`,dsh=`fill="none" stroke="${C.fs}" stroke-width=".7" stroke-dasharray="4 3"`;
+ const {x,y,w,h}=f;let o='';
+ switch(f.k){
+  case 'ward':o+=R(x,y,w,h,s)+Ln(x,y,x+w,y+h,t)+Ln(x+w,y,x,y+h,t);
+   o+=f.front==='W'?Ln(x+4,y,x+4,y+h,t):Ln(x,y+4,x+w,y+4,t);break;
+  case 'bench':o+=R(x,y,w,h,s);for(let i=1;i<4;i++)o+=Ln(x+w*i/4,y+3,x+w*i/4,y+h-3,t);break;
+  case 'shower':o+=R(x,y,w,h,s)+Ln(x,y,x+w,y+h,t)+Ln(x+w,y,x,y+h,t)+Ci(x+w/2,y+h/2,4,s)+Ln(x+w,y+30,x+w,y+h,`stroke="${C.glass}" stroke-width="2.2"`);break;
+  case 'vanity':o+=R(x,y,w,h,s)+El(x+w/2,y+h/2-2,24,17,t)+Ci(x+w/2,y+6,2,s);break;
+  case 'washer':o+=R(x,y,w,h,dsh)+Ci(x+w/2,y+h/2,15,dsh);break;
+  case 'inst':o+=R(x,y,w,h,`fill="${C.part}" fill-opacity=".35" stroke="${C.fs}" stroke-width=".8"`);break;
+  case 'wc':o+=R(x,y+4,9,h-8,s)+El(x+9+(w-9)/2,y+h/2,(w-9)/2,h/2,s);break;
+  case 'towel':o+=R(x,y,w,h,s);break;
+  case 'kitchen':{o+=R(x,y,w,h,s);o+=Ln(x+35,y,x+35,y+210,dsh);[60,105,150,210].forEach(d=>o+=Ln(x,y+d,x+w,y+d,t));
+   o+=`<rect x="${y+10}" y="${W-x-50}" width="40" height="40" rx="6" ${t}/>`+Ci(x+30,y+30,2.5,s);
+   [[18,165],[42,165],[18,195],[42,195]].forEach(c=>o+=Ci(x+c[0],y+c[1],8.5,t));
+   o+=R(x+4,y+214,52,52,t)+Ln(x+4,y+214,x+56,y+266,t);break}
+  case 'table':o+=R(x,y,w,h,s);break;
+  case 'round':o+=Ci(x+w/2,y+h/2,w/2,s);break;
+  case 'chair':o+=R(x,y,w,h,s)+(f.back==='E'?R(x+w-7,y,7,h,s):R(x,y,7,h,s));break;
+  case 'sofa':o+=R(x,y,w,h,s)+R(x,y+h-22,w,22,s)+R(x,y,16,h-22,s)+R(x+w-16,y,16,h-22,s)+Ln(x+w/2,y,x+w/2,y+h-22,t);break;
+  case 'tv':o+=R(x,y,w,h,s)+R(x+4,y+1,w-8,4,`fill="${C.fs}" stroke="none"`);break;
+  case 'rug':o+=R(x,y,w,h,`fill="none" stroke="${C.fs}" stroke-width=".7" stroke-dasharray="2 3"`);break;
+  case 'bed':o+=R(x,y,w,h,s)+`<rect x="${y+8}" y="${W-x-80}" width="38" height="70" rx="6" ${s}/>`+`<rect x="${y+8}" y="${W-x-160}" width="38" height="70" rx="6" ${s}/>`+Ln(x,y+62,x+w,y+62,t)+Ln(x,y+62,x+w*.35,y+90,t);break;
+  case 'ns':o+=R(x,y,w,h,s);break;
+  case 'desk':o+=R(x,y,w,h,s)+R(x+4,y+4,w-8,h-8,t);break;
+  case 'ochair':o+=Ci(x+w/2,y+h/2,w/2-3,s)+R(x+6,y+2,w-12,8,s);break;
+ }
+ return o;
+}
+function fixSvg(f,C){
+ const {x,y,w,h}=f;
+ if(f.k==='rad'){let o=R(x,y,w,h,`fill="${C.ff}" stroke="${C.fs}" stroke-width=".9"`);for(let i=10;i<w;i+=10)o+=Ln(x+i,y,x+i,y+h,`stroke="${C.fs}" stroke-width=".5"`);return o}
+ if(f.k==='riser')return R(x,y,w,h,`fill="${C.wall}" fill-opacity=".85" stroke="${C.wall}"`)+R(x,y,w,h,`fill="url(#hatch)"`)+Ci(x+8,y+8,4,`fill="${C.sheet}" stroke="${C.sheet}"`)+R(x+12,y+12,10,10,`fill="${C.sheet}"`);
+ return '';
+}
+function doorSvg(o,C){
+ let s='';const cut=`fill="${C.sheet}" stroke="none"`,t=`fill="none" stroke="${C.fs}" stroke-width=".8"`;
+ if(o.ax==='h'){
+  s+=R(o.at,o.w0-0.5,o.len,o.t+1,cut);
+  if(o.k==='win'){const a=o.at,b=o.at+o.len,y0=o.w0,y1=o.w0+o.t;
+   s+=Ln(a,y0,b,y0,t)+Ln(a,y1,b,y1,t)+Ln(a,(y0+y1)/2-2,b,(y0+y1)/2-2,t)+Ln(a,(y0+y1)/2+2,b,(y0+y1)/2+2,t)+Ln(a,y0,a,y1,t)+Ln(b,y0,b,y1,t);}
+  else if(o.k==='slide'){s+=R(o.at,o.w0-5,o.len,3,`fill="${C.ff}" stroke="${C.glass}" stroke-width="1.2"`)+Ln(o.at+10,o.w0-10,o.at+o.len-10,o.w0-10,`stroke="${C.fs}" stroke-width=".7"`)+Pl([[o.at+o.len-18,o.w0-14],[o.at+o.len-10,o.w0-10],[o.at+o.len-18,o.w0-6]],t)}
+  else{const hx=o.hinge==='end'?o.at+o.len:o.at,fx=o.hinge==='end'?o.at:o.at+o.len,face=o.sw<0?o.w0:o.w0+o.t,r=o.len;
+   s+=Ln(hx,face,hx,face+o.sw*r,`stroke="${C.fs}" stroke-width="2.4"`);
+   const pts=[];for(let i=0;i<=16;i++){const a=i/16*Math.PI/2;pts.push([hx+(fx-hx)*Math.cos(a),face+o.sw*r*Math.sin(a)])}s+=Pl(pts,t);}
+ }else{
+  s+=R(o.w0-0.5,o.at,o.t+1,o.len,cut);
+  const hy=o.hinge==='end'?o.at+o.len:o.at,fy=o.hinge==='end'?o.at:o.at+o.len,face=o.sw>0?o.w0+o.t:o.w0,r=o.len;
+  s+=Ln(face,hy,face+o.sw*r,hy,`stroke="${C.fs}" stroke-width="2.4"`);
+  const pts=[];for(let i=0;i<=16;i++){const a=i/16*Math.PI/2;pts.push([face+o.sw*r*Math.sin(a),hy+(fy-hy)*Math.cos(a)])}s+=Pl(pts,t);
+ }
+ return s;
+}
+function swingBox(o){
+ if(o.k!=='door')return null;
+ if(o.ax==='h'){const face=o.sw<0?o.w0:o.w0+o.t;return{x:o.at,y:Math.min(face,face+o.sw*o.len),w:o.len,h:o.len}}
+ const face=o.sw>0?o.w0+o.t:o.w0;return{x:Math.min(face,face+o.sw*o.len),y:o.at,w:o.len,h:o.len};
+}
+/* sheet-space dimension helpers */
+function dimH(x1,x2,y,lab,C,e0,col){const c=col||C.dim;let s=`<line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${c}" stroke-width=".8"/>`;
+ [x1,x2].forEach(x=>{s+=`<line x1="${x-4}" y1="${y+4}" x2="${x+4}" y2="${y-4}" stroke="${c}" stroke-width="1.3"/>`;if(e0!=null)s+=`<line x1="${x}" y1="${e0}" x2="${x}" y2="${y+(e0>y?-6:6)}" stroke="${c}" stroke-width=".5"/>`});
+ if(lab!=null&&Math.abs(x2-x1)>=22)s+=`<text x="${(x1+x2)/2}" y="${y-5}" text-anchor="middle" font-size="12" fill="${c}">${lab}</text>`;return s}
+function dimV(y1,y2,x,lab,C,e0,col){const c=col||C.dim;let s=`<line x1="${x}" y1="${y1}" x2="${x}" y2="${y2}" stroke="${c}" stroke-width=".8"/>`;
+ [y1,y2].forEach(y=>{s+=`<line x1="${x-4}" y1="${y+4}" x2="${x+4}" y2="${y-4}" stroke="${c}" stroke-width="1.3"/>`;if(e0!=null)s+=`<line x1="${e0}" y1="${y}" x2="${x+(e0>x?-6:6)}" y2="${y}" stroke="${c}" stroke-width=".5"/>`});
+ if(lab!=null&&Math.abs(y2-y1)>=22){const m=(y1+y2)/2;s+=`<text x="${x-5}" y="${m}" text-anchor="middle" font-size="12" fill="${c}" transform="rotate(-90 ${x-5} ${m})">${lab}</text>`}return s}
+function chainH(xs,y,C,e0){let s='';for(let i=0;i<xs.length-1;i++)s+=dimH(xs[i],xs[i+1],y,xs[i+1]-xs[i],C,e0);return s}
+function chainV(ys,x,C,e0){let s='';for(let i=0;i<ys.length-1;i++)s+=dimV(ys[i],ys[i+1],x,ys[i+1]-ys[i],C,e0);return s}
+
+function lightSvg(l,C){const c=C.light,s=`fill="none" stroke="${c}" stroke-width="1.3"`;
+ if(l.t==='down')return Ci(l.x,l.y,6,s)+Ln(l.x-6,l.y,l.x+6,l.y,s)+Ln(l.x,l.y-6,l.x,l.y+6,s);
+ if(l.t==='pend')return Ci(l.x,l.y,11,s)+Ci(l.x,l.y,4,`fill="${c}"`);
+ if(l.t==='lamp')return Ci(l.x,l.y,7,s)+Ci(l.x,l.y,2,`fill="${c}"`);
+ if(l.t==='sconce')return `<path d="M${l.y-7},${W-l.x} a7,7 0 0 0 14,0 z" ${s}/>`;
+ if(l.t==='track'){let o=Ln(l.x1,l.y1,l.x2,l.y2,`stroke="${c}" stroke-width="3"`);for(let i=0;i<3;i++){const yy=l.y1+15+i*(l.y2-l.y1-30)/2;o+=Ci(l.x1,yy,4.5,`fill="${C.sheet}" stroke="${c}" stroke-width="1.3"`)}return o}
+ if(l.t==='line')return Ln(l.x1,l.y1,l.x2,l.y2,`stroke="${c}" stroke-width="2" stroke-dasharray="7 3"`);return ''}
+function netSvg(n,C){const c=C.net;
+ if(n.t==='water')return Ci(n.x,n.y,5,`fill="${c}"`);
+ if(n.t==='sock')return Ci(n.x,n.y,5,`fill="${C.sheet}" stroke="${c}" stroke-width="1.3"`)+Ci(n.x,n.y,1.6,`fill="${c}"`);
+ if(n.t==='panel')return R(n.x-10,n.y-4,20,9,`fill="${c}" stroke="${c}"`);
+ if(n.t==='router')return R(n.x-7,n.y-5,14,10,`fill="none" stroke="${c}" stroke-width="1.3"`)+Ln(n.x-7,n.y-5,n.x+7,n.y+5,`stroke="${c}" stroke-width="1"`);return ''}
+function camSvg(v,C){const a=v.dir*Math.PI/180,fov=2*Math.atan(18/v.f),L=72,X=SX(v.x,v.y),Y=SY(v.x,v.y);
+ const dv=t=>[Math.sin(t),-Math.cos(t)];const p1=dv(a-fov/2),p2=dv(a+fov/2),c=C.acc;
+ return `<path d="M${X},${Y} L${X+p1[0]*L},${Y+p1[1]*L} A${L},${L} 0 0 1 ${X+p2[0]*L},${Y+p2[1]*L} Z" fill="${c}" fill-opacity=".14" stroke="${c}" stroke-width=".9"/>`+
+  `<circle cx="${X}" cy="${Y}" r="9" fill="${c}"/><text x="${X}" y="${Y+4}" text-anchor="middle" font-size="9.5" font-weight="600" fill="#fff">${v.id}</text>`}
+
+/* ---------- SVG builder ---------- */
+const VB={x:-210,y:-125,w:1200,h:785};
+function build(o){
+ const C=o.dark?PD:PL;let s='';
+ s+=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VB.x} ${VB.y} ${VB.w} ${VB.h}" ${o.exp?`width="${VB.w}" height="${VB.h}"`:''} font-family="Inter, Arial, sans-serif" role="img" aria-label="План студии 34 м²">`;
+ s+=`<defs><pattern id="hatch" patternUnits="userSpaceOnUse" width="7" height="7" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="7" stroke="${C.hatch}" stroke-width="1.2"/></pattern></defs>`;
+ s+=`<rect x="${VB.x}" y="${VB.y}" width="${VB.w}" height="${VB.h}" fill="${C.sheet}"/>`;
+ s+=`<rect x="${VB.x+12}" y="${VB.y+12}" width="${VB.w-24}" height="${VB.h-24}" fill="none" stroke="${C.mut}" stroke-width=".6"/>`;
+ if(o.zones)zones.forEach(z=>s+=Pl(z.p,`fill="${z.c}" fill-opacity="${C.zone}" stroke="none"`,true));
+ // room boundary between hallway and living (open)
+ s+=Ln(190,218,290,218,`stroke="${C.mut}" stroke-width=".8" stroke-dasharray="6 4"`);
+ if(o.furn){furn.filter(f=>f.k==='rug').forEach(f=>s+=furnSvg(f,C));furn.filter(f=>f.k!=='rug').forEach(f=>s+=furnSvg(f,C))}
+ fixtures.forEach(f=>s+=fixSvg(f,C));
+ // walls
+ bearing.forEach(b=>s+=R(...b,`fill="${C.wall}"`)+R(...b,`fill="url(#hatch)"`));
+ s+=R(-18,-18,456,877,`fill="none" stroke="${C.wall}" stroke-width="1.2"`);
+ parts.forEach(p=>s+=R(...p,`fill="${C.part}" stroke="${C.wall}" stroke-width=".6"`));
+ s+=R(...glass,`fill="${C.sheet}" stroke="${C.glass}" stroke-width="1"`)+Ln(0,536.5,420,536.5,`stroke="${C.glass}" stroke-width=".6"`);
+ s+=R(160,534,210,5,`fill="${C.acc}" stroke="${C.acc}"`);
+ openings.forEach(op=>s+=doorSvg(op,C));
+ if(o.lights)lights.forEach(l=>s+=lightSvg(l,C));
+ if(o.nets)nets.forEach(n=>s+=netSvg(n,C));
+ // labels
+ rooms.forEach(r=>{const X=SX(...r.lab),Y=SY(...r.lab),l1=r.name,l2=fmt(r.a,2)+' м²',l3=r.b.h+' × '+r.b.w;
+  const wd=Math.max(l1.length*8.6,l2.length*7.6,70)+14;
+  s+=`<rect x="${X-wd/2}" y="${Y-27}" width="${wd}" height="52" rx="3" fill="${C.lab}" fill-opacity=".92"/>`;
+  s+=`<text x="${X}" y="${Y-10}" text-anchor="middle" font-size="15" font-weight="600" fill="${C.ink}">${r.no}. ${l1}</text>`;
+  s+=`<text x="${X}" y="${Y+6}" text-anchor="middle" font-size="13" fill="${C.ink}">${l2}</text>`;
+  s+=`<text x="${X}" y="${Y+20}" text-anchor="middle" font-size="11" fill="${C.mut}">${l3}</text>`});
+ if(o.zones)zones.forEach(z=>{const X=SX(...z.l),Y=SY(...z.l),wd=z.n.length*6.6+12;s+=`<rect x="${X-wd/2}" y="${Y-9}" width="${wd}" height="16" rx="8" fill="${z.c}" stroke="${C.mut}" stroke-width=".5"/><text x="${X}" y="${Y+3}" text-anchor="middle" font-size="10.5" fill="#2b2a28">${z.n}</text>`});
+ // dims
+ if(o.dims){
+  s+=chainH([0,218,534,539,824],-55,C,-18)+dimH(0,824,-88,'824',C,-55);
+  s+=chainH([0,208,218,534,539,824],485,C,438);
+  s+=chainV([0,20,160,240,380,420],900,C,859)+dimV(0,420,935,'420',C,900);
+  s+=chainV([0,90,180,230,240,420],-142,C,-110)+dimV(0,420,-175,'420',C,-142);
+  if(o.furn)passes.forEach(p=>{const v=dist(p),X1=SX(...p.a),Y1=SY(...p.a),X2=SX(...p.b),Y2=SY(...p.b);
+   s+=(Math.abs(Y1-Y2)>Math.abs(X1-X2))?dimV(Math.min(Y1,Y2),Math.max(Y1,Y2),X1,v,C,null,C.acc):dimH(Math.min(X1,X2),Math.max(X1,X2),Y1,v,C,null,C.acc)});
+ }
+ if(o.views)views.forEach(v=>s+=camSvg(v,C));
+ // north arrow + scale bar
+ s+=`<g transform="translate(-150,560)"><circle cx="0" cy="0" r="22" fill="none" stroke="${C.ink}" stroke-width=".8"/><path d="M-20,0 L8,-8 L2,0 L8,8 Z" fill="${C.ink}"/><text x="-34" y="5" text-anchor="middle" font-size="14" font-weight="600" fill="${C.ink}">С</text></g>`;
+ s+=`<g transform="translate(-100,600)">`;for(let i=0;i<3;i++)s+=`<rect x="${i*100}" y="0" width="100" height="8" fill="${i%2?C.sheet:C.ink}" stroke="${C.ink}" stroke-width=".8"/>`;
+ for(let i=0;i<=3;i++)s+=`<text x="${i*100}" y="24" text-anchor="middle" font-size="12" fill="${C.ink}">${i}${i===3?' м':''}</text>`;s+=`</g>`;
+ // title block
+ const tb={x:640,y:530,w:330,h:112};
+ s+=`<g font-size="11" fill="${C.ink}"><rect x="${tb.x}" y="${tb.y}" width="${tb.w}" height="${tb.h}" fill="${C.sheet}" stroke="${C.ink}" stroke-width="1"/>`+
+  `<line x1="${tb.x}" y1="${tb.y+38}" x2="${tb.x+tb.w}" y2="${tb.y+38}" stroke="${C.ink}" stroke-width=".6"/><line x1="${tb.x}" y1="${tb.y+76}" x2="${tb.x+tb.w}" y2="${tb.y+76}" stroke="${C.ink}" stroke-width=".6"/><line x1="${tb.x+220}" y1="${tb.y+38}" x2="${tb.x+220}" y2="${tb.y+tb.h}" stroke="${C.ink}" stroke-width=".6"/>`+
+  `<text x="${tb.x+10}" y="${tb.y+17}" font-size="15" font-weight="600">P-01 · MINIMAL CORE</text><text x="${tb.x+10}" y="${tb.y+32}" fill="${C.mut}">Квартира-студия, 34,0 м² · AI-студия дизайна интерьеров</text>`+
+  `<text x="${tb.x+10}" y="${tb.y+55}">${o.furn?'План расстановки мебели':'Обмерный план (без мебели)'}</text><text x="${tb.x+10}" y="${tb.y+70}" fill="${C.mut}">Размеры в см, в чистоте</text>`+
+  `<text x="${tb.x+230}" y="${tb.y+55}">М 1:50 (А4)</text><text x="${tb.x+230}" y="${tb.y+70}" fill="${C.mut}">Лист 1</text>`+
+  `<text x="${tb.x+10}" y="${tb.y+97}" font-weight="600" fill="${C.acc}">Демонстрационная концепция</text><text x="${tb.x+230}" y="${tb.y+97}">12.2026</text></g>`;
+ if(!o.exp)rooms.forEach(r=>s+=Pl(r.poly,`fill="${o.sel===r.id?C.acc:'transparent'}" fill-opacity="${o.sel===r.id?.1:0}" class="hit" data-room="${r.id}"`,true));
+ return s+'</svg>';
+}
+
+/* ---------- UI ---------- */
+const st={furn:true,dims:true,zones:false,lights:false,nets:false,views:false,sel:'r3',z:1};
+try{const sv=JSON.parse(localStorage.getItem('p01-ui')||'null');if(sv)Object.assign(st,sv)}catch(e){}
+const $=id=>document.getElementById(id);
+const viewer=$('viewer');
+function render(){
+ viewer.innerHTML=build({...st,dark:isDark()});viewer.style.setProperty('--z',st.z);$('zVal').textContent=Math.round(st.z*100)+'%';
+ $('mEmpty').setAttribute('aria-pressed',!st.furn);$('mFurn').setAttribute('aria-pressed',st.furn);
+ [['lDim','dims'],['lZone','zones'],['lLight','lights'],['lNet','nets'],['lView','views']].forEach(([i,k])=>$(i).checked=st[k]);
+ card(st.sel);try{localStorage.setItem('p01-ui',JSON.stringify(st))}catch(e){}
+}
+function opsFor(r){return openings.filter(o=>o.rooms.includes(r.id))}
+function card(id){const r=rooms.find(q=>q.id===id);if(!r)return;
+ $('roomCard').innerHTML=`<h3>${r.no}. ${esc(r.name)}</h3><dl><dt>Площадь</dt><dd>${fmt(r.a,2)} м²</dd><dt>Размеры</dt><dd>${r.b.h} × ${r.b.w} см, h ${HC}</dd><dt>Назначение</dt><dd>${esc(r.purpose)}</dd><dt>Проёмы</dt><dd>${opsFor(r).map(o=>esc(o.id+' '+o.n+' '+o.len+'×'+o.H)).join('<br>')||'открытый проём'}</dd><dt>Пол</dt><dd>${esc(r.floor)}</dd><dt>Мебель</dt><dd>${furn.filter(f=>f.r===r.id).length} поз.</dd></dl>`}
+viewer.addEventListener('mouseover',e=>{const h=e.target.closest('[data-room]');if(h)card(h.dataset.room)});
+viewer.addEventListener('mouseleave',()=>card(st.sel));
+viewer.addEventListener('click',e=>{const h=e.target.closest('[data-room]');if(h){st.sel=h.dataset.room;render()}});
+$('mEmpty').onclick=()=>{st.furn=false;render()};$('mFurn').onclick=()=>{st.furn=true;render()};
+[['lDim','dims'],['lZone','zones'],['lLight','lights'],['lNet','nets'],['lView','views']].forEach(([i,k])=>$(i).onchange=e=>{st[k]=e.target.checked;render()});
+$('zIn').onclick=()=>{st.z=Math.min(3,+(st.z+.25).toFixed(2));render()};$('zOut').onclick=()=>{st.z=Math.max(1,+(st.z-.25).toFixed(2));render()};
+const expSvg=()=>'<?xml version="1.0" encoding="UTF-8"?>\n'+build({...st,dark:false,exp:true});
+function flash(el,m){el.textContent=m;setTimeout(()=>el.textContent='',3500)}
+$('cpSvg').onclick=()=>{const t=expSvg();$('svgCode').value=t;navigator.clipboard.writeText(t).then(()=>flash($('toast'),'SVG скопирован в буфер обмена')).catch(()=>{$('codebox').style.display='block';$('shSvg').setAttribute('aria-expanded','true');flash($('toast'),'Буфер недоступен: скопируйте код из поля ниже')})};
+$('shSvg').onclick=()=>{const open=$('codebox').style.display!=='block';$('codebox').style.display=open?'block':'none';$('shSvg').setAttribute('aria-expanded',open);$('shSvg').textContent=open?'Скрыть код SVG':'Показать код SVG';if(open)$('svgCode').value=expSvg()};
+new MutationObserver(()=>render()).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+const mq=matchMedia('(prefers-color-scheme: dark)');if(mq.addEventListener)mq.addEventListener('change',render);
+
+/* legend */
+const lg=(svg,t)=>`<div><svg viewBox="0 0 38 20" aria-hidden="true">${svg}</svg>${t}</div>`;
+$('legend').innerHTML=[
+ lg('<rect x="1" y="5" width="36" height="10" fill="#3a3936"/><g stroke="#a29d95" stroke-width="1.1"><line x1="4" y1="15" x2="14" y2="5"/><line x1="14" y1="15" x2="24" y2="5"/><line x1="24" y1="15" x2="34" y2="5"/></g>','Несущая / наружная стена'),
+ lg('<rect x="1" y="7" width="36" height="6" fill="#8d8982" stroke="#3a3936" stroke-width=".6"/>','Перегородка 10 см'),
+ lg('<rect x="1" y="8" width="36" height="4" fill="#fff" stroke="#5f8796"/><rect x="14" y="8" width="12" height="4" fill="#a8834f"/>','Стеклянная перегородка / глухая панель изголовья'),
+ lg('<g stroke="#3d3b38" stroke-width=".8" fill="none"><rect x="1" y="4" width="36" height="12"/><line x1="1" y1="9" x2="37" y2="9"/><line x1="1" y1="11" x2="37" y2="11"/></g>','Окно'),
+ lg('<g stroke="#3d3b38" fill="none"><line x1="4" y1="18" x2="4" y2="2" stroke-width="2.2"/><path d="M4,2 A16,16 0 0 1 20,18" stroke-width=".8"/></g>','Дверь распашная'),
+ lg('<g stroke="#5f8796" fill="none"><rect x="2" y="8" width="26" height="4"/></g><path d="M28,6 l6,4 l-6,4" fill="none" stroke="#3d3b38"/>','Дверь раздвижная'),
+ lg('<g stroke="#3d3b38" stroke-width=".8" fill="#fbfaf8"><rect x="2" y="3" width="34" height="14"/><line x1="2" y1="3" x2="36" y2="17"/><line x1="36" y1="3" x2="2" y2="17"/></g>','Встроенный шкаф'),
+ lg('<rect x="2" y="3" width="34" height="14" fill="#fbfaf8" stroke="#3d3b38"/>','Мебель, сантехника'),
+ lg('<rect x="2" y="7" width="34" height="6" fill="#fbfaf8" stroke="#3d3b38" stroke-width=".8"/><g stroke="#3d3b38" stroke-width=".5"><line x1="10" y1="7" x2="10" y2="13"/><line x1="19" y1="7" x2="19" y2="13"/><line x1="28" y1="7" x2="28" y2="13"/></g>','Радиатор'),
+ lg('<rect x="10" y="1" width="18" height="18" fill="#3a3936"/><circle cx="16" cy="7" r="3" fill="#fff"/><rect x="19" y="10" width="7" height="7" fill="#fff"/>','Шахта: стояки + вентканал'),
+ lg('<line x1="3" y1="10" x2="35" y2="10" stroke="#4a4844"/><line x1="0" y1="14" x2="6" y2="6" stroke="#4a4844" stroke-width="1.3"/><line x1="32" y1="14" x2="38" y2="6" stroke="#4a4844" stroke-width="1.3"/>','Размер, см'),
+ lg('<line x1="3" y1="10" x2="35" y2="10" stroke="#a8834f"/><line x1="0" y1="14" x2="6" y2="6" stroke="#a8834f" stroke-width="1.3"/><line x1="32" y1="14" x2="38" y2="6" stroke="#a8834f" stroke-width="1.3"/>','Ширина прохода, см'),
+ lg('<g stroke="#c48a1e" stroke-width="1.3" fill="none"><circle cx="9" cy="10" r="6"/><line x1="3" y1="10" x2="15" y2="10"/><line x1="9" y1="4" x2="9" y2="16"/><circle cx="28" cy="10" r="7"/></g><circle cx="28" cy="10" r="3" fill="#c48a1e"/>','Точечный светильник / подвес'),
+ lg('<line x1="2" y1="7" x2="36" y2="7" stroke="#c48a1e" stroke-width="3"/><line x1="2" y1="15" x2="36" y2="15" stroke="#c48a1e" stroke-width="2" stroke-dasharray="6 3"/>','Трек / LED-линия'),
+ lg('<circle cx="9" cy="10" r="5" fill="#2f6f9e"/><circle cx="27" cy="10" r="5" fill="#fff" stroke="#2f6f9e" stroke-width="1.3"/>','Водоразбор / розетка'),
+ lg('<path d="M8,10 L34,2 A27,27 0 0 1 34,18 Z" fill="#a8834f" fill-opacity=".2" stroke="#a8834f"/><circle cx="8" cy="10" r="6" fill="#a8834f"/>','Точка съёмки')
+].join('');
+
+/* ---------- tables ---------- */
+const td=(v,c)=>`<td${c?` class="${c}"`:''}>${v}</td>`;
+$('explT').innerHTML=`<thead><tr><th>№</th><th>Помещение</th><th>Назначение</th><th class="n">Площадь, м²</th></tr></thead><tbody>${rooms.map(r=>`<tr>${td(r.no)}${td(esc(r.name))}${td(esc(r.purpose))}${td(fmt(r.a,2),'n')}</tr>`).join('')}</tbody><tfoot><tr><td></td><td>Итого</td><td>Жилая часть (3+4): ${fmt(rooms[2].a+rooms[3].a,2)} м²</td><td class="n">${fmt(sumA,2)}</td></tr></tfoot>`;
+$('sizeT').innerHTML=`<thead><tr><th>Помещение</th><th class="n">Длина (С–Ю)</th><th class="n">Ширина (З–В)</th><th class="n">Высота</th><th class="n">Периметр</th><th>Пол</th></tr></thead><tbody>${rooms.map(r=>`<tr>${td(esc(r.name))}${td(r.b.h+' см','n')}${td(r.b.w+' см','n')}${td(HC+' см','n')}${td(fmt(2*(r.b.w+r.b.h)/100,2)+' м','n')}${td(esc(r.floor))}</tr>`).join('')}</tbody>`;
+const rn=id=>rooms.find(r=>r.id===id).name;
+$('specT').innerHTML=`<thead><tr><th>Поз.</th><th>Наименование</th><th>Помещение</th><th>Габарит, см</th><th class="n">X, Y от СЗ угла</th></tr></thead><tbody>${furn.map((f,i)=>`<tr>${td(i+1)}${td(esc(f.n))}${td(esc(rn(f.r)))}${td(esc(f.dim))}${td(f.x+', '+f.y,'n')}</tr>`).join('')}</tbody>`;
+$('zoneT').innerHTML=`<thead><tr><th>Зона</th><th class="n">≈ м²</th></tr></thead><tbody>${zones.map(z=>`<tr>${td(`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${z.c};margin-right:8px;vertical-align:-1px"></span>`+esc(z.n))}${td(fmt(area(z.p),1),'n')}</tr>`).join('')}</tbody>`;
+$('lightT').innerHTML=`<thead><tr><th>Гр.</th><th>Где</th><th>Светильник</th><th class="n">K</th></tr></thead><tbody>${lightGroups.map(g=>`<tr>${td(g[0])}${td(esc(g[1]))}${td(esc(g[2]))}${td(g[3],'n')}</tr>`).join('')}</tbody>`;
+$('sw').innerHTML=palette.map(p=>`<div><i style="background:${p[0]}"></i><p><b>${esc(p[1])}</b>${p[0]} · ${esc(p[2])}</p></div>`).join('');
+$('matT').innerHTML=`<thead><tr><th>Поверхность</th><th>Материал</th><th>Цвет</th><th>Примечание</th></tr></thead><tbody>${materials.map(m=>`<tr>${td(esc(m[0]))}${td(esc(m[1]))}${td(`<span style="display:inline-block;width:12px;height:12px;border-radius:3px;background:${m[2]};border:1px solid #0002;margin-right:6px;vertical-align:-1px"></span>${m[2]}`)}${td(esc(m[3]))}</tr>`).join('')}</tbody>`;
+const bsum=budget.reduce((s,b)=>s+b[1],0);
+$('bud').innerHTML=budget.map(b=>`<div class="brow"><div>${esc(b[0])}</div><div class="tr"><i style="width:${b[1]/28*100}%"></i></div><span>${b[1]} %</span><span>$${(BUDGET*b[1]/100).toLocaleString('ru-RU')}</span></div>`).join('')+`<div class="brow" style="font-weight:600;border-top:1px solid var(--line);padding-top:8px"><div>Итого</div><div></div><span>${bsum} %</span><span>$${(budget.reduce((s,b)=>s+BUDGET*b[1]/100,0)).toLocaleString('ru-RU')}</span></div>`;
+$('roomsD').innerHTML=rooms.map(r=>`<div><h3>${r.no}. ${esc(r.name)} · ${fmt(r.a,2)} м²</h3><p>${esc(r.feat)}</p><p><b>Материалы:</b> ${esc(r.mat)}.</p><p><b>Свет:</b> ${esc(r.light)}.</p></div>`).join('');
+$('viewT').innerHTML=`<thead><tr><th>Код</th><th>Ракурс</th><th>Точка камеры X, Y</th><th>Направление</th><th class="n">Высота</th><th class="n">Фокус</th><th>В кадре</th></tr></thead><tbody>${views.map(v=>`<tr>${td(v.id)}${td(esc(v.n))}${td(v.x+', '+v.y+' см')}${td(dirName(v.dir))}${td(v.h+' см','n')}${td(v.f+' мм','n')}${td(esc(v.fr))}</tr>`).join('')}</tbody>`;
+function dirName(a){const n=['на восток','на юго-восток','на юг','на юго-запад','на запад','на северо-запад','на север','на северо-восток'];return n[Math.round(((a%360)+360)%360/45)%8]+' ('+a+'°)'}
+
+/* ---------- QC ---------- */
+const ov=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+const pip=(pt,poly)=>{let c=false;for(let i=0,j=poly.length-1;i<poly.length;j=i++){const[xi,yi]=poly[i],[xj,yj]=poly[j];if(((yi>pt[1])!==(yj>pt[1]))&&(pt[0]<(xj-xi)*(pt[1]-yi)/(yj-yi)+xi))c=!c}return c};
+const solid=[...furn.filter(f=>!f.ov),...fixtures];
+const clashes=[];for(let i=0;i<solid.length;i++)for(let j=i+1;j<solid.length;j++)if(ov(fxy(solid[i]),fxy(solid[j])))clashes.push(solid[i].id+'×'+solid[j].id);
+const outside=[...furn,...fixtures].filter(f=>{const r=rooms.find(q=>q.id===f.r);return[[f.x+.5,f.y+.5],[f.x+f.w-.5,f.y+.5],[f.x+.5,f.y+f.h-.5],[f.x+f.w-.5,f.y+f.h-.5]].some(p=>!pip(p,r.poly))}).map(f=>f.id);
+const doorHits=[];openings.forEach(o=>{const b=swingBox(o);if(b)solid.forEach(f=>{if(ov(b,fxy(f)))doorHits.push(o.id+'×'+f.id)})});
+const partA=[...parts,glass].reduce((s,p)=>s+p[2]*p[3],0)/10000,envA=W*D/10000;
+const passOk=passes.map(p=>({...p,v:dist(p)}));
+const qc=[
+ [Math.abs(sumA-TOTAL)<=0.05,`Сумма площадей помещений ${fmt(sumA,2)} м² = заданной ${fmt(TOTAL,1)} м²`],
+ [Math.abs(sumA+partA-envA)<0.001,`Помещения ${fmt(sumA,2)} + перегородки ${fmt(partA,2)} = габарит в чистоте 4,20 × 8,24 = ${fmt(envA,2)} м²`],
+ [clashes.length===0,clashes.length?`Пересечения мебели: ${clashes.join(', ')}`:`Пересечений мебели и оборудования нет (${solid.length} объектов, ${solid.length*(solid.length-1)/2} пар; ковёр и машина под столешницей исключены как допустимые наложения)`],
+ [outside.length===0,outside.length?`Вне помещения: ${outside.join(', ')}`:'Все предметы находятся внутри своих помещений'],
+ [doorHits.length===0,doorHits.length?`Дуги дверей перекрыты: ${doorHits.join(', ')}`:'Зоны открывания распашных дверей свободны'],
+ [passOk.every(p=>p.v>=p.min),`Проходы: ${passOk.filter(p=>p.v>=p.min).length} из ${passOk.length} соответствуют минимумам`],
+ [Math.abs(TOTAL*PRICE-51)<.001,`Стоимость проекта: ${fmt(TOTAL,1)} × $1,50 = $${fmt(TOTAL*PRICE,2)}`],
+ [bsum===100,`Бюджет распределён на ${bsum} % = $${BUDGET.toLocaleString('ru-RU')}`],
+ [true,'Несущие стены и шахта не изменяются; мокрая зона на месте стояка']
+];
+$('qcL').innerHTML=qc.map(q=>`<li><span class="${q[0]?'y':'x'}">${q[0]?'✓':'✗'}</span> ${esc(q[1])}</li>`).join('');
+$('passT').innerHTML=`<thead><tr><th>Проход</th><th class="n">Факт</th><th class="n">Минимум</th><th>Итог</th></tr></thead><tbody>${passOk.map(p=>`<tr>${td(esc(p.n))}${td(p.v+' см','n')}${td(p.min+' см','n')}${td(p.v>=p.min?'<span style="color:var(--ok)">норма</span>':'<span style="color:var(--bad)">мало</span>')}</tr>`).join('')}</tbody>`;
+
+/* ---------- TZ for ChatGPT ---------- */
+function opText(o,r){const wn={N:'северная стена',S:'южная стена (фасад)',P:'стеклянная перегородка'};
+ if(o.ax==='h'){const from=o.at-r.b.x;const wall=o.wall==='P'?(r.id==='r3'?'южная граница — стеклянная перегородка':'северная граница — стеклянная перегородка'):wn[o.wall];
+  return `${o.id} ${o.n}: ${wall}, ${from} см от западной стены помещения, ширина ${o.len}, высота ${o.H}${o.sill?', подоконник '+o.sill:''}; ${o.note}`}
+ const wall=r.id==='r2'?'восточная стена':'западная стена';return `${o.id} ${o.n}: ${wall}, ${o.at-r.b.y} см от северной стены, ширина ${o.len}, высота ${o.H}; ${o.note}`}
+function tz(){const L=[];
+ L.push('ПАСПОРТ ПРОЕКТА');
+ L.push('• Номер проекта: P-01 «Minimal Core» — демонстрационная концепция для портфолио (не заказ реального клиента)');
+ L.push('• Страна: СНГ (без привязки к конкретному городу)');
+ L.push(`• Общая площадь: ${fmt(sumA,2)} м² (сумма помещений)`);
+ L.push('• Количество комнат: 1 — квартира-студия; спальная зона за стеклянной перегородкой');
+ L.push(`• Стоимость проекта: ${fmt(TOTAL,1)} м² × $1,50 = $${fmt(TOTAL*PRICE,0)}`);
+ L.push('• Бюджет ремонта: $13 000 (ремонт + меблировка, ≈ $382/м²)');
+ L.push('• Стиль интерьера: современный минимализм');
+ L.push('• Пожелания: чистое, лёгкое, функциональное пространство без визуального шума; максимум света; всё хранение за фасадами; подходит одному человеку, паре или под аренду');
+ L.push('• Ограничения: несущие стены и шахту не трогать; мокрая зона на месте; газа нет; потолок 270 без подвесных конструкций');
+ L.push('');
+ L.push('ГЕОМЕТРИЯ И ОРИЕНТАЦИЯ');
+ L.push('• Квартира — прямоугольник 420 см (запад–восток) × 824 см (север–юг) в чистоте, высота потолка 270 см.');
+ L.push('• Север — входная стена (из общего коридора). Юг — фасад с двумя окнами. Запад и восток — глухие межквартирные стены.');
+ L.push('• Координаты: начало 0/0 — северо-западный внутренний угол; X растёт на восток, Y — на юг, всё в сантиметрах.');
+ L.push('• Порядок с севера на юг: санузел (запад) + прихожая (восток) → кухня-гостиная во всю ширину → стеклянная перегородка Y=534–539 → спальная зона у окон.');
+ L.push('• Стеклянная перегородка: профиль 20 мм тёплый белый RAL 9010, прозрачное стекло; фрагмент X=160–370 — глухая панель шпон дуба высотой 120 см (изголовье кровати), выше рифлёное стекло. Раздвижная дверь X=50–130.');
+ L.push('• Открытый проём без двери между прихожей и кухней-гостиной: X=190–290 на линии Y=218.');
+ L.push('');
+ L.push('ДАННЫЕ ПО КАЖДОМУ ПОМЕЩЕНИЮ');
+ rooms.forEach(r=>{
+  L.push('');
+  L.push(`${r.no}. ${r.name.toUpperCase()} — ${fmt(r.a,2)} м²`);
+  L.push(`• Размеры: длина (С–Ю) ${r.b.h} см × ширина (З–В) ${r.b.w} см × высота ${HC} см; положение в квартире X ${r.b.x}–${r.b.x+r.b.w}, Y ${r.b.y}–${r.b.y+r.b.h}.`);
+  L.push(`• Назначение: ${r.purpose}.`);
+  const ops=opsFor(r);L.push('• Окна и двери:');ops.forEach(o=>L.push('   – '+opText(o,r)));if(r.id==='r1'||r.id==='r3')L.push('   – Открытый проём 100 см в '+(r.id==='r1'?'южной границе прихожей (ведёт в кухню-гостиную)':'северной границе (из прихожей), X=190–290'));
+  L.push('• Мебель и оборудование (X — от западной стены помещения, Y — от северной границы помещения, см):');
+  furn.filter(f=>f.r===r.id).forEach(f=>L.push(`   – ${f.n}: X ${f.x-r.b.x}–${f.x-r.b.x+f.w}, Y ${f.y-r.b.y}–${f.y-r.b.y+f.h}; габарит ${f.dim}`));
+  fixtures.filter(f=>f.r===r.id).forEach(f=>L.push(`   – ${f.n}: X ${f.x-r.b.x}–${f.x-r.b.x+f.w}, Y ${f.y-r.b.y}–${f.y-r.b.y+f.h}`));
+  L.push(`• Цветовая палитра: ${r.pal}.`);
+  L.push(`• Материалы: ${r.mat}.`);
+  L.push(`• Освещение: ${r.light}.`);
+  L.push(`• Особенности: ${r.feat}`);
+  L.push(`• Ракурсы: ${r.views.map(id=>{const v=views.find(q=>q.id===id);return `${v.id} «${v.n}»`}).join('; ')}.`);
+ });
+ L.push('');
+ L.push('ОБЩАЯ ПАЛИТРА (HEX)');palette.forEach(p=>L.push(`• ${p[0]} — ${p[1]}: ${p[2]}`));
+ L.push('');
+ L.push('СЦЕНАРИИ ОСВЕЩЕНИЯ ДЛЯ РЕНДЕРОВ');
+ L.push('• Дневной (основной для портфолио): мягкое солнце с юга через окна W1, W2; свет проходит через стеклянную перегородку до кухни; искусственный свет выключен, кроме подсветки столешницы.');
+ L.push('• Вечерний: трек над гостиной 30–50 %, подвес над столом 2700 K, бра в спальне; за окнами сумерки.');
+ L.push('');
+ L.push('ТРЕБОВАНИЯ К ВИЗУАЛИЗАЦИИ');
+ L.push('• Создать фотореалистичные изображения строго по утверждённой планировке: сохранить пропорции помещений, положение окон, дверей, перегородок и мебели по координатам выше.');
+ L.push('• Все помещения в единой стилистике: современный минимализм, тёплый белый + тёплый серый + светлый дуб, графит только в мелких деталях.');
+ L.push('• Без декоративного шума: максимум 1–2 предмета декора на поверхность, без картин-галерей, без ярких цветов, без лепнины и карнизов.');
+ L.push('• Фасады без ручек, двери скрытого монтажа, цоколи утоплены, пол без порогов.');
+ L.push('• Не добавлять мебель, которой нет в списке; не менять число и форму окон; не придумывать балкон.');
+ L.push('• Формат кадров 3:2 или 4:5, вертикали без завала (коррекция перспективы), реалистичный дневной свет, лёгкая зернистость.');
+ L.push('');
+ L.push('РАКУРСЫ');views.forEach(v=>L.push(`• ${v.id} «${v.n}»: камера X=${v.x}, Y=${v.y} см, высота ${v.h} см, направление ${dirName(v.dir)}, ${v.f} мм; в кадре: ${v.fr}.`));
+ return L.join('\n');
+}
+document.querySelectorAll('table.stack').forEach(t=>{const h=[...t.querySelectorAll('thead th')].map(x=>x.textContent);t.querySelectorAll('tbody tr,tfoot tr').forEach(tr=>[...tr.children].forEach((c,i)=>c.dataset.l=h[i]||''))});
+const tzT=tz();$('tzText').textContent=tzT;
+$('cpTz').onclick=()=>navigator.clipboard.writeText(tzT).then(()=>flash($('toast2'),'ТЗ скопировано')).catch(()=>{const s=getSelection(),rg=document.createRange();rg.selectNodeContents($('tzText'));s.removeAllRanges();s.addRange(rg);flash($('toast2'),'Буфер недоступен: текст выделен, нажмите Ctrl+C')});
+
+render();
+}
+</script>
+</body>
+</html>
