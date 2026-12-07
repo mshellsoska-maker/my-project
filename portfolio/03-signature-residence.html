@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Signature Residence — 125 м²</title>
-<meta name="claude:search" content="Демонстрационный проект премиальной квартиры 125 м² в стиле Modern Luxury с элементами неоклассики: интерактивный 2D-план сверху с переключением пустой и меблированной планировки, слоями размеров, зонирования, освещения, инженерных сетей и ракурсов камер. Ниже — полная проектная документация: экспликация, спецификация мебели, палитра, материалы, бюджет и техническое задание для фотореалистичной визуализации. Похоже на лист архитектурного бюро с планом и альбомом дизайн-проекта.">
+<meta name="claude:search" content="Демонстрационный проект премиальной квартиры 125 м² в стиле Modern Luxury с элементами неоклассики: интерактивный 2D-план сверху с переключением пустой и меблированной планировки, слоями размеров, зонирования, освещения, инженерных сетей и ракурсов камер, и 3D-модель «кукольный домик», которую можно вращать. Ниже — полная проектная документация: экспликация, спецификация мебели, палитра, материалы, бюджет и техническое задание для фотореалистичной визуализации. Похоже на лист архитектурного бюро с планом и альбомом дизайн-проекта.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Jost:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -93,6 +93,14 @@ pre{background:var(--panel);border:1px solid var(--line);border-radius:6px;paddi
 ul.tight{padding-left:20px;margin:6px 0}
 ul.tight li{margin:4px 0}
 textarea{width:100%;min-height:180px;font:12px ui-monospace,Menlo,monospace;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:8px}
+#model3d{border-bottom:1px solid var(--line);background:var(--panel);padding:30px 0}
+.v3d{position:relative;height:clamp(360px,58vw,640px);border:1px solid var(--line);border-radius:6px;overflow:hidden;background:light-dark(#efe9df,#16181b);touch-action:none}
+.v3d canvas{display:block;width:100%;height:100%}
+.v3dmsg{position:absolute;inset:0;display:grid;place-items:center;padding:24px;text-align:center;color:var(--mute);font-size:15px}
+.v3dmsg[hidden]{display:none}
+#m3rooms{padding:4px 0 12px}
+#m3rooms button{flex:none;border:1px solid var(--line);background:transparent;color:var(--ink);font:500 14px Inter,sans-serif;padding:0 12px;min-height:40px;border-radius:20px;cursor:pointer}
+#m3rooms button[aria-pressed=true]{background:var(--wood);color:#fff;border-color:var(--wood)}
 footer{padding:28px 0 40px;font-size:13px;color:var(--mute)}
 @media(max-width:860px){.hd,.under,.g2{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 6px}.bar{grid-template-columns:minmax(0,1fr) auto}.bar .tr{grid-column:1/-1;grid-row:2}}
@@ -151,9 +159,28 @@ footer{padding:28px 0 40px;font-size:13px;color:var(--mute)}
  </div>
 </div>
 
+<section id="model3d">
+ <div class="wrap">
+  <h2>3D-модель</h2>
+  <p>Объёмная модель строится в браузере из тех же данных, что и план: полы по контурам помещений, стены и перегородки с реальными проёмами окон и дверей, пилоны, мебель в габаритах спецификации. Вращайте мышью или пальцем, колесо или два пальца — масштаб, правая кнопка — сдвиг.</p>
+  <div class="tb" role="toolbar" aria-label="Управление 3D-моделью" style="padding-top:4px">
+   <div class="seg" role="group" aria-label="Вид">
+    <button id="m3-doll" aria-pressed="true">Кукольный домик</button>
+    <button id="m3-full" aria-pressed="false">Полная высота</button>
+    <button id="m3-top" aria-pressed="false">Вид сверху</button>
+   </div>
+   <label class="chk"><input type="checkbox" id="m3-furn" checked> Мебель</label>
+   <button class="btn" id="m3-reset">Вся квартира</button>
+  </div>
+  <div class="scroll" id="m3rooms" role="group" aria-label="Фокус на помещение"></div>
+  <div class="v3d" id="v3d"><div class="v3dmsg" id="v3dMsg">Загрузка 3D-модели…</div></div>
+  <p class="hint">«Кукольный домик» срезает стены на высоте 1,2 м. Модель упрощённая: формы мебели схематичные, цвета отделки по палитре проекта. Модель в формате GLB входит в комплект файлов проекта.</p>
+ </div>
+</section>
+
 <nav class="sec" aria-label="Разделы">
  <div class="wrap scroll">
-  <a href="#concept">1 Концепция</a><a href="#about">2 Квартира</a><a href="#expl">3 Экспликация</a><a href="#sizes">4 Размеры</a><a href="#plan-sec">5–6 Планировки</a><a href="#spec">7 Мебель</a><a href="#zoning">8 Зонирование</a><a href="#light">9 Освещение</a><a href="#palette">10 Палитра</a><a href="#materials">11 Материалы</a><a href="#budget">12 Бюджет</a><a href="#roomsd">13 Помещения</a><a href="#tz">14 ТЗ для ChatGPT</a><a href="#views">15 Ракурсы</a><a href="#qc">Контроль качества</a><a href="#check">Проверка специалистом</a>
+  <a href="#model3d">3D-модель</a><a href="#concept">1 Концепция</a><a href="#about">2 Квартира</a><a href="#expl">3 Экспликация</a><a href="#sizes">4 Размеры</a><a href="#plan-sec">5–6 Планировки</a><a href="#spec">7 Мебель</a><a href="#zoning">8 Зонирование</a><a href="#light">9 Освещение</a><a href="#palette">10 Палитра</a><a href="#materials">11 Материалы</a><a href="#budget">12 Бюджет</a><a href="#roomsd">13 Помещения</a><a href="#tz">14 ТЗ для ChatGPT</a><a href="#views">15 Ракурсы</a><a href="#qc">Контроль качества</a><a href="#check">Проверка специалистом</a>
  </div>
 </nav>
 
@@ -788,12 +815,157 @@ ${lightSc.map(([a,b])=>`• ${a}: ${b}`).join('\n')}
 6. Без людей, без логотипов и брендов, без текста на изображениях. Декор умеренный: книги, вазы, 1–2 крупных растения, графика в бронзовых рамах.
 7. Вид из окон — нейтральный городской пейзаж с высоты 14-го этажа, небо светлое.
 8. Сдать: 12 кадров К1–К12 в сценарии «День» + 3 вечерних (К1, К4, К7), затем подбор мебели и материалов по этому ТЗ и сборку итогового PDF.
+
+3D-РЕФЕРЕНС
+К ТЗ приложены файлы, построенные из тех же данных, что и чертёж:
+• p03-model.glb — упрощённая 3D-модель квартиры в метрах (оси: X — восток, Z — юг, Y — вверх; начало — северо-западный внутренний угол): полы по контурам помещений, стены и перегородки с проёмами окон и дверей, остекление, пилоны, мебель и сантехника в габаритах спецификации.
+• p03-plan-furnished.svg и p03-plan-empty.svg — 2D-планы с мебелью и без.
+• p03-3d-dollhouse.png (кукольный домик, стены срезаны на 1,2 м), p03-3d-top.png (вид сверху) и рендеры по помещениям p03-3d-<помещение>.png.
+ChatGPT обязан сохранять геометрию помещений, положение и ширину окон и дверей, расстановку и габариты мебели строго по этим файлам. Модель схематичная: формы мебели и цвета отделки условные, материалы и детали брать из разделов ТЗ выше. При расхождении текста и модели приоритет у размеров в тексте ТЗ.
 `;
 $('tzPre').textContent=tz;
 $('copyTz').onclick=()=>{try{navigator.clipboard.writeText(tz).then(()=>{$('tzMsg').textContent='ТЗ скопировано.'},()=>{$('tzMsg').textContent='Буфер обмена недоступен: выделите текст ниже вручную.'})}catch(e){$('tzMsg').textContent='Буфер обмена недоступен: выделите текст ниже вручную.'}};
 
 draw();show('ldk');
+window.__P03={rooms,parts,outer,pilons,windows,doors,F,FX,W,D,cams};
 window.__qc={sum,coll:coll.map(([a,b])=>nm(a)+' x '+nm(b)),outside:outside.map(f=>f.id),swing:swing.map(([d,o])=>d.id+' x '+nm(o)),pass:pass.filter(p=>p[1]<p[2])};
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const host=document.getElementById('v3d'),msgEl=document.getElementById('v3dMsg');
+const msg=t=>{msgEl.textContent=t;msgEl.hidden=false};
+const DATA=window.__P03;
+let renderer=null;
+if(!window.THREE||!THREE.OrbitControls)msg('3D-модель не загрузилась: библиотека three.js недоступна (нет соединения с CDN). 2D-план и документация работают без неё.');
+else{try{const c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))throw new Error('no webgl');renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){renderer=null}
+ if(!renderer)msg('Браузер или устройство не поддерживает WebGL, поэтому 3D-модель не показана. Используйте 2D-план выше или PNG-рендеры из комплекта файлов проекта.');else init()}
+function init(){
+ const{rooms,parts,outer,pilons,windows,doors,F,FX,W,D}=DATA;
+ const dark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+ renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));
+ renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.95;
+ host.appendChild(renderer.domElement);msgEl.hidden=true;
+ const scene=new THREE.Scene();
+ const setBg=()=>{scene.background=new THREE.Color(dark()?'#16181b':'#efe9df')};setBg();
+ const cam=new THREE.PerspectiveCamera(38,1,0.1,300);
+ const ctr=new THREE.OrbitControls(cam,renderer.domElement);ctr.enableDamping=true;ctr.dampingFactor=.08;ctr.maxPolarAngle=Math.PI/2-0.04;ctr.minDistance=1.5;ctr.maxDistance=45;ctr.screenSpacePanning=true;
+ scene.add(new THREE.HemisphereLight(0xfff8ee,0x7d6e5e,0.42));scene.add(new THREE.AmbientLight(0xffffff,0.08));
+ const CX=W/200,CZ=D/200;
+ const sun=new THREE.DirectionalLight(0xfff0d8,1.0);sun.position.set(CX+6,13,CZ+11);sun.target.position.set(CX,0,CZ);scene.add(sun,sun.target);
+ sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-11,right:11,top:11,bottom:-11,near:1,far:40});sun.shadow.bias=-0.0004;sun.shadow.normalBias=0.02;
+ /* materials */
+ const MC={};const M=(c,o={})=>{const k=c+JSON.stringify(o);return MC[k]||(MC[k]=new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.82,metalness:0},o)))};
+ const mat={wallLB:M('#e4dacb'),wall:M('#EFE6D8'),pilon:M('#b9ad9c'),ivory:M('#F7F2EA'),walnut:M('#3B2A20',{roughness:.6}),oak:M('#7A5A3F'),marble:M('#E6DFD3',{roughness:.35}),trav:M('#CDBFAA',{roughness:.6}),bronze:M('#9A7448',{metalness:.85,roughness:.32}),velvet:M('#5A4636',{roughness:.95}),chen:M('#D9CDBB',{roughness:.95}),linen:M('#E9DFCF',{roughness:.95}),white:M('#f6f4f0',{roughness:.25}),leather:M('#7a4a2c',{roughness:.55}),dark:M('#1b1916',{roughness:.4}),sage:M('#8C8F7A'),flame:M('#ff8a3a',{emissive:new THREE.Color('#ff6a1a'),emissiveIntensity:1.2}),glass:M('#a9c9de',{transparent:true,opacity:.32,roughness:.05,metalness:.1}),mirror:M('#d6dde0',{metalness:.9,roughness:.08}),slab:M('#8f877d'),stoneDark:M('#4A372C',{roughness:.4})};
+ /* herringbone parquet texture (UV in tiles of 120 cm) */
+ const cv=document.createElement('canvas');cv.width=cv.height=256;const g2=cv.getContext('2d');g2.fillStyle='#7A5A3F';g2.fillRect(0,0,256,256);
+ const tones=['#7f5e42','#73553b','#86644a','#6d5038','#7a5a3f'];let sd=7;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+ for(let row=-2;row<10;row++)for(let col=-2;col<10;col++){const x=col*32,y=row*32+col*32;g2.save();g2.translate(x,y);
+  g2.fillStyle=tones[Math.floor(rnd()*5)];g2.beginPath();g2.moveTo(0,0);g2.lineTo(32,32);g2.lineTo(32,48);g2.lineTo(0,16);g2.closePath();g2.fill();g2.strokeStyle='rgba(40,25,15,.45)';g2.lineWidth=1;g2.stroke();
+  g2.fillStyle=tones[Math.floor(rnd()*5)];g2.beginPath();g2.moveTo(32,32);g2.lineTo(64,0);g2.lineTo(64,16);g2.lineTo(32,48);g2.closePath();g2.fill();g2.stroke();g2.restore()}
+ const ptex=new THREE.CanvasTexture(cv);ptex.wrapS=ptex.wrapT=THREE.RepeatWrapping;ptex.encoding=THREE.sRGBEncoding;ptex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+ const parquet=new THREE.MeshStandardMaterial({color:'#ffffff',map:ptex,roughness:.6});
+ const floorMat={hall:M('#E6DFD3',{roughness:.3}),mb:M('#E6DFD3',{roughness:.3}),gb:M('#E6DFD3',{roughness:.3}),ut:M('#CDBFAA',{roughness:.5})};
+ const BOX=new THREE.BoxGeometry(1,1,1),CYL=new THREE.CylinderGeometry(1,1,1,28);
+ const B=(g,x,y,z,sx,sy,sz,m,cast=true)=>{if(sx<=0||sy<=0||sz<=0)return;const e=new THREE.Mesh(BOX,m);e.scale.set(sx,sy,sz);e.position.set(x+sx/2,y+sy/2,z+sz/2);e.castShadow=cast;e.receiveShadow=true;g.add(e);return e};
+ const C=(g,cx,y,cz,rx,h,rz,m)=>{const e=new THREE.Mesh(CYL,m);e.scale.set(rx,h,rz);e.position.set(cx,y+h/2,cz);e.castShadow=true;e.receiveShadow=true;g.add(e);return e};
+ const model=new THREE.Group();model.name='P-03 Signature Residence (cm, scaled to m)';model.scale.setScalar(0.01);scene.add(model);
+ const floorG=new THREE.Group(),wallG=new THREE.Group(),furnG=new THREE.Group();floorG.name='Floors';wallG.name='Walls, windows, doors';furnG.name='Furniture';model.add(floorG,wallG,furnG);
+ /* floors from room polygons */
+ B(floorG,outer.x,-8,outer.y,outer.w,7.4,outer.h,mat.slab,false);
+ rooms.forEach(r=>{const sh=new THREE.Shape(r.poly.map(([x,y])=>new THREE.Vector2(x,-y)));const geo=new THREE.ShapeGeometry(sh);geo.rotateX(-Math.PI/2);
+  const pm=floorMat[r.id];if(!pm){const uv=geo.attributes.uv;for(let i=0;i<uv.count;i++)uv.setXY(i,uv.getX(i)/120,uv.getY(i)/120)}
+  const m=new THREE.Mesh(geo,pm||parquet);m.receiveShadow=true;m.name='Floor: '+r.n;floorG.add(m)});
+ B(floorG,0,0.3,275,430,0.4,110,M('#ece6dc',{roughness:.3}),false); /* stone work zone of kitchen */
+ B(floorG,500,0.3,90,140,0.4,300,mat.stoneDark,false); /* stone "rug" in hall */
+ /* walls with real openings */
+ const ix=(a,b)=>a.x<b.x+b.w&&b.x<a.x+a.w&&a.y<b.y+b.h&&b.y<a.y+a.h;
+ function buildWalls(cap){
+  while(wallG.children.length)wallG.remove(wallG.children[0]);
+  const H=Math.min(310,cap);
+  const rects=[{x:outer.x,y:outer.y,w:outer.w,h:30,lb:1},{x:outer.x,y:D,w:outer.w,h:30,lb:1},{x:outer.x,y:0,w:20,h:D,lb:1},{x:W,y:0,w:30,h:D,lb:1},...parts.map(p=>({x:p[0],y:p[1],w:p[2],h:p[3]}))];
+  const ops0=[...windows.map(w=>({r:w.side==='S'?{x:w.a,y:D,w:w.w,h:30}:w.side==='N'?{x:w.a,y:-30,w:w.w,h:30}:{x:W,y:w.a,w:30,h:w.w},sill:w.sill,head:w.sill+w.h,glass:1})),
+   ...doors.map(d=>({r:d.o==='h'?{x:d.a,y:d.c0,w:d.w,h:d.c1-d.c0}:{x:d.c0,y:d.a,w:d.c1-d.c0,h:d.w},sill:0,head:d.t==='entry'?210:240}))];
+  rects.forEach(rc=>{const o=rc.w>=rc.h?'h':'v',a0=o==='h'?rc.x:rc.y,a1=o==='h'?rc.x+rc.w:rc.y+rc.h,m=rc.lb?mat.wallLB:mat.wall;
+   const seg=(p0,p1,y0,y1)=>{if(y1<=y0||p1<=p0)return;o==='h'?B(wallG,p0,y0,rc.y,p1-p0,y1-y0,rc.h,m):B(wallG,rc.x,y0,p0,rc.w,y1-y0,p1-p0,m)};
+   const ops=ops0.filter(q=>ix(q.r,rc)).map(q=>Object.assign({},q,{a0:o==='h'?q.r.x:q.r.y,a1:o==='h'?q.r.x+q.r.w:q.r.y+q.r.h})).sort((p,q)=>p.a0-q.a0);
+   let cur=a0;ops.forEach(q=>{seg(cur,q.a0,0,H);seg(q.a0,q.a1,0,Math.min(q.sill,H));seg(q.a0,q.a1,q.head,H);
+    if(q.glass){const top=Math.min(q.head,H),c=o==='h'?rc.y+rc.h/2:rc.x+rc.w/2;if(top>q.sill){o==='h'?B(wallG,q.a0,q.sill,c-1,q.a1-q.a0,top-q.sill,2,mat.glass,false):B(wallG,c-1,q.sill,q.a0,2,top-q.sill,q.a1-q.a0,mat.glass,false);
+     const mid=(q.a0+q.a1)/2;o==='h'?B(wallG,mid-2,q.sill,c-3,4,top-q.sill,6,mat.dark):B(wallG,c-3,q.sill,mid-2,6,top-q.sill,4,mat.dark)}}
+    cur=Math.max(cur,q.a1)});seg(cur,a1,0,H)});
+  pilons.forEach(p=>B(wallG,p[0]-.6,0,p[1]-.6,p[2]+1.2,H+.6,p[3]+1.2,mat.pilon));
+  doors.forEach(d=>{if(d.t==='pocket')return;const hh=Math.min(d.t==='entry'?208:238,H-1),face=d.side>0?d.c1:d.c0;
+   const leaves=d.t==='double'?[[d.a,d.a+d.w/2],[d.a+d.w,d.a+d.w/2]]:[[d.hinge?d.a+d.w:d.a,d.hinge?d.a:d.a+d.w]];
+   leaves.forEach(([ah,ao])=>{const w=Math.abs(ao-ah),z0=Math.min(face,face+d.side*w),lm=d.t==='double'?mat.glass:d.t==='entry'?mat.walnut:mat.ivory;
+    if(d.o==='h'){B(wallG,ah-2,0,z0,4,hh,w,lm);if(d.t==='double'){B(wallG,ah-2.5,0,z0,5,hh,3,mat.bronze);B(wallG,ah-2.5,0,z0+w-3,5,hh,3,mat.bronze)}}
+    else B(wallG,z0,0,ah-2,w,hh,4,lm)})});
+  FX.forEach(x=>{if(x.t==='riser'||x.t==='vent')B(wallG,x.x,0,x.y,x.w,H,x.h,mat.wall);else if(x.t==='panel')B(wallG,x.x,140,x.y,x.w,60,x.h,mat.ivory);else if(x.t==='rad')B(wallG,x.x,12,x.y,x.w,60,x.h,mat.white);else if(x.t==='conv')B(wallG,x.x,0,x.y,x.w,0.8,x.h,mat.dark,false)});
+ }
+ /* furniture */
+ const fabric=f=>/Кожа/.test(f.m)?mat.leather:/Бархат/.test(f.m)?mat.velvet:/Шенилл|шенилл/.test(f.m)?mat.chen:mat.linen;
+ const body=f=>/Эмаль|ЛДСП|цвет стены/.test(f.m)?mat.ivory:/Дуб/.test(f.m)?mat.oak:mat.walnut;
+ let CAP=310;
+ function piece(f){const g=new THREE.Group();g.name=f.n;const lw=(f.f==='e'||f.f==='w')?f.h:f.w,ld=(f.f==='e'||f.f==='w')?f.w:f.h,full=CAP>=310,H=['closet','shelf','fridge','oven'].includes(f.t)?Math.min(f.H,CAP):f.H;
+  const legs=(h,m,s=4,ins=6)=>{[[ins,ins],[lw-ins-s,ins],[ins,ld-ins-s],[lw-ins-s,ld-ins-s]].forEach(([u,v])=>B(g,u,0,v,s,h,s,m))};
+  switch(f.t){
+   case'bed':B(g,2,0,8,lw-4,32,ld-10,mat.trav);B(g,6,32,12,lw-12,20,ld-16,mat.ivory);B(g,5,52,ld*.38,lw-10,5,ld*.62-6,mat.linen);B(g,0,0,0,lw,H,9,mat.trav);B(g,0,H-3,0,lw,3,10,mat.bronze);B(g,lw*.08,52,14,lw*.38,12,30,mat.white);B(g,lw*.54,52,14,lw*.38,12,30,mat.white);break;
+   case'sofa':{const c=fabric(f);B(g,6,0,6,lw-12,10,ld-12,mat.walnut);B(g,0,10,0,lw,32,ld,c);B(g,0,42,0,lw,38,22,c);B(g,0,42,0,18,20,ld,c);B(g,lw-18,42,0,18,20,ld,c);for(let i=0;i<3;i++)B(g,18+i*(lw-36)/3+1,42,22,(lw-36)/3-2,8,ld-24,mat.linen);break}
+   case'arm':{const c=fabric(f);legs(12,mat.bronze,4,8);B(g,0,12,0,lw,28,ld,c);B(g,0,40,0,lw,42,18,c);B(g,0,40,0,14,18,ld,c);B(g,lw-14,40,0,14,18,ld,c);break}
+   case'chair':{const c=fabric(f);legs(44,f.r==='st'?mat.dark:mat.walnut,3,4);B(g,2,44,2,lw-4,6,ld-4,c);B(g,2,50,0,lw-4,36,5,c);break}
+   case'table':if(f.id==='ct'){C(g,lw/2,0,ld/2,6,H-3,6,mat.bronze);C(g,lw/2,H-3,ld/2,lw/2,3,ld/2,mat.marble)}else{legs(H-4,mat.bronze,5,10);B(g,0,H-4,0,lw,4,ld,mat.walnut)}break;
+   case'closet':{const m=body(f);B(g,0,0,0,lw,H,ld-1.5,m);const n=Math.max(1,Math.round(lw/55));for(let i=1;i<n;i++)B(g,i*lw/n-.4,2,ld-1.5,.8,H-4,1,mat.dark,false);for(let i=0;i<n;i++)B(g,(i+.5)*lw/n+(i%2?-8:6),95,ld-1.5,1.5,30,2,mat.bronze,false);break}
+   case'shelf':{B(g,0,0,0,lw,H,2,mat.walnut);B(g,0,0,0,2,H,ld,mat.walnut);B(g,lw-2,0,0,2,H,ld,mat.walnut);const cols=['#5A4636','#E9DFCF','#9A7448','#3B2A20','#CDBFAA','#7a4a2c'];let k=3;for(let y=0;y<=H-2;y+=36){B(g,0,y,0,lw,2.5,ld,mat.walnut);if(y<H-30){let u=4;while(u<lw-12){const bw=3+((k*7)%5);B(g,u,y+2.5,4,bw,22+((k*3)%9),ld-10,M(cols[k%6]),false);u+=bw+.6;k++;if(k%9===0)u+=18}}}break}
+   case'fridge':B(g,0,0,0,lw,H,ld,mat.ivory);B(g,2,140,ld,lw-4,.6,.6,mat.dark,false);B(g,lw-8,100,ld,2,60,2,mat.bronze,false);break;
+   case'oven':B(g,0,0,0,lw,H,ld,mat.ivory);B(g,5,90,ld-.5,lw-10,55,1,mat.dark,false);B(g,5,150,ld-.5,lw-10,40,1,mat.dark,false);break;
+   case'hob':B(g,0,0,0,lw,86,ld-2,mat.walnut);B(g,0,86,0,lw,4,ld,mat.marble);B(g,lw-100,90,8,90,.6,46,mat.dark);B(g,0,90,0,lw,70,2,mat.marble);if(full){B(g,lw-100,165,0,90,145,45,mat.ivory);B(g,lw-100,165,45,90,2,.5,mat.bronze,false)}break;
+   case'island':B(g,4,0,4,lw-8,86,ld-8,mat.walnut);B(g,0,86,0,lw,6,ld,mat.marble);B(g,lw*.18,92,18,70,.6,44,M('#c9c3ba'),false);B(g,lw*.18+33,92,10,4,30,4,mat.bronze);B(g,lw*.18+33,118,10,4,4,18,mat.bronze);break;
+   case'console':if(f.id==='mc'){B(g,0,0,0,lw,40,ld,mat.marble);B(g,lw*.3,8,ld-1,lw*.4,22,1.4,mat.flame,false);B(g,lw*.3-2,6,ld-1.2,lw*.4+4,2,1.6,mat.bronze,false);{const ph=Math.min(240,CAP-40);B(g,-15,40,0,lw+30,ph,4,mat.marble);B(g,-17,40,0,2,ph,6,mat.bronze);B(g,lw+15,40,0,2,ph,6,mat.bronze)}}
+    else{B(g,0,H-5,0,lw,5,ld,mat.trav);B(g,6,0,ld/2-1,3,H-5,3,mat.bronze);B(g,lw-9,0,ld/2-1,3,H-5,3,mat.bronze);B(g,6,8,ld/2-1,lw-12,2,3,mat.bronze);if(full){B(g,lw/2-45,100,0,90,140,2,mat.bronze);B(g,lw/2-41,104,1.5,82,132,1,mat.mirror)}}break;
+   case'dresser':case'stand':B(g,0,0,0,lw,H-2,ld,mat.walnut);B(g,0,H-2,0,lw,2,ld,mat.marble);B(g,lw*.25,H-14,ld,lw*.5,1.5,1,mat.bronze,false);break;
+   case'bench':legs(30,mat.bronze,3,5);B(g,0,30,0,lw,15,ld,fabric(f));break;
+   case'desk':legs(H-3,f.r==='st'?mat.walnut:mat.oak,4,3);B(g,0,H-3,0,lw,3,ld,f.r==='st'?mat.walnut:mat.oak);if(f.r==='st')B(g,lw*.2,H,ld*.2,lw*.6,.5,ld*.55,mat.leather,false);break;
+   case'tub':B(g,0,0,0,lw,58,ld,mat.marble);B(g,8,58,8,lw-16,.6,ld-16,mat.white,false);B(g,lw/2-2,58,2,4,14,4,mat.bronze);if(full)B(g,0,58,ld-1,lw*.45,120,1,mat.glass,false);break;
+   case'shower':B(g,0,0,0,lw,3,ld,mat.marble);B(g,0,3,ld-1,lw*.75,Math.min(197,CAP-3),1,mat.glass,false);if(full){B(g,lw/2-10,198,4,20,2,20,mat.bronze);B(g,lw/2-1,198,0,2,2,8,mat.bronze)}break;
+   case'basin':if(f.r==='ut'){B(g,0,0,0,lw,88,ld,mat.white)}else{B(g,0,30,0,lw,50,ld,mat.walnut);B(g,0,80,0,lw,4,ld,mat.marble);C(g,lw/2,84,ld*.55,Math.min(lw*.3,22),10,Math.min(ld*.3,16),mat.white);B(g,lw/2-2,84,3,4,22,4,mat.bronze);if(full)B(g,lw*.1,100,0,lw*.8,80,1.5,mat.mirror)}break;
+   case'wc':B(g,lw*.1,0,0,lw*.8,Math.min(110,CAP),4,mat.stoneDark);C(g,lw/2,18,ld*.6,lw*.42,22,ld*.36,mat.white);B(g,lw/2-6,85,4.5,12,6,1,mat.bronze,false);break;
+   case'wd':{B(g,0,0,0,lw,H,ld,mat.white);[45,130].forEach(y=>{const e=C(g,lw/2,0,ld,lw*.3,2,lw*.3,mat.dark);e.rotation.x=Math.PI/2;e.position.set(lw/2,y,ld)});break}
+   case'rug':B(g,0,0,0,lw,1,ld,f.r==='ldk'&&f.id==='rg1'?mat.trav:mat.linen,false);break;
+   case'tv':if(full)B(g,0,110,0,lw,96,4,mat.dark);break;
+   default:B(g,0,0,0,lw,H,ld,mat.walnut);
+  }
+  if(f.f==='s'){g.position.set(f.x,0,f.y)}else if(f.f==='n'){g.position.set(f.x+f.w,0,f.y+f.h);g.rotation.y=Math.PI}else if(f.f==='e'){g.position.set(f.x,0,f.y+f.h);g.rotation.y=Math.PI/2}else{g.position.set(f.x+f.w,0,f.y);g.rotation.y=-Math.PI/2}
+  if(f.t==='rug')g.position.y=0.5;
+  return g}
+ const buildFurn=cap=>{CAP=cap;while(furnG.children.length)furnG.remove(furnG.children[0]);F.forEach(f=>furnG.add(piece(f)))};
+ /* views */
+ let mode='doll';
+ const size=()=>{const w=host.clientWidth||800,h=host.clientHeight||500;return[w,h]};
+ let lastView=null;
+ function fit(cx,cz,sw,sd,el,az){lastView=()=>fit(cx,cz,sw,sd,el,az);cam.fov=mode==='top'?20:38;const asp=cam.aspect,t=Math.tan(cam.fov*Math.PI/360);const dist=Math.max(sd/2/t,sw/2/(t*asp))*1.02+0.4;const e=el*Math.PI/180,a=az*Math.PI/180;
+  ctr.target.set(cx,mode==='top'?0:0.5,cz);cam.position.set(cx+dist*Math.cos(e)*Math.sin(a),dist*Math.sin(e),cz+dist*Math.cos(e)*Math.cos(a));cam.updateProjectionMatrix();ctr.update()}
+ const overview=()=>mode==='top'?fit(CX,CZ,W/100+1.4,D/100+1.4,89.9,0):fit(CX,CZ,W/100+1,D/100+1,48,32);
+ function setMode(m){mode=m;buildWalls(m==='doll'?120:310);buildFurn(m==='doll'?120:310);['m3-doll','m3-full','m3-top'].forEach(id=>document.getElementById(id).setAttribute('aria-pressed',id==='m3-'+m));overview();req()}
+ function focus(id){const r=rooms.find(q=>q.id===id);if(!r)return;if(mode==='top'){mode='doll';setMode('doll')}const b=r.bb;fit((b.x0+b.x1)/200,(b.y0+b.y1)/200,(b.x1-b.x0)/100+.8,(b.y1-b.y0)/100+.8,52,25);
+  document.querySelectorAll('#m3rooms button').forEach(x=>x.setAttribute('aria-pressed',x.dataset.r===id));req()}
+ /* render loop on demand */
+ let need=true;const req=()=>{need=true};ctr.addEventListener('change',req);
+ function resize(){const[w,h]=size();renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,2));renderer.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();req()}
+ 
+ const ro3=new ResizeObserver(resize);ro3.observe(host);
+ (function loop(){requestAnimationFrame(loop);if(ctr.update()||need){renderer.render(scene,cam);need=false}})();
+ document.getElementById('m3-doll').onclick=()=>setMode('doll');document.getElementById('m3-full').onclick=()=>setMode('full');document.getElementById('m3-top').onclick=()=>setMode('top');
+ document.getElementById('m3-furn').onchange=e=>{furnG.visible=e.target.checked;req()};
+ document.getElementById('m3-reset').onclick=()=>{document.querySelectorAll('#m3rooms button').forEach(x=>x.setAttribute('aria-pressed','false'));overview();req()};
+ document.getElementById('m3rooms').innerHTML=rooms.map(r=>`<button data-r="${r.id}" aria-pressed="false">${r.s.replace(/&/g,'&amp;').replace(/</g,'&lt;')}</button>`).join('');
+ document.querySelectorAll('#m3rooms button').forEach(b=>b.onclick=()=>focus(b.dataset.r));
+ new MutationObserver(()=>{setBg();req()}).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+ resize();setMode('doll');
+ window.__p03_3d={scene,model,furnG,setMode,focus,overview,
+  capture(w,h){const pr=renderer.getPixelRatio(),[ow,oh]=size();renderer.setPixelRatio(1);renderer.setSize(w,h,false);cam.aspect=w/h;if(lastView)lastView();cam.updateProjectionMatrix();renderer.render(scene,cam);const u=renderer.domElement.toDataURL('image/png');renderer.setPixelRatio(pr);renderer.setSize(ow,oh,false);cam.aspect=ow/oh;if(lastView)lastView();cam.updateProjectionMatrix();req();return u},
+  fitFor(w,h,fn){const el=host;const sw=el.style.width,sh=el.style.height;el.style.width=w+'px';el.style.height=h+'px';fn();el.style.width=sw;el.style.height=sh}};
+}
 }
 </script>
 </body>
