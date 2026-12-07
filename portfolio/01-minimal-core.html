@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Minimal Core — студия 34 м²</title>
-<meta name="claude:search" content="Демонстрационный дизайн-проект квартиры-студии 34 м² в стиле современного минимализма. Интерактивный архитектурный план сверху с переключением пустой и меблированной планировки, слоями размеров, зонирования, освещения, сетей и ракурсов, экспортом SVG. Ниже — экспликация, спецификация мебели, палитра, материалы, бюджет и техническое задание для визуализации. Похоже на проектный альбом архитектурного бюро.">
+<meta name="claude:search" content="Демонстрационный дизайн-проект квартиры-студии 34 м² в стиле современного минимализма. Интерактивный архитектурный план сверху с переключением пустой и меблированной планировки, слоями размеров, зонирования, освещения, сетей и ракурсов, экспортом SVG. Есть 3D-модель с видами «кукольный домик», полная высота и сверху. Ниже — экспликация, спецификация мебели, палитра, материалы, бюджет и техническое задание для визуализации. Похоже на проектный альбом архитектурного бюро.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Jost:wght@500;600&display=swap" rel="stylesheet">
@@ -90,6 +90,11 @@ li{margin:3px 0}
 .qc .x{color:var(--bad);font-weight:600}
 pre{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px;font:12.5px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre-wrap;max-height:620px;overflow:auto}
 .warn{border-left:3px solid var(--oak);padding:4px 0 4px 14px}
+.m3d{border-bottom:0;padding-top:34px}
+.stage{position:relative;width:100%;aspect-ratio:16/10;max-height:680px;min-height:300px;border:1px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel);touch-action:none}
+.stage canvas{display:block;width:100%!important;height:100%!important}
+.stmsg{position:absolute;inset:0;display:grid;place-items:center;padding:20px;text-align:center;color:var(--mut);font-size:15px}
+.hint{font-size:13px;color:var(--mut);margin-top:10px}
 footer{padding:28px 0 40px;color:var(--mut);font-size:13px}
 @media(max-width:820px){.below,.two{grid-template-columns:minmax(0,1fr)}.kpi{grid-template-columns:repeat(2,minmax(0,auto));gap:10px 24px}.zoom{margin-left:0}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0;padding:2px 0;text-align:right}.stack td::before{content:attr(data-l);color:var(--mut);text-align:left}.brow{grid-template-columns:minmax(0,1fr) 4em 5em}.brow .tr{grid-column:1/-1;order:3}}
@@ -139,10 +144,27 @@ footer{padding:28px 0 40px;color:var(--mut);font-size:13px}
   <div class="card" id="roomCard" aria-live="polite"></div>
   <div class="card"><h3>Условные обозначения</h3><div class="legend" id="legend"></div></div>
  </div>
+
+ <section id="model3d" class="m3d">
+  <h2>3D-модель</h2>
+  <p>Модель строится из тех же данных, что и план: полы, стены с проёмами, перегородки и мебель. Вращение мышью или пальцем, масштаб колесом или щипком.</p>
+  <div class="bar" role="toolbar" aria-label="Управление 3D">
+   <div class="seg" role="group" aria-label="Вид">
+    <button id="v3Doll" aria-pressed="true">Кукольный домик</button>
+    <button id="v3Full" aria-pressed="false">Полная высота</button>
+    <button id="v3Top" aria-pressed="false">Вид сверху</button>
+   </div>
+   <label class="chk"><input type="checkbox" id="v3Furn" checked>Мебель</label>
+   <label class="chk"><input type="checkbox" id="v3Doors" checked>Двери открыты</label>
+  </div>
+  <div class="bar" id="v3Rooms" role="group" aria-label="Фокус на помещении"></div>
+  <div class="stage" id="stage"><div class="stmsg" id="stmsg">Загружаем 3D-модель…</div></div>
+  <p class="hint">Кукольный домик и вид сверху: стены срезаны на высоте 1,2 м. Солнце светит с юга, со стороны окон. Цвета модели служат ориентиром палитры, фактуры добавляются на визуализации.</p>
+ </section>
 </main>
 
 <nav class="scroll" aria-label="Разделы">
- <a href="#concept">1 Концепция</a><a href="#desc">2 Описание</a><a href="#expl">3 Экспликация</a><a href="#sizes">4 Размеры</a><a href="#viewer">5–6 План</a><a href="#spec">7 Мебель</a><a href="#zones">8 Зонирование</a><a href="#light">9 Свет</a><a href="#palette">10 Палитра</a><a href="#mat">11 Материалы</a><a href="#budget">12 Бюджет</a><a href="#rooms">13 Помещения</a><a href="#tz">14 ТЗ для ChatGPT</a><a href="#views">15 Ракурсы</a><a href="#qc">Контроль</a><a href="#expert">Проверка</a>
+ <a href="#concept">1 Концепция</a><a href="#desc">2 Описание</a><a href="#expl">3 Экспликация</a><a href="#sizes">4 Размеры</a><a href="#viewer">5–6 План</a><a href="#model3d">3D-модель</a><a href="#spec">7 Мебель</a><a href="#zones">8 Зонирование</a><a href="#light">9 Свет</a><a href="#palette">10 Палитра</a><a href="#mat">11 Материалы</a><a href="#budget">12 Бюджет</a><a href="#rooms">13 Помещения</a><a href="#tz">14 ТЗ для ChatGPT</a><a href="#views">15 Ракурсы</a><a href="#qc">Контроль</a><a href="#expert">Проверка</a>
 </nav>
 
 <div class="wrap">
@@ -315,6 +337,7 @@ const rooms=[
 const bearing=[[-18,-18,18,877],[420,-18,18,877],[0,-18,420,18],[0,824,420,35]];
 const parts=[[180,0,10,218],[0,208,180,10]];
 const glass=[0,534,420,5];
+const headPanel={x0:160,x1:370,h:120};
 const openings=[
  {id:'D1',k:'door',n:'Входная дверь',ax:'h',at:240,len:90,w0:-18,t:18,hinge:'end',sw:-1,H:210,rooms:['r1'],wall:'N',note:'открывание наружу, в общий коридор'},
  {id:'D2',k:'door',n:'Дверь санузла',ax:'v',at:100,len:70,w0:180,t:10,hinge:'end',sw:1,H:200,rooms:['r2','r1'],wall:'E/W',note:'скрытого монтажа, открывание в прихожую'},
@@ -565,7 +588,7 @@ function build(o){
  s+=R(-18,-18,456,877,`fill="none" stroke="${C.wall}" stroke-width="1.2"`);
  parts.forEach(p=>s+=R(...p,`fill="${C.part}" stroke="${C.wall}" stroke-width=".6"`));
  s+=R(...glass,`fill="${C.sheet}" stroke="${C.glass}" stroke-width="1"`)+Ln(0,536.5,420,536.5,`stroke="${C.glass}" stroke-width=".6"`);
- s+=R(160,534,210,5,`fill="${C.acc}" stroke="${C.acc}"`);
+ s+=R(headPanel.x0,glass[1],headPanel.x1-headPanel.x0,glass[3],`fill="${C.acc}" stroke="${C.acc}"`);
  openings.forEach(op=>s+=doorSvg(op,C));
  if(o.lights)lights.forEach(l=>s+=lightSvg(l,C));
  if(o.nets)nets.forEach(n=>s+=netSvg(n,C));
@@ -746,6 +769,11 @@ function tz(){const L=[];
  L.push('• Не добавлять мебель, которой нет в списке; не менять число и форму окон; не придумывать балкон.');
  L.push('• Формат кадров 3:2 или 4:5, вертикали без завала (коррекция перспективы), реалистичный дневной свет, лёгкая зернистость.');
  L.push('');
+ L.push('3D-РЕФЕРЕНС');
+ L.push('• К ТЗ приложены: p01-model.glb (3D-модель квартиры, метры, ось Y вверх, 0/0/0 — северо-западный внутренний угол на уровне пола), p01-plan-empty.svg и p01-plan-furnished.svg (2D-планы), p01-3d-dollhouse.png, p01-3d-top.png и PNG-рендеры по помещениям (p01-3d-room-*.png).');
+ L.push('• 3D-модель и планы построены из одних и тех же данных. ChatGPT обязан сохранять по ним геометрию помещений, высоту потолка 270 см, положение и размеры окон, дверей, перегородок и мебели. Цвета модели — ориентир палитры, фактуры и детализацию добавляет визуализатор.');
+ L.push('• Камеры ракурсов V1–V7 заданы в той же системе координат (X на восток, Y на юг в плане = ось Z модели).');
+ L.push('');
  L.push('РАКУРСЫ');views.forEach(v=>L.push(`• ${v.id} «${v.n}»: камера X=${v.x}, Y=${v.y} см, высота ${v.h} см, направление ${dirName(v.dir)}, ${v.f} мм; в кадре: ${v.fr}.`));
  return L.join('\n');
 }
@@ -754,6 +782,132 @@ const tzT=tz();$('tzText').textContent=tzT;
 $('cpTz').onclick=()=>navigator.clipboard.writeText(tzT).then(()=>flash($('toast2'),'ТЗ скопировано')).catch(()=>{const s=getSelection(),rg=document.createRange();rg.selectNodeContents($('tzText'));s.removeAllRanges();s.addRange(rg);flash($('toast2'),'Буфер недоступен: текст выделен, нажмите Ctrl+C')});
 
 render();
+window.P01={W,D,HC,rooms,bearing,parts,glass,headPanel,openings,furn,fixtures,views,isDark};
+}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const stage=document.getElementById('stage'),msg=document.getElementById('stmsg');
+const fail=t=>{msg.textContent=t;msg.style.display='grid'};
+const P=window.P01;
+let ok=!!(window.THREE&&THREE.OrbitControls&&P);
+if(!ok)fail('3D-модель не загрузилась: библиотека three.js недоступна в этой сети. План и документация выше работают без неё.');
+let renderer=null;
+if(ok){try{const c=document.createElement('canvas');if(!(c.getContext('webgl2')||c.getContext('webgl')))throw 0;renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true})}catch(e){ok=false;fail('Ваш браузер или устройство не поддерживает WebGL, поэтому 3D-модель не показывается. Посмотрите 2D-план выше.')}}
+if(ok){
+const {W,D,HC,rooms,bearing,parts,glass,headPanel,openings,furn,fixtures}=P;
+msg.style.display='none';
+renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+stage.appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(40,1.6,0.05,200);
+const controls=new THREE.OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true;controls.dampingFactor=.08;controls.maxPolarAngle=Math.PI*0.495;controls.minDistance=1.2;controls.maxDistance=30;
+const CX=W/200,CZ=D/200;
+scene.add(new THREE.HemisphereLight(0xffffff,0xbdb6ab,0.5));
+const sun=new THREE.DirectionalLight(0xfff1dc,0.78);
+sun.position.set(CX+2.5,6.5,CZ+9);sun.target.position.set(CX,0,CZ);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-7,right:7,top:7,bottom:-7,near:1,far:30});sun.shadow.bias=-0.0006;
+scene.add(sun,sun.target);
+const M=(c,o)=>new THREE.MeshStandardMaterial(Object.assign({color:c,roughness:.82,metalness:0},o||{}));
+const mat={bear:M('#d9d4cc'),part:M('#f1eee9'),wall:M('#f4f2ee'),slab:M('#8d8982'),oak:M('#c8a97e',{roughness:.7}),white:M('#f7f5f1'),wgray:M('#d9d4cc'),beige:M('#e8dfd1'),gray:M('#a8a198'),graph:M('#3a3936',{roughness:.5}),stone:M('#edeae4',{roughness:.45}),tile:M('#e3dacb'),black:M('#1f1f1f',{roughness:.3}),
+ glass:M('#bfd6de',{transparent:true,opacity:.28,roughness:.05,depthWrite:false}),frost:M('#eef2f2',{transparent:true,opacity:.62,roughness:.3,depthWrite:false}),mirror:M('#c9d3d6',{roughness:.08,metalness:.6})};
+const floorCol={r1:'#cfc8be',r2:'#e3dacb',r3:'#c8a97e',r4:'#c8a97e'};
+let cut=120,cur=null;
+function B(x0,z0,x1,z1,y0,y1,m){y1=Math.min(y1,cut);if(y1<=y0+0.05||x1<=x0||z1<=z0)return null;
+ const g=new THREE.Mesh(new THREE.BoxGeometry((x1-x0)/100,(y1-y0)/100,(z1-z0)/100),m);
+ g.position.set((x0+x1)/200,(y0+y1)/200,(z0+z1)/200);if(!m.transparent){g.castShadow=true;g.receiveShadow=true}cur.add(g);return g}
+function Cy(cx,cz,r,y0,y1,m){y1=Math.min(y1,cut);if(y1<=y0+0.05)return;const g=new THREE.Mesh(new THREE.CylinderGeometry(r/100,r/100,(y1-y0)/100,36),m);g.position.set(cx/100,(y0+y1)/200,cz/100);g.castShadow=g.receiveShadow=true;cur.add(g)}
+/* walls with real openings */
+function wallRect(rc,m){const[x,y,w,h]=rc,hor=w>=h;
+ const ops=openings.filter(o=>o.k!=='slide'&&(hor?(o.ax==='h'&&o.w0===y&&o.t===h&&o.at>=x&&o.at+o.len<=x+w):(o.ax==='v'&&o.w0===x&&o.t===w&&o.at>=y&&o.at+o.len<=y+h))).sort((a,b)=>a.at-b.at);
+ const seg=(a,b,y0,y1,mm)=>hor?B(a,y,b,y+h,y0,y1,mm):B(x,a,x+w,b,y0,y1,mm);
+ let p=hor?x:y;const end=hor?x+w:y+h;
+ ops.forEach(o=>{if(o.at>p)seg(p,o.at,0,HC,m);const top=o.k==='win'?o.sill+o.H:o.H;seg(o.at,o.at+o.len,top,HC,m);
+  if(o.k==='win'){seg(o.at,o.at+o.len,0,o.sill,m);const mid=o.w0+o.t/2,a=o.at,b=o.at+o.len,s0=o.sill,s1=top;
+   B(a,mid-3,b,mid+3,s0,s0+6,mat.white);B(a,mid-3,b,mid+3,s1-6,s1,mat.white);B(a,mid-3,a+6,mid+3,s0,s1,mat.white);B(b-6,mid-3,b,mid+3,s0,s1,mat.white);B((a+b)/2-3,mid-3,(a+b)/2+3,mid+3,s0,s1,mat.white);
+   B(a+6,mid-1,b-6,mid+1,s0+6,s1-6,mat.glass);B(a-4,o.w0-5,b+4,mid-3,s0-3,s0,mat.stone)}
+  p=o.at+o.len});
+ if(p<end)seg(p,end,0,HC,m)}
+let doorsOpen=true;
+function doorLeaf(o){if(o.k!=='door')return;const r=o.len,H=o.H,leafM=o.id==='D1'?mat.graph:mat.white;const grp=new THREE.Group();let leaf,ang;
+ if(o.ax==='h'){const hx=o.hinge==='end'?o.at+o.len:o.at,fx=o.hinge==='end'?o.at:o.at+o.len,sg=Math.sign(fx-hx),face=o.sw<0?o.w0:o.w0+o.t;
+  grp.position.set(hx/100,0,face/100);leaf=new THREE.Mesh(new THREE.BoxGeometry(r/100,Math.min(H,cut)/100,.04),leafM);leaf.position.set(sg*r/200,Math.min(H,cut)/200,0);ang=-o.sw*sg*Math.PI/2}
+ else{const hy=o.hinge==='end'?o.at+o.len:o.at,fy=o.hinge==='end'?o.at:o.at+o.len,sg=Math.sign(fy-hy),face=o.sw>0?o.w0+o.t:o.w0;
+  grp.position.set(face/100,0,hy/100);leaf=new THREE.Mesh(new THREE.BoxGeometry(.04,Math.min(H,cut)/100,r/100),leafM);leaf.position.set(0,Math.min(H,cut)/200,sg*r/200);ang=o.sw*sg*Math.PI/2}
+ leaf.castShadow=leaf.receiveShadow=true;grp.add(leaf);grp.rotation.y=doorsOpen?ang:0;cur.add(grp)}
+function partition(){const[gx,gy,gw,gh]=glass,z0=gy,z1=gy+gh,d=openings.find(o=>o.k==='slide');
+ B(gx,z0,gx+gw,z1,0,3,mat.white);B(gx,z0,gx+gw,z1,HC-4,HC,mat.white);
+ const marks=[gx,d.at,d.at+d.len,headPanel.x0,headPanel.x1,gx+gw].sort((a,b)=>a-b);
+ marks.forEach(m=>B(Math.max(gx,m-1),z0,Math.min(gx+gw,m+1),z1,0,HC,mat.white));
+ for(let i=0;i<marks.length-1;i++){const a=marks[i],b=marks[i+1];if(b-a<1)continue;if(a>=d.at&&b<=d.at+d.len)continue;
+  if(a>=headPanel.x0&&b<=headPanel.x1){B(a,z0,b,z1,3,headPanel.h,mat.oak);B(a,z0+1.5,b,z1-1.5,headPanel.h,HC-4,mat.frost)}else B(a,z0+1.5,b,z1-1.5,3,HC-4,mat.glass)}
+ const off=doorsOpen?d.len:0,a=d.at+off,b=a+d.len,zz=z0-4;
+ B(a,zz,b,zz+2,3,HC-6,mat.glass);B(a,zz,a+2,zz+2,3,HC-6,mat.white);B(b-2,zz,b,zz+2,3,HC-6,mat.white);B(a,zz,b,zz+2,HC-8,HC-6,mat.white);B(a,zz,b,zz+2,3,5,mat.white)}
+/* furniture from the same array */
+function F(f){const{x,y,w,h}=f,X1=x+w,Y1=y+h;
+ switch(f.k){
+  case 'ward':{B(x,y,X1,Y1,0,5,mat.graph);B(x,y,X1,Y1,5,f.H,mat.white);const n=Math.max(2,Math.round((f.front==='W'?h:w)/50));
+   for(let i=0;i<n;i++){if(f.front==='W'){const a=y+i*h/n+.4,b=y+(i+1)*h/n-.4;B(x-1.5,a,x,b,6,f.H-1,mat.wall)}else{const a=x+i*w/n+.4,b=x+(i+1)*w/n-.4;B(a,y-1.5,b,y,6,f.H-1,mat.wall)}}
+   if(f.front==='N')B(x,Y1-2,X1,Y1,0,f.H,mat.oak);break}
+  case 'bench':B(x+3,y+3,X1-3,Y1-3,0,8,mat.graph);B(x,y,X1,Y1,8,f.H,mat.oak);break;
+  case 'shower':B(x,y,X1,Y1,0,4,mat.white);B(X1-1,y+30,X1,Y1,4,200,mat.glass);break;
+  case 'vanity':B(x,y,X1,Y1,80,85,mat.stone);B(x+30,y+8,x+62,y+42,85,97,mat.white);if(cut>=HC){B(x+5,y,X1-5,y+12,110,180,mat.white);B(x+6,y+12,X1-6,y+12.6,112,178,mat.mirror)}break;
+  case 'washer':B(x,y,X1,Y1,0,80,mat.white);break;
+  case 'inst':B(x,y,X1,Y1,0,f.H,mat.tile);break;
+  case 'wc':B(x+9,y+3,X1,Y1-3,18,40,mat.white);break;
+  case 'towel':B(x,y,X1,Y1,30,f.H+30,mat.graph);break;
+  case 'kitchen':{const mods=[0,60,105,150,210];B(x,y,X1,y+210,0,10,mat.graph);B(x,y,x+56,y+210,10,86,mat.wgray);
+   for(let i=0;i<4;i++)B(x+56,y+mods[i]+.4,x+58,y+mods[i+1]-.4,11,85,mat.wgray);
+   B(x,y,X1,y+210,86,90,mat.stone);B(x,y,x+2,y+210,90,150,mat.stone);B(x+10,y+10,x+50,y+50,88,90.2,mat.graph);B(x+6,y+152,x+54,y+208,90,90.6,mat.black);
+   B(x,y,x+35,y+210,150,f.H,mat.white);B(x,y+210,X1,Y1,0,f.H,mat.white);B(x+60,y+210.4,x+61.5,Y1-.4,1,f.H-1,mat.wall);break}
+  case 'table':B(x,y,X1,Y1,72,75,mat.oak);[[x+3,y+3],[X1-7,y+3],[x+3,Y1-7],[X1-7,Y1-7]].forEach(q=>B(q[0],q[1],q[0]+4,q[1]+4,0,72,mat.graph));break;
+  case 'chair':B(x+2,y+2,X1-2,Y1-2,42,46,mat.oak);[[x+3,y+3],[X1-6,y+3],[x+3,Y1-6],[X1-6,Y1-6]].forEach(q=>B(q[0],q[1],q[0]+3,q[1]+3,0,42,mat.graph));
+   if(f.back==='E')B(X1-5,y+2,X1-2,Y1-2,46,f.H,mat.oak);else B(x+2,y+2,x+5,Y1-2,46,f.H,mat.oak);break;
+  case 'sofa':B(x,y,X1,Y1,4,40,mat.beige);B(x+16,y+2,X1-16,Y1-22,40,48,mat.beige);B(x,Y1-22,X1,Y1,40,f.H,mat.beige);B(x,y,x+16,Y1-22,40,62,mat.beige);B(X1-16,y,X1,Y1-22,40,62,mat.beige);break;
+  case 'round':Cy(x+w/2,y+h/2,w/2,39,f.H,mat.oak);Cy(x+w/2,y+h/2,6,0,39,mat.graph);break;
+  case 'tv':B(x,y,X1,Y1,40,70,mat.oak);B(x+4,y,X1-4,y+4,95,160,mat.black);break;
+  case 'rug':B(x,y,X1,Y1,0,1,mat.gray);break;
+  case 'bed':B(x+4,y+4,X1-4,Y1-4,0,8,mat.graph);B(x,y,X1,Y1,8,35,mat.wgray);B(x+5,y+8,X1-5,Y1-5,35,55,mat.white);B(x+4,Y1-140,X1-4,Y1-4,52,58,mat.beige);
+   B(x,y,X1,y+7,35,100,mat.wgray);B(x+12,y+10,x+80,y+46,55,66,mat.white);B(x+90,y+10,x+158,y+46,55,66,mat.white);break;
+  case 'ns':B(x,y,X1,Y1,40,55,mat.oak);break;
+  case 'desk':B(x,y,X1,Y1,72,75,mat.oak);[[x+3,y+3],[X1-6,y+3],[x+3,Y1-6],[X1-6,Y1-6]].forEach(q=>B(q[0],q[1],q[0]+3,q[1]+3,0,72,mat.white));break;
+  case 'ochair':Cy(x+w/2,y+h/2,22,40,48,mat.graph);Cy(x+w/2,y+h/2,3,0,40,mat.graph);B(x+8,y+2,X1-8,y+8,50,f.H,mat.graph);break;
+ }}
+function fixture(f){const{x,y,w,h}=f;if(f.k==='rad')B(x,y+2,x+w,y+h,15,75,mat.white);if(f.k==='riser')B(x,y,x+w,y+h,0,HC,mat.tile)}
+const root=new THREE.Group();scene.add(root);let furnG=null,furnOn=true;
+function build(){root.clear();cur=root;
+ B(-18,-18,W+18,D+35,-12,-0.2,mat.slab);
+ rooms.forEach(r=>{const sh=new THREE.Shape(r.poly.map(p=>new THREE.Vector2(p[0]/100,-p[1]/100)));const g=new THREE.ShapeGeometry(sh);g.rotateX(-Math.PI/2);const m=new THREE.Mesh(g,M(floorCol[r.id]||'#c8a97e'));m.position.y=0;m.receiveShadow=true;m.name='floor-'+r.id;root.add(m)});
+ bearing.forEach(b=>wallRect(b,mat.bear));parts.forEach(p=>wallRect(p,mat.part));partition();openings.forEach(doorLeaf);
+ fixtures.forEach(fixture);
+ furnG=new THREE.Group();furnG.name='furniture';root.add(furnG);cur=furnG;furn.forEach(F);furnG.visible=furnOn;cur=root}
+let mode='doll';
+const views={doll:{p:[CX+3.9,5.9,CZ+6.4],t:[CX,0.4,CZ]},full:{p:[CX+4.6,4.4,CZ+6.9],t:[CX,0.9,CZ]},top:{p:[CX-0.01,11.5,CZ],t:[CX,0,CZ]}};
+function setView(v){camera.position.set(...v.p);controls.target.set(...v.t);controls.update()}
+function setMode(m,keep){mode=m;cut=m==='full'?HC:120;build();if(!keep)setView(views[m]);
+ [['v3Doll','doll'],['v3Full','full'],['v3Top','top']].forEach(([i,k])=>document.getElementById(i).setAttribute('aria-pressed',k===m))}
+function focus(id){if(id==='all'){setView(views[mode]);return}const r=rooms.find(q=>q.id===id);const xs=r.poly.map(p=>p[0]),zs=r.poly.map(p=>p[1]);
+ const cx=(Math.min(...xs)+Math.max(...xs))/200,cz=(Math.min(...zs)+Math.max(...zs))/200,s=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs))/100,d=s*0.78+1.3;
+ if(mode==='top')setView({p:[cx-0.01,d*1.9,cz],t:[cx,0,cz]});else setView({p:[cx+d*0.62,d*1.15,cz+d*0.95],t:[cx,0.5,cz]})}
+const rb=document.getElementById('v3Rooms');
+rb.innerHTML='<button data-f="all">Вся квартира</button>'+rooms.map(r=>`<button data-f="${r.id}">${r.no}. ${r.name}</button>`).join('');
+rb.addEventListener('click',e=>{const b=e.target.closest('[data-f]');if(b)focus(b.dataset.f)});
+document.getElementById('v3Doll').onclick=()=>setMode('doll');document.getElementById('v3Full').onclick=()=>setMode('full');document.getElementById('v3Top').onclick=()=>setMode('top');
+document.getElementById('v3Furn').onchange=e=>{furnOn=e.target.checked;furnG.visible=furnOn};
+document.getElementById('v3Doors').onchange=e=>{doorsOpen=e.target.checked;setMode(mode,true)};
+function bg(){scene.background=new THREE.Color(P.isDark()?'#1a1c1f':'#f3f1ec')}
+bg();new MutationObserver(bg).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+const ro3=new ResizeObserver(size);ro3.observe(stage);
+let vis=true;const io3=new IntersectionObserver(es=>{vis=es[0].isIntersecting});io3.observe(stage);
+function loop(){requestAnimationFrame(loop);if(!vis)return;controls.update();renderer.render(scene,camera)}
+setMode('doll');size();loop();
+window.P01_3D={scene,renderer,camera,controls,setMode,focus,root,render:()=>{controls.update();renderer.render(scene,camera)}};
+}
 }
 </script>
 </body>
