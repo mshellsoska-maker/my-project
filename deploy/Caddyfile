@@ -1,0 +1,6 @@
+# Автоматический HTTPS-сертификат Let's Encrypt для домена из переменной DOMAIN.
+{$DOMAIN} {
+    encode gzip
+    header Strict-Transport-Security "max-age=31536000; includeSubDomains"
+    reverse_proxy web:80
+}

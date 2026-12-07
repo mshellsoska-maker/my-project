@@ -1,2 +1,15 @@
 __pycache__/
 *.pyc
+.venv/
+.env
+*.db
+media/
+backend/media/
+node_modules/
+frontend/dist/
+frontend/dist-demo/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.tsbuildinfo
+frontend/e2e/screens/

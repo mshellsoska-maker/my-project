@@ -1,0 +1,14 @@
+{
+  "_comment": "Общие кейсы расчёта цены: проверяются и в backend (pytest), и во frontend (vitest).",
+  "custom": [
+    {"input": {"size": "s1", "sponge": "vanilla", "filling": "strawberry", "coating": "cream", "decor": [], "inscription": ""}, "price": 2200},
+    {"input": {"size": "s15", "sponge": "chocolate", "filling": "cherry", "coating": "chocolate", "decor": ["berries"], "inscription": "Маме"}, "price": 4630},
+    {"input": {"size": "s3", "sponge": "red_velvet", "filling": "ganache", "coating": "velour", "decor": ["macarons", "flowers", "topper"], "inscription": "С днём рождения!"}, "price": 10450},
+    {"input": {"size": "s4", "sponge": "carrot", "filling": "caramel", "coating": "caramel", "decor": ["chocolate", "chocolate"], "inscription": "  "}, "price": 11000}
+  ],
+  "kg": [
+    {"price": 2100, "weight": 1.5, "unit_price": 3150},
+    {"price": 2450, "weight": 2.5, "unit_price": 6130},
+    {"price": 1999, "weight": 1, "unit_price": 2000}
+  ]
+}
