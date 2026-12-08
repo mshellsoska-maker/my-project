@@ -464,7 +464,7 @@
           b.globalCompositeOperation = 'screen'; b.fillStyle = g; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
         }
         // distant towers on the horizon
-        for (const cl of field.towers) {
+        for (const cl of field.towers) { if (window.D_TOW) break;
           const w = 520 * cl.sc, x = wrap(cl.x - cl.v * lt, W + 900) - 450, h = 300 * cl.sc;
           drawCloud(b, cl, x, H * 0.575 - h * 0.8, s, cl.a * (1 - 0.35 * (1 - s)));
         }
@@ -495,7 +495,7 @@
           b.fillStyle = g; b.fillRect(0, H * 0.48, W, H * 0.22);
         };
         const variant = p.mountains ? 'm' : 'n';
-        for (let gi = 0; gi < 3; gi++) {
+        for (let gi = 0; gi < 3 && !window.D_FLOOR; gi++) {
           if (gi === 1) drawHaze();
           const off = lt * FLOOR_V[gi] + shot.seed * 0.7 * (gi + 1);
           if (s < 0.985) drawStrip(b, floorStrip(gi, 'calm', variant), off, 1);
@@ -503,7 +503,7 @@
         }
         // storm: mid-level cloud masses at flight altitude
         const midK = smooth(0.35, 1, s) * (p.wall ? 0.35 : 1);
-        if (midK > 0) drawStrip(b, midStrip(), lt * 110 + shot.seed, midK * 0.85);
+        if (midK > 0 && !window.D_MID) drawStrip(b, midStrip(), lt * 110 + shot.seed, midK * 0.85);
         if (s > 0.5) { g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(4,5,8,${0.55 * smooth(0.5, 1, s)})`); g.addColorStop(0.5, 'rgba(4,5,8,0)'); g.addColorStop(1, `rgba(4,5,8,${0.5 * smooth(0.5, 1, s)})`); b.fillStyle = g; b.fillRect(0, 0, W, H); }
       } else {
         // falling through the storm: clouds stream upward
@@ -557,7 +557,7 @@
       for (const bo of bolts) if (!bo.strike) drawBolt(ctx, bo.bolt, bo.a * 0.85, 0.8);
 
       // plane / breakup
-      if (ps0) {
+      if (ps0 && !window.D_PLANE) {
         if (bdt < 0) drawPlane(ctx, ps0, s, I * 0.9);
         else drawBreakup(ctx, shot, bdt, planeState(bT, shot, s, 1 + (p.shake || 0)), bI);
       }
@@ -568,14 +568,14 @@
       if (fgK > 0.01 || rainAmt > 0) {
         const { c: fc, x: f } = scratch('fg');
         f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, HW, HH); f.setTransform(0.5, 0, 0, 0.5, 0, 0);
-        if (fgK > 0.01) for (const cl of field.fg) {
+        if (fgK > 0.01 && !window.D_FG) for (const cl of field.fg) {
           let x, y;
           if (falling) { const fall = fallDist(lt, qT), wind = windDist(lt, qT); x = wrap(cl.x * 0.4 - wind * 420, W + 3200) - 2000; y = wrap(cl.y - fall * 1300, H + 1400) - 900; }
           else { x = wrap(cl.x - cl.v * lt, W + 3200) - 2000; y = cl.y - 300; }
           if (x > W || x + 520 * cl.sc < 0 || y > H || y + 200 * cl.sc < 0) continue; f.globalAlpha = fgK * 0.75; f.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
         }
         f.globalAlpha = 1;
-        if (rainAmt > 0) {
+        if (rainAmt > 0 && !window.D_RAIN) {
           const mode = falling ? 'up' : 'down';
           drawRain(f, rainAmt, lt, mode, 1, 1.6, 0.4);
           drawRain(f, rainAmt, lt + 3.7, mode, 1.5, 2.6, 0.32);
