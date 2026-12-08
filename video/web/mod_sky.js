@@ -117,58 +117,62 @@
   ];
   function ridgeSprite(i) {
     return cached('sky:ridge:' + i, () => {
-      const L = RIDGES[i], cw = W, ch = 360, c = mk(cw, ch), x = c.getContext('2d'), r = rng(300 + i * 13);
+      const L = RIDGES[i], cw = 2 * W, ch = 720, c = mk(cw, ch), x = c.getContext('2d'), r = rng(300 + i * 13);
       const ph = [r() * TAU, r() * TAU, r() * TAU, r() * TAU, r() * TAU];
       const hgt = new Float32Array(cw);
       for (let px = 0; px < cw; px++) {
         const u = px / cw * TAU; let v = 0;
-        v += Math.sin(u * L.f + ph[0]) * 0.45 + Math.sin(u * L.f * 2 + ph[1]) * 0.25 + Math.sin(u * L.f * 5 + ph[2]) * 0.12 + Math.sin(u * L.f * 11 + ph[3]) * 0.05 + Math.sin(u * L.f * 19 + ph[4]) * 0.02;
+        v += Math.sin(u * L.f + ph[0]) * 0.45 + Math.sin(u * L.f * 2 + ph[1]) * 0.25 + Math.sin(u * L.f * 5 + ph[2]) * 0.1 + Math.sin(u * L.f * 11 + ph[3]) * 0.035 + Math.sin(u * L.f * 19 + ph[4]) * 0.012;
         hgt[px] = Math.pow(clamp((v + 0.9) / 1.8), 1.3);
       }
-      const topY = 30, sc = (L.amp / 2), Y = px => topY + (1 - hgt[px]) * sc * 1.6;
+      const topY = 60, sc = L.amp * 0.7, Y = px => topY + (1 - hgt[px]) * sc * 1.6;
       // silhouette with base gradient
       x.beginPath(); x.moveTo(0, ch); for (let px = 0; px < cw; px++) x.lineTo(px, Y(px)); x.lineTo(cw, ch); x.closePath();
       let bg = x.createLinearGradient(0, topY, 0, ch); bg.addColorStop(0, rgba(L.top)); bg.addColorStop(1, rgba(L.bot)); x.fillStyle = bg; x.fill();
       x.save(); x.clip();
-      // sunlit faces: smoothed slope, short fading strokes under the crest
+      // sunlit faces: smoothed slope, short fading strokes under the crest (drawn on a temp, softened)
+      const lc = mk(cw, ch), lx = lc.getContext('2d'), outX = x;
       let sm = 0;
       for (let px = 0; px < cw; px++) {
-        const slope = hgt[(px + 2) % cw] - hgt[(px + cw - 2) % cw]; sm = sm * 0.6 + slope * 0.4;
-        const lit = clamp(0.5 - sm * 25, 0, 1), y0 = Y(px), len = 40 + hgt[px] * 90;
+        const x = lx; const slope = hgt[(px + 2) % cw] - hgt[(px + cw - 2) % cw]; sm = sm * 0.8 + slope * 0.2;
+        const lit = clamp(0.5 - sm * 50, 0, 1), y0 = Y(px), len = 30 + hgt[px] * 60;
         const g = x.createLinearGradient(0, y0, 0, y0 + len);
         const c1 = lit > 0.5 ? mix(L.top, [255, 238, 214], (lit - 0.5) * 0.7) : mix(L.top, L.bot, (0.5 - lit) * 1.2);
-        g.addColorStop(0, rgba(c1, 0.9)); g.addColorStop(1, rgba(c1, 0));
+        g.addColorStop(0, rgba(c1, 0.65)); g.addColorStop(1, rgba(c1, 0));
         x.fillStyle = g; x.fillRect(px, y0, 1, len);
         if (hgt[px] > L.snow) { const d = (hgt[px] - L.snow) * sc * 1.2 + 2; const g2 = x.createLinearGradient(0, y0, 0, y0 + d); const sc2 = mix([236, 236, 240], [150, 158, 178], 1 - lit); g2.addColorStop(0, rgba(sc2, 0.6)); g2.addColorStop(1, rgba(sc2, 0)); x.fillStyle = g2; x.fillRect(px, y0, 1, d); }
       }
+      outX.filter = 'blur(3px)'; outX.drawImage(lc, 0, 0); outX.filter = 'none';
       x.restore();
       x.globalCompositeOperation = 'source-atop';
-      const g = x.createLinearGradient(0, 40, 0, ch); g.addColorStop(0, rgba(L.bot, 0)); g.addColorStop(0.6, rgba(L.bot, 0.7)); g.addColorStop(1, rgba(L.bot, 1));
+      const g = x.createLinearGradient(0, 80, 0, ch); g.addColorStop(0, rgba(L.bot, 0)); g.addColorStop(0.6, rgba(L.bot, 0.7)); g.addColorStop(1, rgba(L.bot, 1));
       x.fillStyle = g; x.fillRect(0, 0, cw, ch); return c;
     });
   }
   // rain tile; dir = [dx,dy] fall direction
-  function rainTile(mode) {
-    return cached('sky:rain:' + mode, () => {
-      const S = 512, c = mk(S, S), x = c.getContext('2d'), r = rng(mode === 'up' ? 61 : mode === 'win' ? 62 : 63);
+  function rainTile(mode, v2) {
+    return cached('sky:rain:' + mode + (v2 ? 2 : 1), () => {
+      const S = 512, c = mk(S, S), x = c.getContext('2d'), r = rng((mode === 'up' ? 61 : mode === 'win' ? 62 : 63) + (v2 ? 100 : 0));
       const d = mode === 'up' ? [-0.18, -1] : mode === 'win' ? [1, 0.22] : [-0.38, 1];
       const n = Math.hypot(d[0], d[1]); d[0] /= n; d[1] /= n;
       x.lineCap = 'round';
-      for (let i = 0; i < 150; i++) {
-        const px = r() * S, py = r() * S, len = 30 + r() * 70, a = 0.12 + r() * 0.35;
-        x.strokeStyle = `rgba(200,210,225,${a})`; x.lineWidth = 0.8 + r() * 1.4;
+      for (let i = 0; i < 170; i++) {
+        const big = i < 45, px = r() * S, py = r() * S, len = big ? 90 + r() * 120 : 40 + r() * 80, a = (0.12 + r() * 0.35) * (big ? 0.8 : 1);
+        x.strokeStyle = `rgba(200,210,225,${a})`; x.lineWidth = big ? 1.6 + r() * 1.4 : 0.9 + r() * 1.2;
         for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { x.beginPath(); x.moveTo(px + ox, py + oy); x.lineTo(px + ox + d[0] * len, py + oy + d[1] * len); x.stroke(); }
       }
       return c;
     });
   }
-  function drawRain(ctx, amt, lt, mode, speed, scale, alpha) {
+  function drawRain(ctx, amt, lt, mode, speed, v2, alpha) {
     if (amt <= 0.01) return;
-    const tile = rainTile(mode), S = 512 * scale;
+    const tile = rainTile(mode, v2), S = 512;
     const v = mode === 'up' ? [-180, -1300] : mode === 'win' ? [2600, 560] : [-900, 2300];
-    const ox = wrap(lt * v[0] * speed, S), oy = wrap(lt * v[1] * speed, S);
+    const ox = Math.round(wrap(lt * v[0] * speed, S)), oy = Math.round(wrap(lt * v[1] * speed, S));
+    const pat = cached('sky:rainpat:' + mode + (v2 ? 2 : 1), () => ctx.createPattern(tile, 'repeat'));
+    pat.setTransform(new DOMMatrix([1, 0, 0, 1, ox, oy]));
     ctx.save(); ctx.globalAlpha = clamp(amt) * alpha; ctx.globalCompositeOperation = 'lighter';
-    for (let yy = oy - S; yy < H + 40; yy += S) for (let xx = ox - S; xx < W + 40; xx += S) ctx.drawImage(tile, xx - 20, yy - 20, S, S);
+    ctx.fillStyle = pat; ctx.fillRect(0, 0, W, H);
     ctx.restore();
   }
 
@@ -321,7 +325,7 @@
   }
   function skyColors(s) {
     return {
-      top: mix([48, 88, 142], [7, 9, 13], Math.pow(s, 0.7)),
+      top: mix([48, 88, 142], [4, 5, 8], Math.pow(s, 0.7)),
       hor: mix([236, 204, 168], [34, 40, 50], Math.pow(s, 0.8)),
       low: mix([206, 196, 192], [14, 17, 22], Math.pow(s, 0.8)),
     };
@@ -340,42 +344,68 @@
     for (let i = 0; i < 5; i++) f.fg.push({ x: r() * (W + 3000), y: H * (0.1 + r() * 0.9), sc: 3 + r() * 2.5, t: 4 + Math.floor(r() * 2), v: 420 + r() * 300 });
     return (shot.cache.field = f);
   }
-  // pre-composed, horizontally periodic cloud strips (half-res, 2W wide) -> one draw per layer per frame
-  const FLOOR_V = [14, 34, 80], SW = 2 * W;
+  // pre-composed, periodic full-res cloud strips -> integer-offset 1:1 blits (scaled draws are ~5x slower here)
+  const FLOOR_V = [14, 34, 80], SW = 2 * W, M = 48;
   function globalField() { return cached('sky:gfield', () => cloudField({ seed: 1234, cache: {} })); }
-  function stripCanvas(key, fn) {
+  // items: [cl, x, y, s, alpha, sq]; strip spans y0..y1 (full-res units), period SW in x
+  function stripCanvas(key, items) {
     return cached('sky:strip:' + key, () => {
-      const c = mk(SW / 2, HH), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 0, 0);
-      fn(x, (cl, cx, cy, s, a, sq) => { for (const o of [-SW, 0, SW]) drawCloud(x, cl, cx + o, cy, s, a, sq, SW); });
-      return c;
+      let y0 = Infinity, y1 = -Infinity;
+      for (const [cl, , y, , , sq = 1] of items) { const h = (cl.t >= 4 ? 200 : 300) * cl.sc; y0 = Math.min(y0, y + (1 - sq) * h); y1 = Math.max(y1, y + h); }
+      y0 = Math.max(-200, Math.floor(y0)); y1 = Math.min(H + 200, Math.ceil(y1));
+      const c = mk(SW, Math.max(1, y1 - y0)), x = c.getContext('2d'); x.translate(0, -y0);
+      for (const [cl, cx, cy, st, a, sq] of items) for (const o of [-SW, 0, SW]) drawCloud(x, cl, cx + o, cy, st, a, sq, SW);
+      return { c, y0 };
     });
   }
   function floorStrip(gi, tone, variant) {
-    return stripCanvas('f' + gi + tone + variant, (x, dc) => {
-      const st = tone === 'storm' ? 1 : 0;
-      for (const cl of globalField().floor) {
-        const g = cl.row < 4 ? 0 : cl.row < 8 ? 1 : 2; if (g !== gi) continue;
-        if (variant === 'm' && ((cl.keep > 0.12 && cl.row < 8) || (cl.row >= 8 && cl.keep > 0.3))) continue;
-        const hz = 1 - cl.row / 10;
-        dc(cl, cl.x * SW / (W + 1200), cl.y - 300 * cl.sc * 0.55, st, 1 - hz * 0.3, 0.5 + 0.5 * (1 - hz));
+    const items = [], st = tone === 'storm' ? 1 : 0;
+    for (const cl of globalField().floor) {
+      const g = cl.row < 4 ? 0 : cl.row < 8 ? 1 : 2; if (g !== gi) continue;
+      if (variant === 'm' && ((cl.keep > 0.12 && cl.row < 8) || (cl.row >= 8 && cl.keep > 0.3))) continue;
+      const hz = 1 - cl.row / 10;
+      items.push([cl, cl.x * SW / (W + 1200), cl.y - 300 * cl.sc * 0.55, st, 1 - hz * 0.3, 0.5 + 0.5 * (1 - hz)]);
+    }
+    return stripCanvas('f' + gi + tone + variant, items);
+  }
+  function midStrip() { return stripCanvas('mid', globalField().mid.map(cl => [cl, cl.x * SW / (W + 1400), cl.y, 1, 1, 1])); }
+  function towerStrip(tone) { return stripCanvas('tw' + tone, globalField().towers.map(cl => [cl, (cl.x + 300) * SW / (W + 900), H * 0.575 - 300 * cl.sc * 0.8, tone === 'storm' ? 1 : 0, cl.a, 1])); }
+  function fgStrip() { return stripCanvas('fg', globalField().fg.map(cl => [cl, cl.x * SW / (W + 3000), cl.y - 300, 1, 1, 1])); }
+  // blit a horizontally periodic strip at integer offset, covering x in [-M, W+M]
+  function drawStrip(b, strip, off, alpha, dy = 0) {
+    const c = strip.c || strip, y0 = (strip.y0 || 0) + Math.round(dy);
+    let o = Math.round(wrap(off - M, c.width)), x = -M, need = W + 2 * M;
+    b.globalAlpha = alpha;
+    while (need > 0) { const w = Math.min(need, c.width - o); b.drawImage(c, o, 0, w, c.height, x, y0, w, c.height); x += w; need -= w; o = 0; }
+    b.globalAlpha = 1;
+  }
+  // vertical+horizontal periodic storm-cloud field for the falling shot (W x 2H)
+  function vStrip() {
+    return cached('sky:vstrip', () => {
+      const PW = W, PH = 2 * H, c = mk(PW, PH), x = c.getContext('2d'), r = rng(4242);
+      for (let i = 0; i < 26; i++) {
+        const cl = { t: Math.floor(r() * 6), sc: 1.2 + r() * 1.8 }, cx = r() * PW, cy = r() * PH, a = 0.5 + r() * 0.5;
+        for (const ox of [-PW, 0, PW]) for (const oy of [-PH, 0, PH]) drawCloud(x, cl, cx + ox, cy + oy, 1, a, 1, PW + 2000);
       }
+      return c;
     });
   }
-  function midStrip() {
-    return stripCanvas('mid', (x, dc) => { for (const cl of globalField().mid) dc(cl, cl.x * SW / (W + 1400), cl.y, 1, 1, 1); });
-  }
-  function drawStrip(b, strip, off, alpha) {
-    // strip is SW wide in full-res units; b has 0.5 transform
-    const o = wrap(off, SW), sw = strip.width, k = sw / SW; // px per unit
+  function drawVStrip(b, ox, oy, alpha) {
+    const c = vStrip(); let x0 = Math.round(wrap(ox, c.width)), y0 = Math.round(wrap(oy, c.height));
     b.globalAlpha = alpha;
-    const firstW = Math.min(W, SW - o);
-    b.drawImage(strip, o * k, 0, firstW * k, strip.height, 0, 0, firstW, H);
-    if (firstW < W) b.drawImage(strip, 0, 0, (W - firstW) * k, strip.height, firstW, 0, W - firstW, H);
+    for (let yy = -y0 - c.height; yy < H + M; yy += c.height) for (let xx = -x0 - c.width; xx < W + M; xx += c.width) {
+      if (xx + c.width < -M || yy + c.height < -M) continue; b.drawImage(c, xx, yy);
+    }
     b.globalAlpha = 1;
+  }
+  function glowAt(b, x, y, r, a, col = '200,215,255') {
+    if (a <= 0.005) return;
+    const g = b.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${col},${a})`); g.addColorStop(0.3, `rgba(${col},${a * 0.4})`); g.addColorStop(1, `rgba(${col},0)`);
+    b.save(); b.globalCompositeOperation = 'lighter'; b.fillStyle = g; b.fillRect(x - r, y - r, 2 * r, 2 * r); b.restore();
   }
   function drawCloud(b, cl, x, y, s, alpha, sq = 1, cullW = W) {
     const w = 520 * cl.sc, h = (cl.t >= 4 ? 200 : 300) * cl.sc * sq; y += (1 - sq) * h;
-    if (x > cullW + 20 || x + w < -20 || y > H + 20 || y + h < -20) return;
+    if (x > cullW + 20 || x + w < -20) return;
     if (s < 0.985) { b.globalAlpha = alpha; b.drawImage(cloudSprite(cl.t, 'calm'), x, y, w, h); }
     if (s > 0.015) { b.globalAlpha = alpha * (s < 0.985 ? s : 1); b.drawImage(cloudSprite(cl.t, 'storm'), x, y, w, h); }
   }
@@ -447,27 +477,28 @@
       const ambK = smooth(0.45, 1, s) * (1 - q * 0.75);
       let kick = 0; for (const f of flashes) if (f.dt < 0.35) kick = Math.max(kick, 1 - f.dt / 0.35);
       if (bdt >= 0 && bdt < 0.6) kick = Math.max(kick, 1.6 * (1 - bdt / 0.6));
-      const [sx, sy, sr] = shakeAt(lt, shakeAmt + kick * 0.8, shot.seed);
+      let [sx, sy] = shakeAt(lt, shakeAmt + kick * 0.8, shot.seed); sx = Math.round(clamp(sx, -M + 4, M - 4)); sy = Math.round(clamp(sy, -M + 4, M - 4));
 
-      // ---------- half-res background
-      const { c: bc, x: b } = scratch('bg');
-      b.setTransform(0.5, 0, 0, 0.5, 0, 0); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over';
+      // ---------- background, drawn straight into the layer at full res (integer translation only)
+      ctx.save(); ctx.translate(sx, sy);
+      const b = ctx;
       const col = skyColors(p.wall ? s * 0.55 : s);
       if (!falling) {
         let g = b.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, rgba(col.top)); g.addColorStop(0.3, rgba(mix(mix([110, 150, 196], col.top, Math.pow(s, 0.6)), col.hor, 0.25))); g.addColorStop(0.56, rgba(col.hor)); g.addColorStop(1, rgba(col.low));
-        b.fillStyle = g; b.fillRect(0, 0, W, H);
+        b.fillStyle = g; b.fillRect(-M, -M, W + 2 * M, H + 2 * M);
         if (s < 0.9) {           // sun haze
           const a = 1 - smooth(0, 0.9, s);
           g = b.createRadialGradient(W * 0.8, H * 0.2, 0, W * 0.8, H * 0.2, W * 0.75);
           g.addColorStop(0, `rgba(255,244,222,${0.95 * a})`); g.addColorStop(0.06, `rgba(255,228,180,${0.6 * a})`); g.addColorStop(0.3, `rgba(255,206,150,${0.22 * a})`); g.addColorStop(1, 'rgba(255,200,150,0)');
-          b.globalCompositeOperation = 'screen'; b.fillStyle = g; b.fillRect(0, 0, W, H); b.globalCompositeOperation = 'source-over';
+          b.globalCompositeOperation = 'screen'; b.fillStyle = g; b.fillRect(-M, -M, W + 2 * M, H * 0.8); b.globalCompositeOperation = 'source-over';
         }
         // distant towers on the horizon
-        for (const cl of field.towers) { if (window.D_TOW) break;
-          const w = 520 * cl.sc, x = wrap(cl.x - cl.v * lt, W + 900) - 450, h = 300 * cl.sc;
-          drawCloud(b, cl, x, H * 0.575 - h * 0.8, s, cl.a * (1 - 0.35 * (1 - s)));
-        }
+        const deep = s > 0.9 && !p.wall && !p.mountains;   // inside the storm: far layers are hidden anyway
+        const twA = 1 - 0.35 * (1 - s), twOff = lt * 4 + shot.seed * 3;
+        const twS = p.mountains && s < 0.6 ? 0 : s;
+        if (deep) {} else if (twS < 0.985) drawStrip(b, towerStrip('calm'), twOff, twA);
+        if (!deep && twS > 0.015) drawStrip(b, towerStrip('storm'), twOff, twA * (twS < 0.985 ? twS : 1));
         // storm wall ahead
         if (p.wall) {
           const ws = wallSprite(), k = lerp(0.85, 1.7, ease(pr)), sz = 1000 * k;
@@ -477,64 +508,42 @@
         if (p.mountains) {
           const mfade = 1 - smooth(0.55, 0.9, s);
           for (let i = 0; i < RIDGES.length; i++) {
-            const L = RIDGES[i], spr = ridgeSprite(i), sp = [4, 9, 18][i], ox = wrap(lt * sp + shot.seed * (i + 1), W * 2);
-            const y = H * L.y - 30;
-            b.globalAlpha = mfade;
-            b.drawImage(spr, -ox, y, W * 2, 720); b.drawImage(spr, W * 2 - ox, y, W * 2, 720);
-            // haze between ridges
-            g = b.createLinearGradient(0, y + 60, 0, y + 420); g.addColorStop(0, rgba(col.hor, 0)); g.addColorStop(0.6, rgba(col.hor, 0.5 - i * 0.12)); g.addColorStop(1, rgba(col.hor, 0));
-            b.fillStyle = g; b.fillRect(0, y + 60, W, 360);
+            const L = RIDGES[i], spr = ridgeSprite(i), sp = [4, 9, 18][i];
+            const y = H * L.y - 60;
+            drawStrip(b, spr, lt * sp + shot.seed * (i + 1), mfade, y);
+            g = b.createLinearGradient(0, y + 120, 0, y + 480); g.addColorStop(0, rgba(col.hor, 0)); g.addColorStop(0.6, rgba(col.hor, 0.5 - i * 0.12)); g.addColorStop(1, rgba(col.hor, 0));
+            b.fillStyle = g; b.fillRect(-M, y + 120, W + 2 * M, 360);
           }
-          b.globalAlpha = 1;
-          if (s > 0.02) { b.fillStyle = rgba(col.low, 0.75 * s); b.fillRect(0, H * 0.55, W, H * 0.45); }
+          if (s > 0.02) { g = b.createLinearGradient(0, H * 0.5, 0, H * 0.7); g.addColorStop(0, rgba(col.low, 0)); g.addColorStop(1, rgba(col.low, 0.75 * s)); b.fillStyle = g; b.fillRect(-M, H * 0.5, W + 2 * M, H * 0.5 + M); }
         }
         // cloud floor
         const drawHaze = () => {
           g = b.createLinearGradient(0, H * 0.5, 0, H * 0.68);
           g.addColorStop(0, rgba(col.hor, 0)); g.addColorStop(0.45, rgba(col.hor, 0.75)); g.addColorStop(1, rgba(col.hor, 0));
-          b.fillStyle = g; b.fillRect(0, H * 0.48, W, H * 0.22);
+          b.fillStyle = g; b.fillRect(-M, H * 0.48, W + 2 * M, H * 0.22);
         };
-        const variant = p.mountains ? 'm' : 'n';
-        for (let gi = 0; gi < 3 && !window.D_FLOOR; gi++) {
+        const variant = p.mountains ? 'm' : 'n', sTone = p.mountains && s < 0.6 ? 0 : s;   // mountain shots: calm sprites + storm overlay (saves a blit per layer)
+        for (let gi = deep ? 2 : 0; gi < 3; gi++) {
           if (gi === 1) drawHaze();
           const off = lt * FLOOR_V[gi] + shot.seed * 0.7 * (gi + 1);
-          if (s < 0.985) drawStrip(b, floorStrip(gi, 'calm', variant), off, 1);
-          if (s > 0.015) drawStrip(b, floorStrip(gi, 'storm', variant), off, s < 0.985 ? s : 1);
+          if (sTone < 0.985) drawStrip(b, floorStrip(gi, 'calm', variant), off, 1);
+          if (sTone > 0.015) drawStrip(b, floorStrip(gi, 'storm', variant), off, sTone < 0.985 ? sTone : 1);
         }
         // storm: mid-level cloud masses at flight altitude
         const midK = smooth(0.35, 1, s) * (p.wall ? 0.35 : 1);
-        if (midK > 0 && !window.D_MID) drawStrip(b, midStrip(), lt * 110 + shot.seed, midK * 0.85);
-        if (s > 0.5) { g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(4,5,8,${0.55 * smooth(0.5, 1, s)})`); g.addColorStop(0.5, 'rgba(4,5,8,0)'); g.addColorStop(1, `rgba(4,5,8,${0.5 * smooth(0.5, 1, s)})`); b.fillStyle = g; b.fillRect(0, 0, W, H); }
+        if (midK > 0) drawStrip(b, midStrip(), lt * 110 + shot.seed, midK * 0.85);
       } else {
         // falling through the storm: clouds stream upward
         const dk = 1 - q * 0.3;
         let g = b.createLinearGradient(0, 0, 0, H);
         g.addColorStop(0, rgba(mix([8, 10, 14], [4, 5, 8], q))); g.addColorStop(0.5, rgba(mix([24, 28, 36], [14, 17, 22], q))); g.addColorStop(1, rgba([5, 6, 8]));
-        b.fillStyle = g; b.fillRect(0, 0, W, H);
+        b.fillStyle = g; b.fillRect(-M, -M, W + 2 * M, H + 2 * M);
         const fall = fallDist(lt, qT), wind = windDist(lt, qT);
-        for (const cl of field.mid) {
-          const z = cl.sc / 3.2, y = wrap(cl.y + H * 0.2 - fall * (200 + 500 * z), H + 900) - 700;
-          const x = wrap(cl.x - wind * (60 + 200 * z), W + 1400) - 900;
-          drawCloud(b, cl, x, y, 1, (0.55 + 0.4 * z) * dk);
-        }
-        for (const cl of field.floor) {
-          if (cl.row % 3 || cl.keep > 0.55) continue;
-          const z = cl.row / 8, y = wrap(cl.y - fall * (120 + 260 * z), H + 600) - 400, x = wrap(cl.x - wind * (40 + 120 * z), W + 1200) - 600;
-          drawCloud(b, cl, x, y, 1, 0.5 * dk);
-        }
+        drawVStrip(b, wind * 60 + 300, fall * 260, 0.6 * dk);
+        drawVStrip(b, wind * 200 + 1100, fall * 700 + 900, 0.85 * dk);
       }
       // ambient + strike glow inside clouds
-      if (amb.length || I > 0 || bI > 0) {
-        const gs = glowSprite(); b.globalCompositeOperation = 'lighter';
-        for (const a of amb) { b.globalAlpha = clamp(a.a * ambK); const S = 256 * a.s; b.drawImage(gs, a.x - S / 2, a.y - S / 2, S, S); }
-        b.globalCompositeOperation = 'source-over'; b.globalAlpha = 1;
-      }
-
-      // ---------- compose on main ctx with camera shake
-      ctx.save();
-      const z = 1.035 + 0.03 * Math.min(1, (p.shake || 0) + kick * 0.5);
-      ctx.translate(W / 2 + sx, H / 2 + sy); ctx.rotate(sr); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
-      ctx.drawImage(bc, 0, 0, W, H);
+      for (const a of amb) glowAt(b, a.x, a.y, 128 * a.s, clamp(a.a * ambK));
 
       // bolts: compute geometry
       const ps0 = (!falling && p.plane) ? planeState(lt, shot, s, 1 + (p.shake || 0) * (1 - q)) : null;
@@ -557,7 +566,7 @@
       for (const bo of bolts) if (!bo.strike) drawBolt(ctx, bo.bolt, bo.a * 0.85, 0.8);
 
       // plane / breakup
-      if (ps0 && !window.D_PLANE) {
+      if (ps0) {
         if (bdt < 0) drawPlane(ctx, ps0, s, I * 0.9);
         else drawBreakup(ctx, shot, bdt, planeState(bT, shot, s, 1 + (p.shake || 0)), bI);
       }
@@ -565,22 +574,15 @@
 
       // foreground scud
       const fgK = falling ? 0.8 * (1 - q * 0.5) : smooth(0.6, 1, s);
-      if (fgK > 0.01 || rainAmt > 0) {
-        const { c: fc, x: f } = scratch('fg');
-        f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, HW, HH); f.setTransform(0.5, 0, 0, 0.5, 0, 0);
-        if (fgK > 0.01 && !window.D_FG) for (const cl of field.fg) {
-          let x, y;
-          if (falling) { const fall = fallDist(lt, qT), wind = windDist(lt, qT); x = wrap(cl.x * 0.4 - wind * 420, W + 3200) - 2000; y = wrap(cl.y - fall * 1300, H + 1400) - 900; }
-          else { x = wrap(cl.x - cl.v * lt, W + 3200) - 2000; y = cl.y - 300; }
-          if (x > W || x + 520 * cl.sc < 0 || y > H || y + 200 * cl.sc < 0) continue; f.globalAlpha = fgK * 0.75; f.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
-        }
-        f.globalAlpha = 1;
-        if (rainAmt > 0 && !window.D_RAIN) {
-          const mode = falling ? 'up' : 'down';
-          drawRain(f, rainAmt, lt, mode, 1, 1.6, 0.4);
-          drawRain(f, rainAmt, lt + 3.7, mode, 1.5, 2.6, 0.32);
-        }
-        ctx.drawImage(fc, 0, 0, W, H);
+      if (fgK > 0.01) {
+        if (falling) { const fall = fallDist(lt, qT), wind = windDist(lt, qT); drawVStrip(ctx, wind * 420 + 500, fall * 1300 + 300, fgK * 0.45); }
+        else drawStrip(ctx, fgStrip(), lt * 560 + shot.seed * 5, fgK * 0.75);
+      }
+      if (rainAmt > 0) {
+        const mode = falling ? 'up' : 'down';
+        ctx.save(); ctx.translate(-sx, -sy);
+        drawRain(ctx, rainAmt, lt, mode, 1, false, 0.5);
+        ctx.restore();
       }
       for (const bo of bolts) if (bo.strike) drawBolt(ctx, bo.bolt, bo.a, 1.2);
       ctx.restore();
@@ -588,9 +590,7 @@
       // flash lighting
       const tot = Math.max(I * (falling ? 0.55 : 0.7), bI);
       if (tot > 0.005) {
-        const gs = glowSprite(); ctx.save(); ctx.globalCompositeOperation = 'lighter';
-        for (const bo of bolts) { const S = 1400; ctx.globalAlpha = clamp(flashI(bo.dt)) * 0.55; ctx.drawImage(gs, bo.x1 - S / 2, bo.y1 * 0.6 - S / 2, S, S); }
-        ctx.restore();
+        for (const bo of bolts) glowAt(ctx, bo.x1, bo.y1 * 0.6, 700, clamp(flashI(bo.dt)) * 0.55);
         ctx.fillStyle = bI > I ? `rgba(255,252,246,${clamp(bI)})` : `rgba(215,225,255,${tot * 0.42})`; ctx.fillRect(0, 0, W, H);
       }
       if (q > 0) { ctx.fillStyle = `rgba(0,0,0,${0.15 * q})`; ctx.fillRect(0, 0, W, H); }
@@ -779,7 +779,7 @@
 
       ctx.save();
       const zz = dark ? 1.1 : 1.03;
-      ctx.translate(W / 2 + sx, H / 2 + sy); ctx.rotate(sr); ctx.scale(zz, zz); ctx.translate(-W / 2, -H / 2);
+      ctx.translate(W / 2 + sx, H / 2 + sy); ctx.scale(zz, zz); ctx.translate(-W / 2, -H / 2);
       ctx.save(); rrect(ctx, WIN.x, WIN.y, WIN.w, WIN.h, WIN.r); ctx.clip();
       ctx.drawImage(oc, ox * 0.6 - 20, oy * 0.6 - 20, W + 40, H + 40);
       // moving rivulets on the glass (streaming rearward = right)
