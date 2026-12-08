@@ -461,9 +461,8 @@
           g.addColorStop(0, rgba(col.hor, 0)); g.addColorStop(0.45, rgba(col.hor, 0.75)); g.addColorStop(1, rgba(col.hor, 0));
           b.fillStyle = g; b.fillRect(0, H * 0.48, W, H * 0.22);
         };
-        const keepK = p.mountains ? 0.12 : 1;
+        const keepK = p.mountains ? 0.12 : 1 - 0.6 * smooth(0.6, 1, s) * (p.wall ? 0 : 1);
         for (const cl of field.floor) {
-          if (window.NOFLOOR) break;
           if (cl.keep > keepK && cl.row < 8) continue;
           if (p.mountains && cl.row >= 8 && cl.keep > 0.3) continue;
           const w = 520 * cl.sc, x = wrap(cl.x - cl.v * lt, W + 1200) - 600;
@@ -540,24 +539,26 @@
 
       // foreground scud
       const fgK = falling ? 0.8 * (1 - q * 0.5) : smooth(0.6, 1, s);
-      if (fgK > 0.01 && !window.NOFG) {
-        for (const cl of field.fg) {
+      if (fgK > 0.01 || rainAmt > 0) {
+        const { c: fc, x: f } = scratch('fg');
+        f.setTransform(1, 0, 0, 1, 0, 0); f.globalAlpha = 1; f.globalCompositeOperation = 'source-over'; f.clearRect(0, 0, HW, HH); f.setTransform(0.5, 0, 0, 0.5, 0, 0);
+        if (fgK > 0.01) for (const cl of field.fg) {
           let x, y;
           if (falling) { const fall = fallDist(lt, qT), wind = windDist(lt, qT); x = wrap(cl.x * 0.4 - wind * 420, W + 3200) - 2000; y = wrap(cl.y - fall * 1300, H + 1400) - 900; }
           else { x = wrap(cl.x - cl.v * lt, W + 3200) - 2000; y = cl.y - 300; }
-          ctx.globalAlpha = fgK * 0.75; ctx.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
+          f.globalAlpha = fgK * 0.75; f.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
         }
-        ctx.globalAlpha = 1;
+        f.globalAlpha = 1;
+        if (rainAmt > 0) {
+          const mode = falling ? 'up' : 'down';
+          drawRain(f, rainAmt, lt, mode, 1, 1.6, 0.4);
+          drawRain(f, rainAmt, lt + 3.7, mode, 1.5, 2.6, 0.32);
+        }
+        ctx.drawImage(fc, 0, 0, W, H);
       }
       for (const bo of bolts) if (bo.strike) drawBolt(ctx, bo.bolt, bo.a, 1.2);
       ctx.restore();
 
-      // rain
-      if (rainAmt > 0 && !window.NORAIN) {
-        const mode = falling ? 'up' : 'down';
-        drawRain(ctx, rainAmt, lt, mode, 1, 1.6, 0.32);
-        drawRain(ctx, rainAmt, lt + 3.7, mode, 1.5, 2.6, 0.26);
-      }
       // flash lighting
       const tot = Math.max(I * (falling ? 0.55 : 0.7), bI);
       if (tot > 0.005) {
