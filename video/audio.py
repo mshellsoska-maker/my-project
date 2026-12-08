@@ -647,7 +647,7 @@ def thunder(t0, strength=1.0, muffled=False, big=False, seed=0):
         e = (1 - np.exp(-x / 0.002)) * np.exp(-x / (0.05 + 0.03 * k))
         b = hp(noise(m), 250, 2) * e.astype(np.float32) * (0.8 ** k)
         crack[:, off:off + m] += b
-    crack = norm(crack, 0.1) * 1.4
+    crack = norm(crack, 0.1) * 0.8
     # rumble: low brown noise with rolling bumps decaying over seconds
     rum = lp(brown(n), 160 if not big else 120, 4)
     bumps = np.zeros(n)
@@ -681,10 +681,10 @@ window_ranges = [(s["start"], s["end"]) for s in shots_of("window")]
 for k, ft in enumerate(FLASHES):
     inwin = any(a <= ft < b for a, b in window_ranges)
     close_to_breakup = any(abs(ft - b) < 0.2 for b in BREAKUP)
-    thunder(ft, strength=db(-1.5 if inwin else 0.0), muffled=inwin, seed=1000 + k)
+    thunder(ft, strength=db(-1.5 if inwin else -3.0), muffled=inwin, seed=1000 + k)
     log(f"  thunder at {ft:.2f}{' (cabin, muffled)' if inwin else ''}")
 for k, bt in enumerate(BREAKUP):
-    thunder(bt, strength=db(-0.5), big=True, seed=2000 + k)
+    thunder(bt, strength=db(-3.5), big=True, seed=2000 + k)
     log(f"  break-up at {bt:.2f}")
 
 # ------------------------------------------------------- BLACK = silence

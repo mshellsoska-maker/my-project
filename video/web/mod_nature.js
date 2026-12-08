@@ -188,45 +188,54 @@
   }
 
   // ---------------- jungle: looking-up layers ----------------
-  const UP_D = [0.15, 0.4, 0.7, 1.0];
+  const UP_D = [0.12, 0.38, 0.68, 1.0];
   function genUpLayer(P, i, seed) {
     const d = UP_D[i], r = rng(seed * 29 + i * 71);
     const cw = W + 2 * M, ch = H + 2 * M, c = mk(cw, ch), x = c.getContext('2d');
-    const col = layerCol(P, d * 0.9 + 0.05), vx = cw / 2 + (r() - 0.5) * 120, vy = -H * 0.9;
+    const col = layerCol(P, d * 0.85 + 0.12), ox = cw / 2 + 60, oy = M + H * 0.12; // light opening
+    const vx = cw / 2, vy = M - H * 0.12;
     if (i === 0) {
-      const g = x.createRadialGradient(cw / 2, M + H * 0.05, 20, cw / 2, M + H * 0.25, H * 1.1);
-      g.addColorStop(0, rgba(mix(P.sky, [255, 255, 255], 0.3))); g.addColorStop(0.35, rgba(P.sky)); g.addColorStop(1, rgba(P.sky2));
+      const g = x.createRadialGradient(ox, oy, 10, ox, oy + H * 0.2, H * 1.0);
+      g.addColorStop(0, rgba(mix(P.light, [255, 255, 255], 0.5))); g.addColorStop(0.12, rgba(mix(P.sky, P.light, 0.5))); g.addColorStop(0.5, rgba(P.sky)); g.addColorStop(1, rgba(P.sky2));
       x.fillStyle = g; x.fillRect(0, 0, cw, ch);
     }
-    // trunks converging to vanishing point above the frame
-    const nT = Math.round(lerp(16, 5, d));
+    // trunks converging towards a vanishing point above the frame
+    const nT = Math.round(lerp(18, 5, d));
     for (let k = 0; k < nT; k++) {
-      const bx = lerp(-0.4, 1.4, (k + r()) / nT) * cw, bw = lerp(30, 260, d) * (0.6 + r() * 0.7), by = ch + 40;
-      const topT = lerp(0.62, 0.8, r()); // fraction of way to VP
-      const tx = lerp(bx, vx, topT), ty = lerp(by, vy, topT), tw = bw * (1 - topT) * 0.9;
-      const tc = jit(col, r, 0.15);
-      const g = x.createLinearGradient(0, ty, 0, by); g.addColorStop(0, rgba(mix(tc, P.fog, 0.45 * (1 - d)))); g.addColorStop(1, rgba(tc));
-      x.fillStyle = g; x.beginPath(); x.moveTo(bx - bw / 2, by); x.lineTo(tx - tw / 2, ty); x.lineTo(tx + tw / 2, ty); x.lineTo(bx + bw / 2, by); x.closePath(); x.fill();
-      // branch + crown at top of trunk
-      blobCluster(x, r, tx, ty, lerp(70, 220, d), Math.round(lerp(18, 45, d)), col, 0.22, d > 0.3);
-      // liana hanging off
-      if (r() < 0.6) liana(x, r, tx, ty, tx + (r() - 0.5) * 300, ty + lerp(200, 600, r()), 150, lerp(1.5, 6, d), col);
+      const bx = lerp(-0.5, 1.5, (k + r()) / nT) * cw, bw = lerp(22, 200, d) * (0.6 + r() * 0.7), by = ch + 40;
+      const topT = lerp(0.62, 0.9, r());
+      const tx = lerp(bx, vx, topT), ty = lerp(by, vy, topT), tw = bw * (1 - topT) * 1.1;
+      const tc = jit(col, r, 0.14);
+      const g = x.createLinearGradient(0, ty, 0, by); g.addColorStop(0, rgba(mix(tc, P.fog, 0.55 * (1 - d)))); g.addColorStop(1, rgba(tc));
+      x.fillStyle = g; x.beginPath(); x.moveTo(bx - bw / 2, by); x.quadraticCurveTo(lerp(bx, tx, 0.5) - bw * 0.3, lerp(by, ty, 0.5), tx - tw / 2, ty); x.lineTo(tx + tw / 2, ty); x.quadraticCurveTo(lerp(bx, tx, 0.5) + bw * 0.3, lerp(by, ty, 0.5), bx + bw / 2, by); x.closePath(); x.fill();
+      // side light on one edge
+      x.fillStyle = rgba(P.light, 0.06 + 0.05 * (1 - d)); x.beginPath(); x.moveTo(bx + bw * 0.3, by); x.lineTo(tx + tw * 0.25, ty); x.lineTo(tx + tw / 2, ty); x.lineTo(bx + bw / 2, by); x.closePath(); x.fill();
+      blobCluster(x, r, tx, ty, lerp(60, 160, d), Math.round(lerp(30, 60, d)), col, 0.22, true);
+      if (r() < 0.6) liana(x, r, tx, ty, tx + (r() - 0.5) * 300, ty + lerp(150, 400, r()), 80, lerp(1.5, 5, d), col);
     }
-    // canopy ceiling with holes: ring of clusters, densest at the edges
-    const nC = Math.round(lerp(40, 22, d));
+    // canopy masses around the light opening
+    const nC = Math.round(lerp(60, 20, d)), hole = lerp(200, 520, d);
     for (let k = 0; k < nC; k++) {
-      const a = r() * TAU, rr = lerp(0.25, 0.75, Math.sqrt(r())) * H * (1.1 - d * 0.2);
-      const cx = cw / 2 + Math.cos(a) * rr * 1.6, cy = M + H * 0.15 + Math.sin(a) * rr * 0.7 - H * 0.15;
-      blobCluster(x, r, cx, cy, lerp(60, 200, d), Math.round(lerp(14, 36, d)), col, 0.25, d > 0.3);
+      let cx, cy, tries = 0;
+      do { cx = lerp(-0.1, 1.1, r()) * cw; cy = lerp(-0.05, 0.55, Math.pow(r(), 1.3)) * ch; tries++; } while (Math.hypot((cx - ox) / 1.5, cy - oy) < hole && tries < 20);
+      blobCluster(x, r, cx, cy, lerp(70, 210, d), Math.round(lerp(40, 80, d)), jit(col, r, 0.1), 0.25, true);
     }
     x.globalCompositeOperation = 'source-atop';
-    const lg = x.createRadialGradient(cw / 2, M, 20, cw / 2, M + H * 0.3, H); lg.addColorStop(0, rgba(P.light, 0.22 * (1 - d * 0.5))); lg.addColorStop(1, rgba(P.light, 0));
+    const lg = x.createRadialGradient(ox, oy, 20, ox, oy, H * 0.9); lg.addColorStop(0, rgba(P.light, 0.32 * (1 - d * 0.6))); lg.addColorStop(1, rgba(P.light, 0));
     x.fillStyle = lg; x.fillRect(0, 0, cw, ch);
     x.globalCompositeOperation = 'source-over';
-    if (i === 3) { const c2 = mk(cw, ch), x2 = c2.getContext('2d'); x2.filter = 'blur(2px)'; x2.drawImage(c, 0, 0); return c2; }
+    if (i === 3) { const c2 = mk(cw, ch), x2 = c2.getContext('2d'); x2.filter = 'blur(2.5px)'; x2.drawImage(c, 0, 0); return c2; }
     return c;
   }
-
+  function genUpSet(P, mood, seed) {
+    const L = UP_D.map((d, i) => genUpLayer(P, i, seed));
+    const b = L[0].getContext('2d'); b.drawImage(L[1], 0, 0);
+    const f = L[2].getContext('2d'); f.drawImage(L[3], 0, 0);
+    const ra = raysTex(P, mood, 'up', seed);
+    b.save(); b.globalCompositeOperation = 'lighter'; b.globalAlpha = P.rays * 1.4; b.drawImage(ra, M - 40, M - 40, W + 80, H + 80); b.restore();
+    f.save(); f.globalCompositeOperation = 'source-atop'; f.globalAlpha = P.rays * 0.6; f.drawImage(ra, M - 40, M - 40, W + 80, H + 80); f.restore();
+    return { back: L[0], front: L[2] };
+  }
   // ---------------- shared sprites ----------------
   function raysTex(P, mood, kind, k) {
     return cached('nat:rays:' + mood + ':' + kind + ':' + k, () => {
@@ -366,20 +375,25 @@
   function seats(ctx, x, y, s, ang, col, rim) {
     ctx.save(); ctx.translate(x, y); ctx.rotate(ang); ctx.scale(s, s);
     const rr = (a, b, w, h, rad) => { ctx.beginPath(); ctx.roundRect ? ctx.roundRect(a, b, w, h, rad) : ctx.rect(a, b, w, h); ctx.fill(); };
-    ctx.fillStyle = rgba(col);
-    // base frame + legs
-    ctx.fillRect(-150, -40, 300, 10);
-    for (const lx of [-110, 95]) { ctx.beginPath(); ctx.moveTo(lx - 6, -32); ctx.lineTo(lx + 6, -32); ctx.lineTo(lx + 18, 0); ctx.lineTo(lx - 18, 0); ctx.closePath(); ctx.fill(); }
+    const dark = mix(col, [0, 0, 0], 0.45);
+    // base rail + legs
+    ctx.fillStyle = rgba(dark); ctx.fillRect(-150, -46, 300, 9);
+    for (const lx of [-105, 100]) { ctx.beginPath(); ctx.moveTo(lx - 5, -40); ctx.lineTo(lx + 5, -40); ctx.lineTo(lx + 16, 0); ctx.lineTo(lx - 16, 0); ctx.closePath(); ctx.fill(); ctx.fillRect(lx - 20, -4, 40, 4); }
     for (let k = 0; k < 3; k++) {
       const cx = -100 + k * 100;
-      // seat back (leaning back) with headrest
-      ctx.save(); ctx.translate(cx, -60); ctx.rotate(-0.12); rr(-44, -150, 88, 150, 14); rr(-36, -172, 72, 30, 10); ctx.restore();
-      rr(cx - 46, -70, 92, 32, 8); // cushion
+      ctx.fillStyle = rgba(col);
+      ctx.save(); ctx.translate(cx, -78); ctx.rotate(-0.1);
+      rr(-41, -128, 82, 128, 12);                       // back
+      ctx.fillStyle = rgba(mix(col, rim || col, 0.22)); rr(-35, -124, 70, 26, 8);   // headrest cover
+      ctx.restore();
+      ctx.fillStyle = rgba(mix(col, [0, 0, 0], 0.2));
+      ctx.beginPath(); ctx.moveTo(cx - 44, -80); ctx.lineTo(cx + 44, -80); ctx.lineTo(cx + 50, -50); ctx.lineTo(cx - 50, -50); ctx.closePath(); ctx.fill(); // cushion
     }
-    for (let k = 0; k < 4; k++) { const ax = -150 + k * 100; rr(ax - 6, -98, 12, 40, 4); rr(ax - 8, -104, 34, 10, 4); }
+    ctx.fillStyle = rgba(dark);
+    for (let k = 0; k < 4; k++) { const ax = -150 + k * 100; ctx.fillRect(ax - 5, -104, 10, 56); rr(ax - 7, -110, 36, 9, 4); }
     if (rim) {
       ctx.globalCompositeOperation = 'source-atop';
-      const g = ctx.createLinearGradient(0, -240, 0, 0); g.addColorStop(0, rgba(rim, 0.28)); g.addColorStop(0.5, rgba(rim, 0.05)); g.addColorStop(1, rgba(rim, 0));
+      const g = ctx.createLinearGradient(0, -230, 0, 0); g.addColorStop(0, rgba(rim, 0.16)); g.addColorStop(0.45, rgba(rim, 0.03)); g.addColorStop(1, rgba(rim, 0));
       ctx.fillStyle = g; ctx.fillRect(-200, -260, 400, 270);
     }
     ctx.restore();
@@ -436,11 +450,11 @@
         }
       }
       if (p.seat) {
-        const [sx, sy] = map3(W * 0.6, floorY(0.78, water) + 34);
+        const [sx, sy] = map3(W * 0.6, floorY(0.78, water) + 20);
         const spr = seatSprite(mix(P.near, P.green, 0.14), P.light, mood);
         const ang = -0.16 + (p.seatTilt || 0), sc = 0.8 * c3.z;
         ctx.save(); ctx.translate(sx, sy); ctx.rotate(ang); ctx.drawImage(spr, -230 * sc, -280 * sc, 460 * sc, 300 * sc); ctx.restore();
-        const fs = cached('nat:seatferns:' + mood, () => { const c = mk(700, 220), x = c.getContext('2d'), rr = rng(808), fc = mix(P.near, P.green, 0.12); for (let k = 0; k < 9; k++) frond(x, rr, 350 + (rr() - 0.5) * 560, 215, 70 + rr() * 90, -Math.PI / 2 + (rr() - 0.5) * 2.4, 0.7, 22, jit(fc, rr, 0.3)); return c; });
+        const fs = cached('nat:seatferns:' + mood, () => { const c = mk(700, 220), x = c.getContext('2d'), rr = rng(808), fc = mix(P.near, P.green, 0.12); for (let k = 0; k < 6; k++) frond(x, rr, 350 + (rr() < 0.5 ? -1 : 1) * (150 + rr() * 150), 215, 50 + rr() * 70, -Math.PI / 2 + (rr() - 0.5) * 2.4, 0.7, 22, jit(fc, rr, 0.3)); return c; });
         ctx.drawImage(fs, sx - 350 * c3.z, sy + 30 * c3.z - 215 * c3.z, 700 * c3.z, 220 * c3.z);
       }
       drawL(S.fg, 1.0, S.fgRects);
@@ -498,20 +512,17 @@
     if (p.tint === 'red') {
       const pulse = 0.8 + 0.2 * Math.sin(lt * 1.3);
       ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(255,170,160,1)'; ctx.globalAlpha = 0.5; ctx.fillRect(0, 0, W, H); ctx.restore();
-      const g = cached('nat:redvig', () => { const c = mk(W / 2, H / 2), x = c.getContext('2d'), gg = x.createRadialGradient(W / 4, H / 4, H * 0.12, W / 4, H / 4, H * 0.62); gg.addColorStop(0, 'rgba(120,10,6,0)'); gg.addColorStop(1, 'rgba(120,10,6,0.85)'); x.fillStyle = gg; x.fillRect(0, 0, W / 2, H / 2); return c; });
-      ctx.save(); ctx.globalAlpha = 0.7 * pulse; ctx.drawImage(g, 0, 0, W, H); ctx.restore();
+      const g = cached('nat:redvig', () => { const c = mk(W, H), x = c.getContext('2d'), gg = x.createRadialGradient(W / 2, H / 2, H * 0.24, W / 2, H / 2, H * 1.24); gg.addColorStop(0, 'rgba(120,10,6,0)'); gg.addColorStop(1, 'rgba(120,10,6,0.85)'); x.fillStyle = gg; x.fillRect(0, 0, W, H); return c; });
+      ctx.save(); ctx.globalAlpha = 0.7 * pulse; ctx.drawImage(g, 0, 0); ctx.restore();
     }
   }
   function drawUp(ctx, lt, shot, P, mood, seed, def) {
-    const p = shot.p, layers = lru('jgup:' + mood + ':' + seed, () => UP_D.map((d, i) => genUpLayer(P, i, seed + 1)));
+    const p = shot.p, S = lru('jgup:' + mood + ':' + seed, () => genUpSet(P, mood, seed + 1));
     const u = clamp(lt / Math.max(shot.dur, 1)), zoom = p.zoom !== undefined ? p.zoom : 0.04;
-    for (let i = 0; i < 4; i++) {
-      const d = UP_D[i], z = 1 + zoom * u * (0.4 + 0.9 * d), rot = (u - 0.5) * 0.035 * (0.3 + d);
-      ctx.save(); ctx.translate(W / 2, H * 0.45); ctx.rotate(rot); ctx.scale(z, z);
-      ctx.drawImage(layers[i], -W / 2 - M, -H * 0.45 - M);
-      ctx.restore();
-      if (i === 1 && p.rays) drawRays(ctx, P, mood, 'up', lt);
-    }
+    ctx.drawImage(S.back, Math.round(-M + Math.sin(lt * 0.05) * 6), -M);
+    const z = 1 + zoom * u, rot = (u - 0.5) * 0.03;
+    ctx.save(); ctx.translate(W / 2, H * 0.4); ctx.rotate(rot); ctx.scale(z, z); ctx.drawImage(S.front, -W / 2 - M, -H * 0.4 - M); ctx.restore();
+    if (p.rays) motes(ctx, lt, shot.seed, P);
     if (p.mist) drawMist(ctx, P, mood, lt, p.mist, [H * 0.55, H * 0.75]);
     post(ctx, P, lt, shot, p);
   }
@@ -593,22 +604,33 @@
       land = { pts: [] };
       nx.fillStyle = rgba(mix(nc, P.fog, 0.08)); nx.beginPath(); nx.moveTo(W * 0.66, hy + 6);
       const edge = [];
-      for (let t = 0; t <= 1.0001; t += 0.04) { const xx = lerp(W * 0.66, W * 0.26, Math.pow(t, 0.9)) + Math.sin(t * 9) * 12, yy = lerp(hy + 6, H + 10, t); edge.push([xx, yy]); nx.lineTo(xx, yy); }
+      for (let t = 0; t <= 1.0001; t += 0.025) { const xx = W * 0.70 - W * 0.36 * Math.sqrt(t) - W * 0.06 * Math.sin(t * Math.PI) + Math.sin(t * 23) * 6 * t, yy = lerp(hy + 6, H + 10, t); edge.push([xx, yy]); nx.lineTo(xx, yy); }
       nx.lineTo(W + 100, H + 10); nx.lineTo(W + 100, hy + 6); nx.closePath(); nx.fill();
       land.edge = edge;
+      // land shading: lighter toward the water and the back, darker in front; grass tufts
+      nx.save(); nx.clip();
+      const lg = nx.createLinearGradient(0, hy, 0, H); lg.addColorStop(0, rgba(mix(nc2, P.fog, 0.35))); lg.addColorStop(0.3, rgba(mix(nc2, P.fog, 0.12))); lg.addColorStop(0.6, rgba(mix(nc, nc2, 0.5))); lg.addColorStop(1, rgba(mix(nc, [0, 0, 0], 0.3)));
+      nx.fillStyle = lg; nx.fillRect(0, hy, W + 100, H - hy + 20);
+      for (let k = 0; k < 140; k++) { const gy = lerp(hy + 10, H, Math.pow(r(), 0.8)), f = (gy - hy) / (H - hy), gx = lerp(W * 0.25, W + 80, r()), gc = mix(nc, nc2, 0.6 - f * 0.5);
+        for (let b = 0; b < 5; b++) { nx.strokeStyle = rgba(jit(gc, r, 0.3)); nx.lineWidth = 1 + f * 2; nx.beginPath(); nx.moveTo(gx + b * 3 * (1 + f), gy); nx.quadraticCurveTo(gx + b * 3, gy - 8 - f * 26, gx + (b - 2) * (5 + f * 10), gy - 10 - f * 36 * r()); nx.stroke(); } }
+      // bushes scattered on the bank
+      for (let k = 0; k < 16; k++) { const t = r(), by = lerp(hy + 30, H * 0.95, t * t), bx = lerp(W * 0.62, W * 1.02, r()); if (bx > W * 0.66 && bx < W * 0.9 && by < H * 0.72) continue; const bc = mix(nc, nc2, 0.5 - t * 0.4); for (let f = 0; f < 7; f++) frond(nx, r, bx, by, lerp(30, 110, t) * (0.7 + r() * 0.6), -Math.PI / 2 + (f / 6 - 0.5) * 2.6, 0.8, lerp(8, 26, t), jit(bc, r, 0.2)); }
+      nx.restore();
       // muddy beach strip at the waterline (lighter)
       nx.strokeStyle = rgba(mix(nc, P.light, 0.12), 0.8); nx.lineWidth = 8; nx.beginPath(); edge.forEach((e, i) => i ? nx.lineTo(e[0] + 4, e[1]) : nx.moveTo(e[0] + 4, e[1])); nx.stroke();
       // forest edge behind the shelter
       const fc = layerCol(P, 0.9);
       for (let k = 0; k < 40; k++) { const t = r(); blobCluster(nx, r, lerp(W * 0.7, W + 80, t), hy - lerp(10, 330, Math.pow(t, 0.7)) + r() * 50, lerp(40, 110, t), 18, fc, 0.22, true); }
-      for (let k = 0; k < 7; k++) { const xx = lerp(W * 0.74, W + 50, r()); trunk(nx, r, xx, hy - 400, hy + lerp(20, 60, (xx - W * 0.7) / (W * 0.3)), 18 + r() * 22, jit(fc, r, 0.12), 0, true); }
+      for (let k = 0; k < 7; k++) { const xx = lerp(W * 0.74, W + 50, r()); trunk(nx, r, xx, -20, hy + lerp(20, 60, (xx - W * 0.7) / (W * 0.3)), 18 + r() * 22, jit(fc, r, 0.12), 0, true); }
       for (let k = 0; k < 5; k++) { const bx = lerp(W * 0.72, W, r()), by = hy + 40 + r() * 30; for (let f = 0; f < 7; f++) frond(nx, r, bx, by, 60 + r() * 50, -Math.PI / 2 + (f / 6 - 0.5) * 2.8, 0.8, 18, fc); }
       // foreground grasses bottom right
       for (let k = 0; k < 10; k++) { const bx = lerp(W * 0.55, W + 80, r()); for (let f = 0; f < 7; f++) frond(nx, r, bx, H + 20, 90 + r() * 120, -Math.PI / 2 + (f / 6 - 0.5) * 2.4, 0.7, 22, jit(nc, r, 0.2)); }
       // left bottom foreground leaves
-      for (let k = 0; k < 6; k++) bigLeaf(nx, r, -60, H * (0.75 + r() * 0.3), 220 + r() * 160, -0.6 + r() * 0.5, jit(nc, r, 0.2), null);
+      for (let f = 0; f < 9; f++) frond(nx, r, -40, H + 30, 260 + r() * 160, -Math.PI / 2 + lerp(0.1, 1.35, f / 8), 0.6, 40, jit(nc, r, 0.25));
     }
-    return { T, R, N, hy, top, land };
+    // pre-composite the (opaque) upper scene under the near layer: one full-screen draw per frame instead of two
+    const NC = mk(W + 200, H), ncx = NC.getContext('2d'); ncx.drawImage(T, 0, hy - T.height); ncx.drawImage(N, 0, 0);
+    return { T, R, N: NC, hy, top, land };
   }
   function boatShape(ctx, x, y, s, col, wood) {
     ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
@@ -637,7 +659,7 @@
     for (let k = 0; k <= 20; k++) ctx.lineTo(-150 + k * 15, -110 + (r() * 10));
     ctx.lineTo(150, -110); ctx.lineTo(70, -175); ctx.lineTo(-70, -175); ctx.closePath(); ctx.fill();
     ctx.strokeStyle = rgba(light, 0.12); ctx.lineWidth = 1.5;
-    for (let k = 0; k < 26; k++) { const t = k / 25; ctx.beginPath(); ctx.moveTo(lerp(-70, 70, t), -175); ctx.lineTo(lerp(-150, 150, t), -108); ctx.stroke(); }
+    for (let k = 0; k < 40; k++) { const t = r(); ctx.globalAlpha = 0.4 + r() * 0.6; ctx.beginPath(); ctx.moveTo(lerp(-70, 70, t), -175); ctx.lineTo(lerp(-150, 150, t) + (r() - 0.5) * 8, -104 + r() * 8); ctx.stroke(); } ctx.globalAlpha = 1;
     // dark interior under roof
     ctx.fillStyle = rgba(mix(col, [0, 0, 0], 0.5), 0.6); ctx.fillRect(-100, -108, 200, 78);
     ctx.restore();
@@ -648,17 +670,16 @@
       const S = lru('rv:' + mood + ':' + (narrow ? 1 : 0) + ':' + seed, () => genRiver(P, mood, narrow, seed + 1), 6);
       const u = clamp(lt / Math.max(shot.dur, 1)), zoom = p.zoom !== undefined ? p.zoom : 0.035;
       let fx = W * 0.5, fy = H * 0.5, z0 = 1;
-      if (p.closer) { fx = W * 0.64; fy = H * 0.64; z0 = 1.45; }
+      if (p.closer) { fx = W * 0.6; fy = H * 0.65; z0 = 1.4; }
       const z = z0 * (1 + zoom * u), drift = (narrow ? 0 : -lt * 2.5);
       ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-fx + drift, -fy);
       const hy = S.hy;
       // reflection with ripple strips
-      const rh = H - hy + 40, sh = 3;
+      const rh = H - hy + 40, sh = 4;
       for (let y = 0; y < rh; y += sh) {
         const f = y / rh, off = (Math.sin(y * 0.11 + lt * 1.4) * 3 + Math.sin(y * 0.037 - lt * 0.8) * 6) * (0.25 + f * 1.4);
         ctx.drawImage(S.R, 0, y / 2, S.R.width, sh / 2, -100 + off, hy + y, W + 200, sh + 1);
       }
-      ctx.drawImage(S.T, -100, hy - S.T.height);
       ctx.fillStyle = rgba(mix(P.sky, P.light, 0.5), 0.35); ctx.fillRect(-100, hy - 1, W + 200, 2);
       // current shimmer: streaks drifting downstream (to the left), perspective-scaled
       const r = rng(shot.seed + 9);
@@ -682,21 +703,22 @@
         const col = mix(P.near, [0, 0, 0], 0.2), wood = mix(P.near, [120, 80, 50], 0.18);
         if (p.shelter) {
           // footpath from the shore up to the shelter
-          ctx.save(); ctx.strokeStyle = rgba(mix(P.near, P.light, 0.16), 0.75); ctx.lineCap = 'round';
-          ctx.lineWidth = 16; ctx.beginPath(); ctx.moveTo(W * 0.53, H * 0.8); ctx.bezierCurveTo(W * 0.62, H * 0.76, W * 0.63, H * 0.66, W * 0.76, H * 0.6); ctx.stroke();
-          ctx.lineWidth = 8; ctx.strokeStyle = rgba(mix(P.near, P.light, 0.24), 0.5); ctx.stroke(); ctx.restore();
-          shelterShape(ctx, W * 0.8, H * 0.6, 0.95, col, mix(P.near, [110, 90, 50], 0.14), P.light);
+          const path = cached('nat:path:' + mood, () => { const c = mk(W, H), x = c.getContext('2d'); x.fillStyle = rgba(mix(P.near, P.light, 0.2));
+            const B = (t, a, b, c2, d) => (1 - t) ** 3 * a + 3 * (1 - t) ** 2 * t * b + 3 * (1 - t) * t * t * c2 + t ** 3 * d;
+            for (let t = 0; t <= 1; t += 0.004) { const px = B(t, W * 0.73, W * 0.6, W * 0.58, W * 0.47), py = B(t, H * 0.64, H * 0.67, H * 0.78, H * 0.815), w = lerp(6, 16, t); x.globalAlpha = 0.05; x.beginPath(); x.ellipse(px, py, w * 1.6, w * 0.45, -0.25, 0, TAU); x.fill(); }
+            return c; });
+          ctx.drawImage(path, 0, 0);
+          shelterShape(ctx, W * 0.77, H * 0.635, 1.1, col, mix(P.near, [110, 90, 50], 0.14), P.light);
         }
         if (p.boat) {
-          boatShape(ctx, W * 0.47, H * 0.82, 0.95, col, wood);
-          // tiny reflection/wet line
-          ctx.fillStyle = rgba(P.light, 0.12); ctx.fillRect(W * 0.32, H * 0.82 + 8, W * 0.2, 2);
+          ctx.save(); ctx.translate(W * 0.42, H * 0.81); ctx.scale(-1, 1); boatShape(ctx, 0, 0, 0.95, col, wood); ctx.restore();
+          ctx.fillStyle = rgba(P.light, 0.14); ctx.fillRect(W * 0.31, H * 0.81 + 9, W * 0.08, 2);
         }
         if (p.men) {
           const rr = rng(902), n = 4;
           for (let k = 0; k < n; k++) {
             const t0 = 0.8 + k * 1.3, prog = clamp((lt - t0) / 16);
-            const mx = lerp(W * 0.99 + k * 30, W * 0.86 - k * 55, ease(prog)), my = H * (0.6 + k * 0.012) + 4;
+            const mx = lerp(W * 0.99 + k * 30, W * 0.87 - k * 46, ease(prog)), my = H * (0.645 + k * 0.016);
             const a = smooth(0, 0.18, prog);
             ctx.save(); ctx.globalAlpha = a;
             person(ctx, mx, my, 86 + rr() * 10, lt * TAU * 0.6 + k * 1.7, -1, mix(P.near, [0, 0, 0], 0.35), { hat: k % 2 === 0, carry: k === 1 });

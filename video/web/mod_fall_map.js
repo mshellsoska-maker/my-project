@@ -116,15 +116,7 @@
         const x = 700 * Math.sin(y / 1900 + ph1) + 260 * Math.sin(y / 610 + ph2) + 90 * Math.sin(y / 230 + ph3);
         pts.push([x, y]);
       }
-      const p = new Path2D(); pts.forEach((q, i) => i ? p.lineTo(q[0], q[1]) : p.moveTo(q[0], q[1]));
-      // a couple of oxbow lakes
-      const ox = new Path2D();
-      for (let i = 0; i < 6; i++) {
-        const q = pts[(R() * pts.length) | 0], a = R() * 6.283;
-        ox.moveTo(q[0] + 520 * (R() < .5 ? 1 : -1) + 120, q[1]);
-        ox.ellipse(q[0] + 520 * (R() < .5 ? 1 : -1), q[1], 160 + R() * 120, 60 + R() * 50, a, 0.4, 5.2);
-      }
-      return { p, ox, pts };
+      return { pts };
     });
   }
 
@@ -137,15 +129,24 @@
       x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, S, S); return c;
     });
   }
+  // super-tile: 4x4 canopy tiles with the macro modulation baked in (period 8192 world px)
+  function superMip(L) {
+    return cached('fm:super' + L, () => {
+      const base = canopyMip(L), b = base.width, S = b * 4, c = mk(S, S), x = c.getContext('2d');
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) x.drawImage(base, i * b, j * b);
+      const mac = macroTexture(), m = S / 2;
+      x.imageSmoothingQuality = 'high';
+      for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) x.drawImage(mac, i * m, j * m, m, m);
+      return c;
+    });
+  }
   function lowres(s) { return cached('fm:lr' + s, () => mk(Math.round(W * s), Math.round(H * s))); }
 
   // opt.res: resolution factor of the target context (for mip selection)
   function drawGround(ctx, cam, opt) {
-    const mac = macroTexture();
     const es = cam.z * (opt.res || 1);
-    const L = clamp(Math.floor(Math.log2(1 / es)), 0, 3), tex = canopyMip(L), tl = 1 << L;
+    const L = clamp(Math.floor(Math.log2(1 / es) + 0.5), 1, 3), tex = superMip(L), tl = 1 << L;
     const pat = cached('fm:pat' + L, () => ctx.createPattern(tex, 'repeat'));
-    const mpat = cached('fm:mpat', () => ctx.createPattern(mac, 'repeat'));
     ctx.save();
     ctx.translate(W / 2, H / 2); ctx.rotate(cam.a); ctx.scale(cam.z, cam.z); ctx.translate(-cam.x, -cam.y);
     // covering rectangle in world coords
@@ -154,27 +155,33 @@
     ctx.save(); ctx.scale(tl, tl);
     ctx.fillStyle = pat; ctx.fillRect(x0 / tl, y0 / tl, rad * 2 / tl, rad * 2 / tl);
     ctx.restore();
-    if (opt.river !== false && !(window.FM_SKIP||{}).river) {
+    if (opt.river !== false) {
       const rv = riverPath(opt.riverSeed || 11);
       const rx = opt.riverX || 0, ra = opt.riverA || 0;
       // visible y-range in river-local coordinates -> build only that part of the path
       const lx = cam.x - rx, ly = cam.y, cy = -Math.sin(ra) * lx + Math.cos(ra) * ly, cxl = Math.cos(ra) * lx + Math.sin(ra) * ly;
       const i0 = Math.max(0, Math.floor((cy - rad - 400 + 16000) / 40)), i1 = Math.min(rv.pts.length - 1, Math.ceil((cy + rad + 400 + 16000) / 40));
-      if (i1 > i0 && Math.abs(cxl) < rad + 1200) {
-        const pp = new Path2D(); for (let i = i0; i <= i1; i++) { const q = rv.pts[i]; i === i0 ? pp.moveTo(q[0], q[1]) : pp.lineTo(q[0], q[1]); }
+      if (i1 > i0 + 2 && Math.abs(cxl) < rad + 1200) {
+        const P = rv.pts, ws = opt.riverW || 30;
+        const band = (extra) => {
+          const L = [], Rr = [];
+          for (let i = Math.max(1, i0); i <= Math.min(P.length - 2, i1); i++) {
+            const dx = P[i + 1][0] - P[i - 1][0], dy = P[i + 1][1] - P[i - 1][1], l = Math.hypot(dx, dy) || 1;
+            const nx = -dy / l, ny = dx / l, w = ws * (1 + 0.35 * Math.sin(i * 0.06 + 1.3) + 0.15 * Math.sin(i * 0.23)) + extra;
+            L.push([P[i][0] + nx * w, P[i][1] + ny * w]); Rr.push([P[i][0] - nx * w, P[i][1] - ny * w]);
+          }
+          const pp = new Path2D(); L.forEach((q, k) => k ? pp.lineTo(q[0], q[1]) : pp.moveTo(q[0], q[1]));
+          for (let k = Rr.length - 1; k >= 0; k--) pp.lineTo(Rr[k][0], Rr[k][1]); pp.closePath(); return pp;
+        };
         ctx.save(); ctx.translate(rx, 0); ctx.rotate(ra);
-        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-        ctx.strokeStyle = 'rgba(3,8,5,0.55)'; ctx.lineWidth = 96; ctx.stroke(pp); ctx.lineWidth = 70; ctx.stroke(rv.ox);
-        ctx.strokeStyle = 'rgb(84,75,55)'; ctx.lineWidth = 54; ctx.stroke(pp);
-        ctx.strokeStyle = 'rgb(62,64,54)'; ctx.lineWidth = 30; ctx.stroke(rv.ox);
-        ctx.strokeStyle = 'rgba(190,180,150,0.10)'; ctx.lineWidth = 20; ctx.stroke(pp);
+        ctx.fillStyle = 'rgba(3,8,5,0.3)'; ctx.fill(band(40));
+        ctx.fillStyle = 'rgba(3,8,5,0.55)'; ctx.fill(band(14));
+        ctx.fillStyle = opt.riverCol || 'rgb(96,82,58)'; ctx.fill(band(0));
+        ctx.fillStyle = 'rgba(160,165,160,0.10)'; ctx.fill(band(-ws * 0.45));
         ctx.restore();
       }
     }
-    // macro modulation at an incommensurate scale
-    if (!(window.FM_SKIP||{}).macro) { ctx.save(); const ms = opt.macroScale || 7.3; ctx.translate(opt.macroDX || 0, opt.macroDY || 0); ctx.scale(ms, ms);
-    ctx.fillStyle = mpat; ctx.fillRect((x0 - (opt.macroDX || 0)) / ms, (y0 - (opt.macroDY || 0)) / ms, rad * 2 / ms, rad * 2 / ms);
-    ctx.restore(); }
+
     ctx.restore();
   }
 
@@ -231,7 +238,6 @@
       ctx.save(); ctx.translate(sx, sy);
       drawGround(ctx, cam, { res: RS_, riverSeed: 11 + (shot.seed % 5), riverX: cam.x + (R0() < .5 ? -1 : 1) * (900 + R0() * 500), riverA: (R0() - .5) * 0.6 });
       // zoom-blur echo: a slightly larger faint copy suggests rushing descent
-      ctx.globalAlpha = 0.22 + 0.12 * clamp(z - 0.6);
       ctx.restore();
       ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 0.2 + 0.15 * clamp(z - 0.6);
       { const ew = lb.width * 1.04, eh = lb.height * 1.04; ctx.drawImage(lb, (lb.width - ew) / 2, (lb.height - eh) / 2, ew, eh); }
@@ -241,8 +247,15 @@
       const high = clamp((1.0 - z) / 0.7);
       ctx.fillStyle = `rgba(150,164,160,${0.05 + 0.2 * high})`; ctx.fillRect(0, 0, W, H);
       // cool / desaturated grade
-      ctx.fillStyle = `rgba(20,34,40,${0.18 + dark * 0.2})`; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = `rgba(20,34,40,${0.1 + dark * 0.2})`; ctx.fillRect(0, 0, W, H);
 
+      // a soft break of light drifting across the canopy
+      {
+        const lx0 = W / 2 + Math.cos(ang * 0.8 + 2) * 520, ly0 = H / 2 + Math.sin(ang * 0.8 + 2) * 300;
+        const g = ctx.createRadialGradient(lx0, ly0, 0, lx0, ly0, 760);
+        g.addColorStop(0, `rgba(120,112,80,${0.22 * (1 - dark)})`); g.addColorStop(1, 'rgba(120,112,80,0)');
+        ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
+      }
       // cloud / mist wisps rushing outward (3D, camera descending)
       const nW = 16, cloudy = 0.35 + 0.65 * high;
       const RW = rng(shot.seed + 9);
@@ -278,7 +291,7 @@
       // wind streaks radiating outward
       const RS = rng(shot.seed + 21);
       ctx.save(); ctx.lineCap = 'round';
-      for (let i = 0; i < ((window.FM_SKIP||{}).streaks ? 0 : 70); i++) {
+      for (let i = 0; i < 70; i++) {
         const th = RS() * 6.283 + ang * 0.9, ph = RS(), sp = 0.7 + RS() * 0.8;
         const q = (ph + lt * sp) % 1, r0 = 140 + q * q * 1100, len = 30 + q * 260;
         const al = Math.sin(q * Math.PI) * (0.05 + 0.07 * clamp(z - 0.3)) * (0.6 + RS() * 0.8);
@@ -338,11 +351,11 @@
       const RS_ = 0.5, lb = lowres(RS_), lx = lb.getContext('2d'), mainCtx = ctx;
       lx.setTransform(RS_, 0, 0, RS_, 0, 0); lx.globalAlpha = 1;
       ctx = lx;
-      drawGround(ctx, cam, { res: RS_, riverSeed: 21, riverX: cam.x + 1100, riverA: 0.3, macroDX: lt * 40, macroDY: lt * 20, macroScale: 6.1 });
+      drawGround(ctx, cam, { res: RS_, riverSeed: 21, riverX: cam.x + 1100, riverA: 0.3, riverW: 34, riverCol: 'rgb(108,92,66)' });
       // overcast gray-green grade
       const away = !!p.planeAway;
-      ctx.fillStyle = 'rgba(120,132,124,0.30)'; ctx.fillRect(0, 0, W, H);
-      ctx.fillStyle = 'rgba(16,26,26,0.25)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(130,142,136,0.30)'; ctx.fillRect(0, 0, W, H);
+      ctx.fillStyle = 'rgba(16,26,26,0.12)'; ctx.fillRect(0, 0, W, H);
 
       // low drifting cloud wisps
       const RW = rng(shot.seed + 5);
@@ -366,12 +379,12 @@
         if (!away) {
           const t = (lt + 0.3) / (dur + 0.6);
           px = lerp(-260, W + 260, t); py = lerp(H * 0.78, H * 0.22, t) + 30 * Math.sin(t * 3);
-          heading = Math.atan2(-(H * 0.56), W + 520); sc = 0.62; al = 1;
+          heading = Math.atan2(-(H * 0.56), W + 520); sc = 0.5; al = 1;
         } else {
           const t = clamp(lt / dur);
           const e = easeIn(t * 0.9) * 0.35 + t * 0.65;
           px = lerp(W * 0.42, W * 0.74, e); py = lerp(H * 0.62, H * 0.18, e);
-          heading = Math.atan2(-(H * 0.44), W * 0.32); sc = lerp(0.6, 0.12, e); al = 1 - smooth(0.25, 1, t);
+          heading = Math.atan2(-(H * 0.44), W * 0.32); sc = lerp(0.5, 0.1, e); al = 1 - smooth(0.25, 1, t);
         }
         // shadow on the canopy, offset by the sun direction (larger offset = higher)
         const off = away ? 1 + clamp(lt / dur) * 0.6 : 1;
@@ -469,6 +482,9 @@
       const lg = ctx.createLinearGradient(g0[0], g0[1], g1[0], g1[1]);
       lg.addColorStop(0, 'rgba(70,110,70,0)'); lg.addColorStop(1, 'rgba(70,110,70,0.13)');
       ctx.fillStyle = lg; ctx.fillRect(0, 0, W, H);
+      // faint organic texture on land (the canopy tile, heavily dimmed)
+      { const tp = cached('fm:mappat', () => ctx.createPattern(superMip(3), 'repeat'));
+        ctx.save(); ctx.globalAlpha = 0.07; ctx.translate(tx * 0.3, ty * 0.3); ctx.scale(0.9, 0.9); ctx.fillStyle = tp; ctx.fillRect(-tx * 0.4, -ty * 0.4, W / 0.85, H / 0.85); ctx.restore(); }
       const ag0 = P([-77.6, -11.6]), ag1 = P([-76.6, -10.7]);
       const lg2 = ctx.createLinearGradient(ag0[0], ag0[1], ag1[0], ag1[1]);
       lg2.addColorStop(0, 'rgba(150,120,80,0.07)'); lg2.addColorStop(1, 'rgba(150,120,80,0)');
@@ -483,15 +499,19 @@
       ctx.restore();
 
       // big faint country names
-      const names = [['PERU', [-74.0, -12.7], 64, 0.16], ['BRAZIL', [-66.5, -8.5], 52, 0.09], ['ECUADOR', [-78.3, -1.6], 40, 0.09],
+      const names = [['PERU', [-74.4, -14.4], 64, 0.16], ['BRAZIL', [-66.5, -8.5], 52, 0.09], ['ECUADOR', [-78.3, -1.6], 40, 0.09],
       ['COLOMBIA', [-73.2, 2.6], 40, 0.09], ['BOLIVIA', [-65.5, -16.2], 44, 0.09], ['CHILE', [-69.4, -21.0], 40, 0.09]];
       const sz = clamp(pxPerDeg / 80, 0.75, 1.25);
       for (const [n, ll, s, al] of names) {
-        const q = P(ll); if (q[0] < -300 || q[0] > W + 300 || q[1] < -100 || q[1] > H + 100) continue;
-        drawText(ctx, n, q[0], q[1], { size: s * sz, weight: 600, spacing: 22 * sz, align: 'center', color: CREAM, alpha: al, shadow: false });
+        const q = P(ll); if (q[0] < -600 || q[0] > W + 600 || q[1] < -100 || q[1] > H + 100) continue;
+        const o = { size: s * sz, weight: 600, spacing: 22 * sz }, hw = measure(ctx, n, o) / 2;
+        const fit = clamp((Math.min(q[0] - hw, W - q[0] - hw, q[1] - o.size, H - q[1]) + 10) / 80);
+        if (fit > 0) drawText(ctx, n, q[0], q[1], { ...o, align: 'center', color: CREAM, alpha: al * fit, shadow: false });
       }
       // ocean, Andes, Amazon basin
-      { const q = P([-78.9, -11.0]); drawText(ctx, 'PACIFIC OCEAN', q[0], q[1], { size: 24, italic: true, weight: 400, spacing: 9, align: 'right', color: [150, 175, 185], alpha: 0.4, shadow: false }); }
+      { const q = P([-78.9, -11.0]), o = { size: 24, italic: true, weight: 400, spacing: 9 }, w = measure(ctx, 'PACIFIC OCEAN', o);
+        const fit = clamp((q[0] - w - 40) / 120);
+        if (fit > 0) drawText(ctx, 'PACIFIC OCEAN', q[0], q[1], { ...o, align: 'right', color: [150, 175, 185], alpha: 0.4 * fit, shadow: false }); }
       {
         const a0 = P([-78.6, -7.6]), a1 = P([-76.4, -10.4]), q = P([-77.75, -8.75]);
         ctx.save(); ctx.translate(q[0], q[1]); ctx.rotate(Math.atan2(a1[1] - a0[1], a1[0] - a0[0]));
