@@ -64,7 +64,7 @@ shot("Her father, Hans-Wilhelm Koepcke", "card", bg="jungle", lines=[
     {"text": "zoologist · animals of the rainforest", "style": "small", "at": A("studied the animals")},
     {"text": "Maria Koepcke", "style": "mid", "at": A("Her mother, Maria")},
     {"text": "ornithologist · birds", "style": "small", "at": A("ornithologist")}])
-shot("In nineteen sixty-eight", "map", view=[-80.5, -15, -71, -5], to=[-77.5, -11.5, -73, -7.5],
+shot("In nineteen sixty-eight", "map", view=[-80.5, -15, -71, -5], to=[-78.3, -12.8, -72.8, -7.6],
      markers=[{"ll": [-77.04, -12.05], "label": "Lima", "at": 0},
               {"ll": [-74.93, -9.61], "label": "Panguana", "sub": "research station · 1968 · approx.", "at": A("research station"), "accent": True}],
      labels=[{"ll": [-74.4, -9.95], "text": "Yuyapichis River (approx.)", "at": A("Yuyapichis")}])
@@ -204,9 +204,10 @@ shot("A group of local lumbermen", "river", mood="day", shelter=True, boat=True,
 shot("Juliane spoke to them", "card", bg="river", lines=[
     {"text": "She spoke to them in Spanish.", "style": "mid", "at": A("in Spanish")},
     {"text": "She told them who she was.", "style": "small", "at": A("who she was")}])
-shot("The men tended to her injuries", "map", view=[-77, -10.5, -73.5, -7.5], to=[-76.2, -10, -73.8, -7.9],
-     markers=[{"ll": [-74.71, -8.93], "label": "Tournavista", "sub": "lumber station", "at": A("Tournavista")},
-              {"ll": [-74.55, -8.38], "label": "Pucallpa", "sub": "hospital", "at": A("hospital in Pucallpa"), "accent": True}],
+shot("The men tended to her injuries", "map", view=[-78.5, -12.8, -72, -7], to=[-76.4, -10.4, -73.6, -7.8],
+     markers=[{"ll": [-74.55, -8.38], "label": "Pucallpa", "at": 0},
+              {"ll": [-74.71, -8.93], "label": "Tournavista", "sub": "lumber station", "at": A("Tournavista")},
+              {"ll": [-74.55, -8.38], "label": "", "sub": "hospital · her father", "at": A("hospital in Pucallpa"), "accent": True}],
      routes=[{"from": [-74.95, -9.35], "to": [-74.71, -8.93], "at": A("canoe"), "dur": 5, "dash": True, "label": "≈ 7 h by canoe"},
              {"from": [-74.71, -8.93], "to": [-74.55, -8.38], "at": A("local pilot"), "dur": 2.5, "label": "flown"}],
      note="Route shown is schematic")

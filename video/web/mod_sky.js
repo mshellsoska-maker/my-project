@@ -340,9 +340,42 @@
     for (let i = 0; i < 5; i++) f.fg.push({ x: r() * (W + 3000), y: H * (0.1 + r() * 0.9), sc: 3 + r() * 2.5, t: 4 + Math.floor(r() * 2), v: 420 + r() * 300 });
     return (shot.cache.field = f);
   }
-  function drawCloud(b, cl, x, y, s, alpha, sq = 1) {
+  // pre-composed, horizontally periodic cloud strips (half-res, 2W wide) -> one draw per layer per frame
+  const FLOOR_V = [14, 34, 80], SW = 2 * W;
+  function globalField() { return cached('sky:gfield', () => cloudField({ seed: 1234, cache: {} })); }
+  function stripCanvas(key, fn) {
+    return cached('sky:strip:' + key, () => {
+      const c = mk(SW / 2, HH), x = c.getContext('2d'); x.setTransform(0.5, 0, 0, 0.5, 0, 0);
+      fn(x, (cl, cx, cy, s, a, sq) => { for (const o of [-SW, 0, SW]) drawCloud(x, cl, cx + o, cy, s, a, sq, SW); });
+      return c;
+    });
+  }
+  function floorStrip(gi, tone, variant) {
+    return stripCanvas('f' + gi + tone + variant, (x, dc) => {
+      const st = tone === 'storm' ? 1 : 0;
+      for (const cl of globalField().floor) {
+        const g = cl.row < 4 ? 0 : cl.row < 8 ? 1 : 2; if (g !== gi) continue;
+        if (variant === 'm' && ((cl.keep > 0.12 && cl.row < 8) || (cl.row >= 8 && cl.keep > 0.3))) continue;
+        const hz = 1 - cl.row / 10;
+        dc(cl, cl.x * SW / (W + 1200), cl.y - 300 * cl.sc * 0.55, st, 1 - hz * 0.3, 0.5 + 0.5 * (1 - hz));
+      }
+    });
+  }
+  function midStrip() {
+    return stripCanvas('mid', (x, dc) => { for (const cl of globalField().mid) dc(cl, cl.x * SW / (W + 1400), cl.y, 1, 1, 1); });
+  }
+  function drawStrip(b, strip, off, alpha) {
+    // strip is SW wide in full-res units; b has 0.5 transform
+    const o = wrap(off, SW), sw = strip.width, k = sw / SW; // px per unit
+    b.globalAlpha = alpha;
+    const firstW = Math.min(W, SW - o);
+    b.drawImage(strip, o * k, 0, firstW * k, strip.height, 0, 0, firstW, H);
+    if (firstW < W) b.drawImage(strip, 0, 0, (W - firstW) * k, strip.height, firstW, 0, W - firstW, H);
+    b.globalAlpha = 1;
+  }
+  function drawCloud(b, cl, x, y, s, alpha, sq = 1, cullW = W) {
     const w = 520 * cl.sc, h = (cl.t >= 4 ? 200 : 300) * cl.sc * sq; y += (1 - sq) * h;
-    if (x > W + 20 || x + w < -20 || y > H + 20 || y + h < -20) return;
+    if (x > cullW + 20 || x + w < -20 || y > H + 20 || y + h < -20) return;
     if (s < 0.985) { b.globalAlpha = alpha; b.drawImage(cloudSprite(cl.t, 'calm'), x, y, w, h); }
     if (s > 0.015) { b.globalAlpha = alpha * (s < 0.985 ? s : 1); b.drawImage(cloudSprite(cl.t, 'storm'), x, y, w, h); }
   }
@@ -456,28 +489,21 @@
           if (s > 0.02) { b.fillStyle = rgba(col.low, 0.75 * s); b.fillRect(0, H * 0.55, W, H * 0.45); }
         }
         // cloud floor
-        let hazed = false; const drawHaze = () => {
+        const drawHaze = () => {
           g = b.createLinearGradient(0, H * 0.5, 0, H * 0.68);
           g.addColorStop(0, rgba(col.hor, 0)); g.addColorStop(0.45, rgba(col.hor, 0.75)); g.addColorStop(1, rgba(col.hor, 0));
           b.fillStyle = g; b.fillRect(0, H * 0.48, W, H * 0.22);
         };
-        const keepK = p.mountains ? 0.12 : 1 - 0.6 * smooth(0.6, 1, s) * (p.wall ? 0 : 1);
-        for (const cl of field.floor) {
-          if (cl.keep > keepK && cl.row < 8) continue;
-          if (p.mountains && cl.row >= 8 && cl.keep > 0.3) continue;
-          const w = 520 * cl.sc, x = wrap(cl.x - cl.v * lt, W + 1200) - 600;
-          const hz = 1 - cl.row / 10;
-          if (cl.row >= 4 && !hazed) { hazed = true; drawHaze(); }
-          drawCloud(b, cl, x, cl.y - 300 * cl.sc * 0.55, s, 1 - hz * 0.3, 0.5 + 0.5 * (1 - hz));
+        const variant = p.mountains ? 'm' : 'n';
+        for (let gi = 0; gi < 3; gi++) {
+          if (gi === 1) drawHaze();
+          const off = lt * FLOOR_V[gi] + shot.seed * 0.7 * (gi + 1);
+          if (s < 0.985) drawStrip(b, floorStrip(gi, 'calm', variant), off, 1);
+          if (s > 0.015) drawStrip(b, floorStrip(gi, 'storm', variant), off, s < 0.985 ? s : 1);
         }
-        if (!hazed) drawHaze();
         // storm: mid-level cloud masses at flight altitude
         const midK = smooth(0.35, 1, s) * (p.wall ? 0.35 : 1);
-        if (midK > 0) for (const cl of field.mid) {
-          if (cl.keep > midK + 0.1) continue;
-          const x = wrap(cl.x - cl.v * lt, W + 1400) - 900;
-          drawCloud(b, cl, x, cl.y, 1, midK * 0.8);
-        }
+        if (midK > 0) drawStrip(b, midStrip(), lt * 110 + shot.seed, midK * 0.85);
         if (s > 0.5) { g = b.createLinearGradient(0, 0, 0, H); g.addColorStop(0, `rgba(4,5,8,${0.55 * smooth(0.5, 1, s)})`); g.addColorStop(0.5, 'rgba(4,5,8,0)'); g.addColorStop(1, `rgba(4,5,8,${0.5 * smooth(0.5, 1, s)})`); b.fillStyle = g; b.fillRect(0, 0, W, H); }
       } else {
         // falling through the storm: clouds stream upward
@@ -546,7 +572,7 @@
           let x, y;
           if (falling) { const fall = fallDist(lt, qT), wind = windDist(lt, qT); x = wrap(cl.x * 0.4 - wind * 420, W + 3200) - 2000; y = wrap(cl.y - fall * 1300, H + 1400) - 900; }
           else { x = wrap(cl.x - cl.v * lt, W + 3200) - 2000; y = cl.y - 300; }
-          f.globalAlpha = fgK * 0.75; f.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
+          if (x > W || x + 520 * cl.sc < 0 || y > H || y + 200 * cl.sc < 0) continue; f.globalAlpha = fgK * 0.75; f.drawImage(cloudSprite(cl.t, 'storm'), x, y, 520 * cl.sc, 200 * cl.sc);
         }
         f.globalAlpha = 1;
         if (rainAmt > 0) {
@@ -735,7 +761,7 @@
       const col = skyColors(s);
       let g = b.createLinearGradient(0, WIN.y, 0, WIN.y + WIN.h); g.addColorStop(0, rgba(col.top)); g.addColorStop(0.45, rgba(mix(col.hor, [60, 68, 80], 0.3))); g.addColorStop(1, rgba(col.low));
       b.fillStyle = g; b.fillRect(0, 0, W, H);
-      for (const cl of field.mid) { const x = wrap(cl.x + cl.v * 4 * lt, W + 1400) - 900; drawCloud(b, cl, x, cl.y, s, 0.85); }
+      drawStrip(b, midStrip(), -lt * 520 + shot.seed, 0.9); drawStrip(b, midStrip(), -lt * 900 + 1700 + shot.seed, 0.5);
       const amb = ambientFlashes(lt, shot.seed, []); const gs = glowSprite();
       b.globalCompositeOperation = 'lighter';
       for (const a of amb) { b.globalAlpha = clamp(a.a * 0.8); const S = 256 * a.s; b.drawImage(gs, a.x - S / 2, a.y - S / 2, S, S); }

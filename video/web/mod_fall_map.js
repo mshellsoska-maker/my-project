@@ -232,7 +232,7 @@
       const shakeAmp = 2 + 6 * clamp(z - 0.4);
       const sx = shakeAmp * (Math.sin(lt * 23.1) * 0.6 + Math.sin(lt * 37.7) * 0.4), sy = shakeAmp * (Math.sin(lt * 19.3) * 0.6 + Math.cos(lt * 31.9) * 0.4);
       const cam = { x: 3000 + R0() * 4000 + lt * 30, y: 2000 + R0() * 4000 + lt * 18, z, a: ang };
-      const RS_ = 0.5, lb = lowres(RS_), lx = lb.getContext('2d'), mainCtx = ctx;
+      const RS_ = 0.42, lb = lowres(RS_), lx = lb.getContext('2d'), mainCtx = ctx;
       lx.setTransform(RS_, 0, 0, RS_, 0, 0); lx.globalAlpha = 1; lx.globalCompositeOperation = 'source-over';
       ctx = lx;
       ctx.save(); ctx.translate(sx, sy);
@@ -257,7 +257,7 @@
         ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over';
       }
       // cloud / mist wisps rushing outward (3D, camera descending)
-      const nW = 16, cloudy = 0.35 + 0.65 * high;
+      const nW = 14, cloudy = 0.35 + 0.65 * high;
       const RW = rng(shot.seed + 9);
       const wisps = [];
       for (let i = 0; i < nW; i++) {
@@ -268,9 +268,10 @@
       wisps.sort((a, b) => b.d - a.d);
       const drawWisp = w => {
         const d = Math.max(w.d, 0.02);
-        const a = smooth(1, 0.5, w.d) * smooth(0.06, 0.3, w.d) * cloudy;
+        const a = smooth(1, 0.5, w.d) * smooth(0.14, 0.42, w.d) * cloudy;
+        if (a <= 0.02) return;
         if (a <= 0.01) return;
-        const th = w.th + ang, r = w.rho * 560 / d, s = w.sz * 300 / d;
+        const th = w.th + ang, r = w.rho * 560 / d, s = w.sz * 340 / d;
         const X = W / 2 + Math.cos(th) * r, Y = H / 2 + Math.sin(th) * r;
         if (X + s < 0 || X - s > W || Y + s < 0 || Y - s > H) return;
         ctx.save(); ctx.globalAlpha = a * 0.75; ctx.translate(X, Y); ctx.rotate(th);
