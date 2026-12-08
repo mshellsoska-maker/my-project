@@ -1555,14 +1555,14 @@ window.SHOTDATA={
 "at": 770.84
 },
 {
-"text": "booked on the same flight",
-"style": "mid",
-"at": 778.72
-},
-{
 "text": "in Peru scouting for “Aguirre, the Wrath of God”",
 "style": "small",
 "at": 773.86
+},
+{
+"text": "booked on the same flight",
+"style": "mid",
+"at": 778.72
 },
 {
 "text": "a last-minute change of plans",

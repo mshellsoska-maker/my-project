@@ -230,8 +230,8 @@ shot("And then came an even harder detail", "card", bg="jungle", lines=[
     {"text": "and died before anyone could reach them", "style": "small", "at": A("only to die")}])
 shot("There's one more strange thread", "card", bg="dark", lines=[
     {"text": "WERNER HERZOG", "style": "kicker", "at": A("Werner Herzog")},
-    {"text": "booked on the same flight", "style": "mid", "at": A("booked on that same flight")},
     {"text": "in Peru scouting for “Aguirre, the Wrath of God”", "style": "small", "at": A("scouting locations")},
+    {"text": "booked on the same flight", "style": "mid", "at": A("booked on that same flight")},
     {"text": "a last-minute change of plans", "style": "small", "at": A("last-minute change")}])
 shot("Years later, in nineteen ninety-eight", "seats", zoom=False, year=True, mother=None,
      lines=[{"text": "1998 · “WINGS OF HOPE”", "style": "kicker", "at": A("nineteen ninety-eight")},
