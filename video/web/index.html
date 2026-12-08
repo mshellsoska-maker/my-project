@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>html,body{margin:0;background:#000;overflow:hidden}canvas{display:block}</style>
+<script src="../node_modules/d3-array/dist/d3-array.min.js"></script>
+<script src="../node_modules/d3-geo/dist/d3-geo.min.js"></script>
+<script src="../node_modules/topojson-client/dist/topojson-client.min.js"></script>
+<script src="atlas.js"></script>
+<script src="core.js"></script>
+<!-- shot modules: each file registers KINDS.<name>; a missing file is fine -->
+<script src="mod_sky.js"></script>
+<script src="mod_nature.js"></script>
+<script src="mod_fall_map.js"></script>
+<script src="mod_info.js"></script>
+<script src="data.js"></script>
+</head><body><canvas id="c" width="1920" height="1080"></canvas>
+<script>
+window.READY = (async () => { await document.fonts.load('400 40px "Bitstream Charter"'); await document.fonts.load('600 40px Inter'); setup(window.SHOTDATA); return true; })();
+</script></body></html>
