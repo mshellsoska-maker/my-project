@@ -1,0 +1,15 @@
+Stop telling Claude "make it better." Here's how I talk to it now.
+
+Step one. I tell it who it's for and why. Not "write a caption." But "write a caption for people who've never used AI, and make them laugh."
+
+Step two. I show, I don't describe. I paste one example I love and say: "More like this."
+
+Step three. I let it interview me. "Before you start, ask me three questions." Half the time, its questions are better than my prompt.
+
+Step four. When it misses, I say exactly what's wrong. "Too long. Too formal. Cut the last paragraph."
+
+Anthropic's own prompting guide says it too: the more precisely you explain what you want, the better the result.
+
+Basically, talk to it like a smart new coworker. Not a vending machine.
+
+Save this, and try step three tonight. See you at the desk.

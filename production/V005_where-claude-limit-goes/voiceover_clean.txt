@@ -1,0 +1,17 @@
+I asked Claude why my limit keeps running out so fast. The answer kind of called me out.
+
+Because I do this. One giant chat. For days.
+
+Here's the thing. The longer the conversation, the more of your usage every new message burns. That's straight from Claude's own help page.
+
+So, fix number one. New topic? New chat.
+
+Fix number two. Turn off connected apps and web search when you don't need them. Those tools are token-hungry.
+
+Fix number three. Quick question? You don't need extended thinking. Turn it off.
+
+And you don't have to guess. Go to Settings, then Usage. You'll see where you stand and when it resets.
+
+That chat about one email I kept going for three days? Yeah. That one's on me.
+
+Follow for more from my desk. See you at the desk.
