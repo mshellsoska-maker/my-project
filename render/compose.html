@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1080px; height: 1920px; overflow: hidden; background: #0B1020;
+    font-family: "Inter", "Helvetica Neue", Arial, sans-serif; color: #fff; }
+  #top { position: absolute; left: 0; top: 0; width: 1080px; height: 1000px; overflow: hidden;
+    background: radial-gradient(1200px 700px at 50% 20%, #1a2550 0%, #0B1020 70%); }
+  #bottom { position: absolute; left: 0; top: 1000px; width: 1080px; height: 920px; overflow: hidden; background: #000; }
+  #bottom img { position: absolute; left: 50%; top: 50%; height: 920px; width: auto; transform-origin: 50% 60%; }
+  #divider { position: absolute; left: 0; top: 994px; width: 1080px; height: 12px; background: linear-gradient(90deg,#FFB547,#FF6B5E); z-index: 5; }
+  .pill { position: absolute; left: 60px; top: 130px; padding: 12px 26px; border-radius: 40px; background: rgba(255,255,255,.08);
+    border: 2px solid rgba(255,255,255,.15); font-weight: 800; font-size: 30px; letter-spacing: 3px; }
+  .pill b { color: #5CF2B5; }
+  .win { position: absolute; left: 60px; top: 215px; width: 960px; height: 560px; border-radius: 36px; background: #121a33;
+    border: 2px solid rgba(255,255,255,.12); box-shadow: 0 30px 80px rgba(0,0,0,.5); overflow: hidden; }
+  .bar { height: 76px; display: flex; align-items: center; gap: 14px; padding: 0 30px; background: #182245; font-size: 30px; font-weight: 700; }
+  .dot { width: 18px; height: 18px; border-radius: 50%; background: #5CF2B5; box-shadow: 0 0 14px #5CF2B5; }
+  .bar span.sub { margin-left: auto; font-size: 22px; opacity: .55; font-weight: 600; }
+  .body { padding: 34px 34px; display: flex; flex-direction: column; gap: 24px; }
+  .msg { max-width: 760px; padding: 24px 30px; border-radius: 30px; font-size: 40px; line-height: 1.2; font-weight: 650; }
+  .msg.ai { background: #22305e; border-bottom-left-radius: 8px; align-self: flex-start; }
+  .msg.me { background: #FFB547; color: #1a1205; border-bottom-right-radius: 8px; align-self: flex-end; }
+  .who { font-size: 22px; font-weight: 800; letter-spacing: 2px; opacity: .6; margin-bottom: 6px; }
+  .badge { position: absolute; left: 50%; top: 660px; transform: translateX(-50%); padding: 14px 34px; border-radius: 20px;
+    font-size: 40px; font-weight: 900; letter-spacing: 2px; white-space: nowrap; }
+  .badge.red { background: #FF6B5E; color: #fff; }
+  .ttl { font-size: 34px; font-weight: 800; letter-spacing: 2px; color: #5CF2B5; text-transform: uppercase; margin-bottom: 6px; }
+  .item { display: flex; align-items: center; gap: 22px; font-size: 46px; font-weight: 750; }
+  .chk { width: 58px; height: 58px; border-radius: 16px; background: #5CF2B5; color: #0B1020; display: flex; align-items: center;
+    justify-content: center; font-size: 40px; font-weight: 900; flex: none; }
+  .row { display: flex; align-items: baseline; gap: 26px; padding: 22px 0; border-bottom: 2px solid rgba(255,255,255,.08); }
+  .row .k { font-size: 54px; font-weight: 900; color: #FFB547; min-width: 270px; }
+  .row .v { font-size: 42px; font-weight: 650; }
+  .bigwrap { position: absolute; left: 60px; top: 215px; width: 960px; height: 560px; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; }
+  .bigwrap .l { font-size: 40px; font-weight: 800; letter-spacing: 4px; color: #5CF2B5; }
+  .bigwrap .v { font-size: 170px; font-weight: 900; line-height: 1.05; margin: 14px 0; }
+  .bigwrap .s { font-size: 42px; font-weight: 600; opacity: .8; }
+  #cap { position: absolute; left: 40px; width: 1000px; top: 840px; text-align: center; z-index: 10;
+    font-size: 78px; font-weight: 900; line-height: 1.05; text-transform: uppercase;
+    -webkit-text-stroke: 12px #000; paint-order: stroke fill; text-shadow: 0 8px 18px rgba(0,0,0,.6); }
+  #cap span { display: inline-block; margin: 0 10px; }
+  #cap span.on { color: #FFB547; }
+</style></head>
+<body>
+<div id="top"></div>
+<div id="divider"></div>
+<div id="bottom"></div>
+<div id="cap"></div>
+<script>
+const P = new URLSearchParams(location.search);
+let TL, imgs = {};
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const ease = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+const back = x => { x = clamp(x, 0, 1); const c = 1.7; return 1 + (c + 1) * Math.pow(x - 1, 3) + c * Math.pow(x - 1, 2); };
+const esc = s => s.replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
+
+function beatAt(t) { let i = 0; TL.beats.forEach((b, k) => { if (t >= b.t) i = k; }); return i; }
+
+// captions: chunks of up to 3 words, broken at sentence punctuation
+let chunks = [];
+function buildChunks() {
+  let cur = [];
+  TL.words.forEach((w, i) => {
+    cur.push(i);
+    if (cur.length === 3 || /[.,?!]$/.test(w.w)) { chunks.push(cur); cur = []; }
+  });
+  if (cur.length) chunks.push(cur);
+}
+
+function topHTML(top, lt) {
+  // lt = local time since beat start; elements appear in sequence
+  const ap = k => { const x = ease((lt - k * 0.45) / 0.3); return `opacity:${x};transform:translateY(${(1 - x) * 30}px) scale(${0.94 + 0.06 * back((lt - k * 0.45) / 0.35)})`; };
+  let h = `<div class="pill">THE AI DESK · <b>${esc(top.day || 'DAY 1')}</b></div>`;
+  if (top.kind === 'chat') {
+    h += `<div class="win"><div class="bar"><div class="dot"></div>Claude<span class="sub">chat</span></div><div class="body">`;
+    top.msgs.forEach((m, k) => {
+      const who = m[0] === 'ai' ? 'CLAUDE' : 'ME';
+      h += `<div class="msg ${m[0]}" style="${ap(k)}"><div class="who">${who}</div>${esc(m[1])}</div>`;
+    });
+    h += `</div></div>`;
+    if (top.badge) h += `<div class="badge ${top.badge[1]}" style="${ap(top.msgs.length)}">${esc(top.badge[0])}</div>`;
+  } else if (top.kind === 'list') {
+    h += `<div class="win"><div class="bar"><div class="dot"></div>Claude<span class="sub">checklist</span></div><div class="body">`;
+    h += `<div class="ttl">${esc(top.title)}</div>`;
+    top.items.forEach((it, k) => { h += `<div class="item" style="${ap(k + 0.5)}"><div class="chk">✓</div>${esc(it)}</div>`; });
+    h += `</div></div>`;
+  } else if (top.kind === 'cast' || top.kind === 'roles') {
+    const rows = top.kind === 'cast' ? top.items : top.rows;
+    h += `<div class="win"><div class="bar"><div class="dot"></div>${top.kind === 'cast' ? 'Cast' : 'The deal'}<span class="sub">${top.kind}</span></div><div class="body">`;
+    rows.forEach((r, k) => { h += `<div class="row" style="${ap(k)}"><div class="k">${esc(r[0])}</div><div class="v">${esc(r[1])}</div></div>`; });
+    h += `</div></div>`;
+  } else if (top.kind === 'big' || top.kind === 'end') {
+    h += `<div class="bigwrap">`;
+    if (top.label) h += `<div class="l" style="${ap(0)}">${esc(top.label)}</div>`;
+    h += `<div class="v" style="${ap(0.6)};${top.kind === 'end' ? 'font-size:96px' : ''}">${esc(top.value)}</div>`;
+    h += `<div class="s" style="${ap(1.2)}">${esc(top.sub)}</div></div>`;
+  }
+  return h;
+}
+
+window.renderAt = function (t) {
+  const bi = beatAt(t), b = TL.beats[bi], lt = t - b.t;
+  const next = TL.beats[bi + 1], len = (next ? next.t : TL.duration) - b.t;
+  document.getElementById('top').innerHTML = topHTML(b.top, lt);
+  // bottom: punch-in on cut, then slow push
+  const bottom = document.getElementById('bottom');
+  const im = imgs[b.img];
+  if (bottom.firstChild !== im) { bottom.innerHTML = ''; bottom.appendChild(im); }
+  const punch = 1 + 0.05 * (1 - ease(lt / 0.35));
+  const push = 1.0 + 0.06 * clamp(lt / Math.max(len, 1), 0, 1);
+  im.style.transform = `translate(-50%,-50%) scale(${punch * push})`;
+  // captions
+  let wi = -1; TL.words.forEach((w, i) => { if (t >= w.s) wi = i; });
+  const cap = document.getElementById('cap');
+  const ch = chunks.find(c => c.includes(wi));
+  const lastEnd = wi >= 0 ? TL.words[wi].e : 0;
+  if (!ch || (t > lastEnd + 0.6 && (wi === TL.words.length - 1 || t < TL.words[wi + 1].s - 0.6))) { cap.innerHTML = ''; return; }
+  const pop = back((t - TL.words[ch[0]].s) / 0.18);
+  cap.style.transform = `scale(${0.85 + 0.15 * pop})`;
+  cap.innerHTML = ch.map(i => `<span class="${i === wi ? 'on' : ''}">${esc(TL.words[i].w)}</span>`).join(' ');
+};
+
+(async () => {
+  TL = await (await fetch('/' + P.get('tl'))).json();
+  buildChunks();
+  const names = [...new Set(TL.beats.map(b => b.img))];
+  await Promise.all(names.map(n => new Promise(r => { const i = new Image(); i.onload = r; i.onerror = () => { console.error('missing ' + n); r(); };
+    i.src = `/${TL.imgdir}/${n}.png`; imgs[n] = i; })));
+  await document.fonts.ready;
+  window.sceneReady = true;
+})();
+</script>
+</body></html>

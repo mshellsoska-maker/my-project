@@ -69,3 +69,10 @@ _2026-12-11 · Серия: Claude Runs My Channel (#1) · Категория: Or
 ## Sources / факт-чек
 - Все события — из этого репозитория: `docs/00_capability_audit.md` (нет доступа к TikTok), `data/trend_database.csv` T002 (24 144 575 загрузок, HF API, 2026-12-11), `reports/2026-12-11_initial_report.md` (ниша, название, 30 дней, 3 сценария).
 - «$20 plan»: у владельца Claude Pro. Сверь цену своей подписки (в США $20/мес при помесячной оплате) и поправь фразу, если у тебя другая.
+
+## Production log (2026-12-11)
+- Voice: ElevenLabs `eleven_v4`, James `EkK5I93UQWFDigLMpZcX`, text `voiceover_eleven_v4.txt`; 2 takes (audio/take1.mp3 used, 57.3 s). ~990 credits.
+- Characters: owner's style reference → base 5:4 + 7 emotions (gemini-3-pro-image via ElevenLabs, `assets/characters/v004/`). ~3,650 credits (MCP 50% discount).
+- Captions: word timings from local faster-whisper (`audio/take1_words.json`), checked 1:1 against the script.
+- Render: `node render/compose.mjs production/V004_claude-runs-my-channel-day1/timeline.json out.mp4` → `V004_final.mp4` (1080×1920, 30 fps, 57.6 s; mp4 is git-ignored).
+- Before posting: TikTok AI-generated label ON; description: "Fan-made. Not affiliated with Anthropic. Voice: ElevenLabs."
