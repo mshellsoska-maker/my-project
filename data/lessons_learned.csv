@@ -1,0 +1,4 @@
+lesson_id,date,type,evidence,lesson,impact_on_strategy,status
+L001,2026-12-11,hypothesis,Secondary reports on 'AI slop' fatigue (T017),Proof-based content (real screen recordings + stated limits) should outperform generic AI-visual videos,Brand positioning 'tested not hyped'; every video has 'the catch',to_validate
+L002,2026-12-11,constraint,Capability audit 2026-12-11,TikTok/YouTube/Reddit not directly accessible from agent environment,Viral detection requires user-provided links/screenshots or YouTube Data API key,active
+L003,2026-12-11,constraint,ElevenLabs Free ~10k credits/month (secondary sources),Only ~8-11 voiced videos/month on Free,Mix voiced and text-only videos; test voice vs no-voice,to_validate

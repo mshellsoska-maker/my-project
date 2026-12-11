@@ -1,0 +1,15 @@
+There's a free way to check if an image was made with Google's A.I. But most people miss the catch. <break time="0.4s" />
+
+Google hides an invisible watermark in images made with its A.I. tools. It's called Synth I.D.
+
+Open Gemini, upload the image, and ask: "Is this A.I.-generated?"
+
+Gemini scans for that watermark and explains what it found. <break time="0.5s" />
+
+Now, the catch. It only detects Google's own A.I.
+
+If Gemini finds no watermark, that does not mean the image is real. It just means it wasn't made with Google's tools. Another A.I. could still have made it.
+
+So treat it as one clue, not a verdict. Check where the image came from, look for other versions of it, and zoom in on the details. <break time="0.3s" />
+
+Save this for the next time something looks too perfect. That's your Hype Check.

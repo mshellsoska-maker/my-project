@@ -1,0 +1,19 @@
+ChatGPT can now keep working after you close the app.
+
+OpenAI just rolled out Dots to ChatGPT Plus users worldwide. That's the twenty-dollar-a-month plan.
+
+A Dot is an always-on agent. You give it an ongoing task, and it keeps going in the background.
+
+It runs on its own virtual computer, so it can look things up and actually get stuff done.
+
+It connects to apps like Gmail and Slack. It can draft emails, watch for price drops, even order groceries.
+
+Buying something? You approve the purchase before it goes through.
+
+And there's an activity view, so you can see what your Dots are doing and stop them anytime.
+
+Here's the catch. It's not on the free plan. And the more access you give an agent, the more you have to trust it.
+
+That's the real shift. From a chatbot you talk to, to an assistant that works while you don't.
+
+Would you let an AI run your errands? Tell me in the comments.

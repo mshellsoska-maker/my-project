@@ -1,0 +1,17 @@
+Google just turned one tap into Photoshop-style layers. <break time="0.4s" />
+
+It's called Nano Banana Three. It's Google's new image model, and it's rolling out in the Gemini app right now.
+
+Here's the trick. You tap one object in your photo, and the A.I. isolates just that object.
+
+Then you change it. Restyle it, resize it, or erase it. And the rest of the image stays the same.
+
+That's because it splits a flat picture into layers: background, objects, and text. Then it fills in whatever was hidden behind them.
+
+So instead of regenerating the whole picture and hoping for the best, you edit one piece at a time. <break time="0.5s" />
+
+Here's the catch. How much you can use it depends on your plan, and free accounts get tighter limits.
+
+My take? This is A.I. photo editing that finally feels precise, not random. <break time="0.3s" />
+
+That's your Hype Check. Follow for the next one.
