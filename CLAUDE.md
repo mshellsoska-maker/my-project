@@ -5,9 +5,12 @@
 
 ## Конфигурация проекта
 - Владелец общается на **русском**; контент — **American English**, аудитория — США.
-- Ниша (утверждена 2026-12-11): **Free AI Tools & AI Explained — "tested, not hyped"**.
-  Экспериментальные подниши: **Practical AI Agents**, **Real-or-AI (AI literacy)**.
-- Бренд: `docs/03_brand.md`. Голос: `docs/05_elevenlabs_voice_system.md` (один голос, не менять без решения владельца).
+- Ниша (смена 2026-12-11): **истории о работе и разговорах с Claude** в стиле 3D-мультфильма (экран 50/50).
+  Канал **The AI Desk**, персонажи Max (ведущий, «я») и Pip (маскот). Формат: `docs/09_final_format.md`.
+  Старая ниша «AI tools» в `archive/v1_ai-tools/`.
+- Бренд: `docs/03_brand.md`. Стиль/персонажи: `docs/08_style_production_ipad.md`. Референсы: `docs/07_reference_analysis.md`.
+- Голос: **James** (ElevenLabs), `docs/05_elevenlabs_voice_system.md`. Один голос, не менять без решения владельца.
+- Не копировать персонажей, маскотов, названия и сценарии референсов (@nakodil_ai и др.); брать только жанровые приёмы.
 - Устройство владельца: только iPad. Бюджет: $0. Faceless. Часовой пояс: America/New_York.
 
 ## Жёсткие правила
