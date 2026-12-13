@@ -88,12 +88,29 @@ while (i < words.length) {
   i = j;
 }
 
-// ---- cold open (flash-forward hook, also the cover frame): "pre": { "at": phrase | "t": sec, "dur": 1.7, "text": "HOOK {WORD}", "badge": "PART 1", "shot": {...} }
+// ---- cold open = spoken hook over a flash-forward shot (no text card; covers are separate profile images)
+// "pre": { "at": phrase | "t": sec, "off": 0, "hook": true, "pad": .35, "shot": {...} }
+//   hook: true -> audio/hook.mp3 + audio/hook_words.json; duration = last hook word end + pad; captions from the hook words
+//   legacy: "text"/"badge" draw a title card (not used any more)
 let pre = null;
 if (story.pre) {
   const P = story.pre, from = P.t ?? at(P.at) + (P.off ?? 0);
-  const txt = (P.text || '').replace(/\{([^}]*)\}/g, '<b>$1</b>');
-  pre = { from: +from.toFixed(3), dur: P.dur ?? 1.7, shot: P.shot, html: (P.badge ? `<div class="bd">${P.badge}</div><br>` : '') + `<div class="tx">${txt}</div>` };
+  pre = { from: +from.toFixed(3), dur: P.dur ?? 1.7, shot: P.shot };
+  if (P.hook) {
+    const hw = JSON.parse(fs.readFileSync(path.join(dir, 'audio', 'hook_words.json'), 'utf8'));
+    pre.dur = +(P.dur ?? hw[hw.length - 1].e + (P.pad ?? .35)).toFixed(2);
+    const caps = [];
+    const split = P.split ? [...P.split] : null; // optional caption chunk sizes, e.g. [3,2,2,3]
+    for (let i = 0; i < hw.length;) { let j = i, len = 0;
+      if (split && split.length) j = Math.min(hw.length, i + split.shift()); else
+      while (j < hw.length && j - i < 3) { len += shownWord(hw[j]).length + 1; if (j > i && len > 17) break; j++; if (/[.,!?:;…]$/.test(hw[j - 1].w)) break; }
+      caps.push({ t: hw[i].s, end: hw[j - 1].e, text: hw.slice(i, j).map(w => (P.accent || []).map(norm).includes(norm(w.w)) ? `{${shownWord(w)}}` : autoWord(w)).join(' ').replace(/\} \{/g, ' ') }); i = j; }
+    for (let k = 0; k < caps.length - 1; k++) caps[k].end = Math.min(caps[k].end, caps[k + 1].t - .46);
+    pre.caps = caps; pre.hook = true;
+  } else if (P.text) {
+    const txt = P.text.replace(/\{([^}]*)\}/g, '<b>$1</b>');
+    pre.html = (P.badge ? `<div class="bd">${P.badge}</div><br>` : '') + `<div class="tx">${txt}</div>`;
+  }
 }
 const D = pre ? pre.dur : 0, total = +(duration + D).toFixed(2);
 
@@ -119,6 +136,7 @@ function mix() {
   const inputs = [], loops = [], hits = [];
   const add = (file, loop) => { inputs.push(...(loop ? ['-stream_loop', '-1'] : []), '-i', file); return inputs.filter(x => x === '-i').length - 1; };
   const vo = add(path.join(dir, 'audio', 'vo.mp3'));
+  const hk = pre && pre.hook ? add(path.join(dir, 'audio', 'hook.mp3')) : -1;
   const bed = S.bed === false ? -1 : add(sfx(S.bed || 'bed_tense'), true);
   const cue = (name, t, vol, list = hits, dur) => list.push({ k: add(sfx(name), !!dur), t: Math.max(0, t), vol, dur });
   // ambience: merge consecutive shots with the same loop
@@ -133,13 +151,16 @@ function mix() {
     if (pre) cue(shots.find(x => pre.from >= x.t0 && pre.from < x.t1)?.mph >= 12 ? 'road_loop' : 'idle_loop', 0, .28, loops, D);
   }
   if (S.whoosh !== false) { let lastCut = -9; shots.forEach((sh, i) => { if (i && sh.t0 - lastCut > .6) { cue('whoosh', sh.t0 + D - .12, .28); lastCut = sh.t0; } }); }
-  if (pre) { cue('riser', 0, .55, hits); cue('hit', D - .05, .9); cue('whoosh', D - .15, .45); }
+  if (pre) { cue('riser', pre.hook ? Math.max(0, D - 2.2) : 0, pre.hook ? .4 : .55, hits); cue('hit', D - .05, .9); cue('whoosh', D - .15, .45); }
   story.scenes.forEach((sc, i) => { if (!sc.sfx) return; for (const c of [].concat(sc.sfx)) { const o = typeof c === 'string' ? { sfx: c } : c;
     cue(o.sfx, (o.at ? at(o.at, i ? find(sc.at) : 0) : shots[i].t0) + (o.off ?? 0) + D, o.vol ?? .7); } });
+  for (const c of (story.pre && story.pre.sfx) || []) cue(c.sfx, c.t, c.vol ?? .7); // cold-open cues, on the cold-open clock
   for (const c of S.cues || []) cue(c.sfx, (c.t ?? at(c.at)) + (c.off ?? 0) + D, c.vol ?? .7);
   // filter graph
   const fmt = 'aformat=sample_fmts=fltp:sample_rates=44100:channel_layouts=stereo';
-  const f = [`[${vo}:a]${fmt},adelay=${Math.round(D * 1000)}:all=1,apad=whole_dur=${total}[vo]`, '[vo]asplit=2[voA][voK]'];
+  const f = hk < 0 ? [`[${vo}:a]${fmt},adelay=${Math.round(D * 1000)}:all=1,apad=whole_dur=${total}[vo]`]
+    : [`[${vo}:a]${fmt},adelay=${Math.round(D * 1000)}:all=1[vm]`, `[${hk}:a]${fmt}[vh]`, `[vh][vm]amix=inputs=2:normalize=0:duration=longest,apad=whole_dur=${total}[vo]`];
+  f.push('[vo]asplit=2[voA][voK]');
   const lab = [];
   const G = { l: S.loopGain ?? .55, h: S.hitGain ?? .3 };
   const chain = (c, j, pre_) => { const L = `${pre_}${j}`; c = { ...c, vol: +(c.vol * G[pre_]).toFixed(3) }; const tr = c.dur ? `atrim=0:${c.dur.toFixed(3)},asetpts=PTS-STARTPTS,afade=t=in:d=0.25,afade=t=out:st=${Math.max(0, c.dur - .3).toFixed(3)}:d=0.3,` : '';

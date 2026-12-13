@@ -1,381 +1,382 @@
 {
- "id": "C005",
- "note": "FICTIONAL STORY",
- "hero": "me",
- "cars": {
-  "me": {
-   "file": "datsun240z.glb",
-   "len": 4.4,
-   "tint": "#1f9d8b",
-   "flip": true
+  "id": "C005",
+  "note": "FICTIONAL STORY",
+  "hero": "me",
+  "cars": {
+    "me": {
+      "file": "datsun240z.glb",
+      "len": 4.4,
+      "tint": "#1f9d8b",
+      "flip": true
+    },
+    "suv": {
+      "file": "malibu82.glb",
+      "len": 5.0,
+      "darken": 0.15,
+      "beam": 2.6
+    },
+    "cop1": {
+      "file": "police_9166b1.glb",
+      "len": 4.9,
+      "siren": true
+    },
+    "cop2": {
+      "file": "police_9166b1.glb",
+      "len": 4.9,
+      "siren": true
+    }
   },
-  "suv": {
-   "file": "malibu82.glb",
-   "len": 5.0,
-   "darken": 0.15,
-   "beam": 2.6
+  "props": [
+    {
+      "type": "parked",
+      "car": "suv",
+      "at_t": 0.6,
+      "ahead": 0,
+      "x": 5.4,
+      "yaw": 0.1,
+      "heads": true,
+      "hazards": false
+    },
+    {
+      "type": "station",
+      "at_t": 16,
+      "ahead": 2,
+      "x": 17
+    },
+    {
+      "type": "parked",
+      "car": "cop1",
+      "at_t": 16,
+      "ahead": -5,
+      "x": 5.6,
+      "yaw": 0.5,
+      "heads": true,
+      "hazards": false
+    },
+    {
+      "type": "parked",
+      "car": "cop2",
+      "at_t": 16,
+      "ahead": 7,
+      "x": 5.4,
+      "yaw": -0.6,
+      "heads": true,
+      "hazards": false
+    }
+  ],
+  "accent": [
+    "money",
+    "drove",
+    "cash",
+    "police",
+    "nothing",
+    "smart",
+    "cuffs",
+    "marked",
+    "tracker",
+    "theirs",
+    "sting",
+    "grab"
+  ],
+  "captions": [
+    {
+      "say": "black S U V",
+      "show": "BLACK {SUV}"
+    },
+    {
+      "say": "Ten miles later,",
+      "show": "{10 MILES} LATER"
+    },
+    {
+      "say": "\"Three drivers",
+      "show": "\"{3 DRIVERS}"
+    },
+    {
+      "say": "had a G P S tracker.",
+      "show": "HAD A {GPS TRACKER}"
+    }
+  ],
+  "pre": {
+    "at": "\"Step out",
+    "shot": {
+      "shot": "close",
+      "target": "cop1",
+      "a0": -2.4,
+      "a1": -2.2,
+      "r": 11,
+      "h": 1.6,
+      "ly": 2.6
+    },
+    "hook": true,
+    "accent": [
+      "arrested."
+    ]
   },
-  "cop1": {
-   "file": "police_9166b1.glb",
-   "len": 4.9,
-   "siren": true
+  "sound": {
+    "bed": "bed_tense",
+    "bedVol": 0.2,
+    "cues": [
+      {
+        "sfx": "siren_loop",
+        "at": "Two police",
+        "vol": 0.4
+      },
+      {
+        "sfx": "siren_loop",
+        "at": "They search",
+        "vol": 0.3
+      },
+      {
+        "sfx": "siren_loop",
+        "at": "\"Three drivers",
+        "vol": 0.25
+      },
+      {
+        "sfx": "hit",
+        "at": "sting",
+        "vol": 0.8
+      }
+    ]
   },
-  "cop2": {
-   "file": "police_9166b1.glb",
-   "len": 4.9,
-   "siren": true
-  }
- },
- "props": [
-  {
-   "type": "parked",
-   "car": "suv",
-   "at_t": 0.6,
-   "ahead": 0,
-   "x": 5.4,
-   "yaw": 0.1,
-   "heads": true,
-   "hazards": false
-  },
-  {
-   "type": "station",
-   "at_t": 16,
-   "ahead": 2,
-   "x": 17
-  },
-  {
-   "type": "parked",
-   "car": "cop1",
-   "at_t": 16,
-   "ahead": -5,
-   "x": 5.6,
-   "yaw": 0.5,
-   "heads": true,
-   "hazards": false
-  },
-  {
-   "type": "parked",
-   "car": "cop2",
-   "at_t": 16,
-   "ahead": 7,
-   "x": 5.4,
-   "yaw": -0.6,
-   "heads": true,
-   "hazards": false
-  }
- ],
- "accent": [
-  "money",
-  "drove",
-  "cash",
-  "police",
-  "nothing",
-  "smart",
-  "cuffs",
-  "marked",
-  "tracker",
-  "theirs",
-  "sting",
-  "grab"
- ],
- "captions": [
-  {
-   "say": "black S U V",
-   "show": "BLACK {SUV}"
-  },
-  {
-   "say": "Ten miles later,",
-   "show": "{10 MILES} LATER"
-  },
-  {
-   "say": "\"Three drivers",
-   "show": "\"{3 DRIVERS}"
-  },
-  {
-   "say": "had a G P S tracker.",
-   "show": "HAD A {GPS TRACKER}"
-  }
- ],
- "pre": {
-  "at": "\"Step out",
-  "dur": 1.7,
-  "badge": "PART 2",
-  "text": "{3 DRIVERS} TOOK THE CASH. I DIDN'T.",
-  "shot": {
-   "shot": "close",
-   "target": "cop1",
-   "a0": -2.4,
-   "a1": -2.2,
-   "r": 11,
-   "h": 1.6,
-   "ly": 2.6
-  }
- },
- "sound": {
-  "bed": "bed_tense",
-  "bedVol": 0.2,
-  "cues": [
-   {
-    "sfx": "siren_loop",
-    "at": "Two police",
-    "vol": 0.4
-   },
-   {
-    "sfx": "siren_loop",
-    "at": "They search",
-    "vol": 0.3
-   },
-   {
-    "sfx": "siren_loop",
-    "at": "\"Three drivers",
-    "vol": 0.25
-   },
-   {
-    "sfx": "hit",
-    "at": "sting",
-    "vol": 0.8
-   }
+  "scenes": [
+    {
+      "shot": "aerial",
+      "mph": 45,
+      "kind": "desert",
+      "env": "deepnight",
+      "tag": {
+        "place": "DESERT HIGHWAY",
+        "year": "12:01 AM"
+      }
+    },
+    {
+      "at": "I just drove",
+      "shot": "chase",
+      "mph": 50,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "In my mirror",
+      "shot": "rearLow",
+      "mph": 50,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "and nobody gets out",
+      "shot": "close",
+      "target": "suv",
+      "a0": 2.7,
+      "a1": 2.4,
+      "r": 9,
+      "mph": 50,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Ten miles later",
+      "shot": "aerial",
+      "mph": 40,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "a gas station",
+      "shot": "orbit",
+      "target": "station",
+      "a0": -2.6,
+      "a1": -2.1,
+      "r": 26,
+      "h": 5,
+      "mph": 30,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Two police cruisers",
+      "shot": "close",
+      "target": "cop1",
+      "a0": -2.6,
+      "a1": -2.3,
+      "r": 10,
+      "mph": 20,
+      "kind": "desert",
+      "env": "deepnight",
+      "flash": 1
+    },
+    {
+      "at": "Lights on",
+      "shot": "side",
+      "mph": 8,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Waiting for me",
+      "shot": "close",
+      "target": "cop2",
+      "a0": -2.8,
+      "a1": -2.5,
+      "r": 9,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "\"Step out",
+      "shot": "close",
+      "a0": 1.0,
+      "a1": 1.3,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "sfx": {
+        "sfx": "hit",
+        "vol": 0.6
+      }
+    },
+    {
+      "at": "They search",
+      "shot": "top",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Trunk",
+      "shot": "close",
+      "a0": 0.15,
+      "a1": 0.3,
+      "r": 5.5,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "sfx": {
+        "sfx": "whoosh",
+        "vol": 0.4
+      }
+    },
+    {
+      "at": "Seats",
+      "shot": "pov",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Glovebox",
+      "shot": "close",
+      "a0": 2.6,
+      "a1": 2.8,
+      "r": 5.5,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "Nothing",
+      "shot": "aerial",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "stamp": "CLEAN"
+    },
+    {
+      "at": "One officer",
+      "shot": "close",
+      "target": "cop1",
+      "a0": -1.4,
+      "a1": -1.7,
+      "r": 8,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "\"Smart choice",
+      "shot": "orbit",
+      "target": "station",
+      "a0": -1.0,
+      "a1": -1.5,
+      "r": 22,
+      "h": 3,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight"
+    },
+    {
+      "at": "\"Three drivers",
+      "shot": "close",
+      "target": "cop2",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "big": {
+        "html": "3<small>DRIVERS IN CUFFS</small>",
+        "until": "cuffs"
+      },
+      "a0": -1.6,
+      "a1": -1.9,
+      "r": 10
+    },
+    {
+      "at": "The bills were",
+      "shot": "close",
+      "target": "cop2",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "stamp": "MARKED",
+      "a0": -1.2,
+      "a1": -1.0,
+      "r": 9
+    },
+    {
+      "at": "The suitcase had",
+      "shot": "close",
+      "target": "cop2",
+      "a0": -3.4,
+      "a1": -3.1,
+      "r": 9,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "stamp": "GPS TRACKER"
+    },
+    {
+      "at": "And the truck",
+      "shot": "aerial",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "stamp": {
+        "html": "UNDERCOVER",
+        "at": "theirs"
+      }
+    },
+    {
+      "at": "It was a sting",
+      "shot": "craneUp",
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "big": "STING<small>OPERATION</small>",
+      "flash": 1
+    },
+    {
+      "at": "So be honest",
+      "shot": "orbit",
+      "a0": 3.6,
+      "a1": 4.4,
+      "mph": 0,
+      "kind": "desert",
+      "env": "deepnight",
+      "panel": {
+        "cls": "poll",
+        "html": "<div class='q'>WOULD YOU<br>STILL GRAB IT?</div><div class='o'><b>1</b>YES</div><div class='o'><b>2</b>NO WAY</div>",
+        "at": "Would you"
+      }
+    }
   ]
- },
- "scenes": [
-  {
-   "shot": "aerial",
-   "mph": 45,
-   "kind": "desert",
-   "env": "deepnight",
-   "tag": {
-    "place": "DESERT HIGHWAY",
-    "year": "12:01 AM"
-   }
-  },
-  {
-   "at": "I just drove",
-   "shot": "chase",
-   "mph": 50,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "In my mirror",
-   "shot": "rearLow",
-   "mph": 50,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "and nobody gets out",
-   "shot": "close",
-   "target": "suv",
-   "a0": 2.7,
-   "a1": 2.4,
-   "r": 9,
-   "mph": 50,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Ten miles later",
-   "shot": "aerial",
-   "mph": 40,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "a gas station",
-   "shot": "orbit",
-   "target": "station",
-   "a0": -2.6,
-   "a1": -2.1,
-   "r": 26,
-   "h": 5,
-   "mph": 30,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Two police cruisers",
-   "shot": "close",
-   "target": "cop1",
-   "a0": -2.6,
-   "a1": -2.3,
-   "r": 10,
-   "mph": 20,
-   "kind": "desert",
-   "env": "deepnight",
-   "flash": 1
-  },
-  {
-   "at": "Lights on",
-   "shot": "side",
-   "mph": 8,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Waiting for me",
-   "shot": "close",
-   "target": "cop2",
-   "a0": -2.8,
-   "a1": -2.5,
-   "r": 9,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "\"Step out",
-   "shot": "close",
-   "a0": 1.0,
-   "a1": 1.3,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "sfx": {
-    "sfx": "hit",
-    "vol": 0.6
-   }
-  },
-  {
-   "at": "They search",
-   "shot": "top",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Trunk",
-   "shot": "close",
-   "a0": 0.15,
-   "a1": 0.3,
-   "r": 5.5,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "sfx": {
-    "sfx": "whoosh",
-    "vol": 0.4
-   }
-  },
-  {
-   "at": "Seats",
-   "shot": "pov",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Glovebox",
-   "shot": "close",
-   "a0": 2.6,
-   "a1": 2.8,
-   "r": 5.5,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "Nothing",
-   "shot": "aerial",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "stamp": "CLEAN"
-  },
-  {
-   "at": "One officer",
-   "shot": "close",
-   "target": "cop1",
-   "a0": -1.4,
-   "a1": -1.7,
-   "r": 8,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "\"Smart choice",
-   "shot": "orbit",
-   "target": "station",
-   "a0": -1.0,
-   "a1": -1.5,
-   "r": 22,
-   "h": 3,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight"
-  },
-  {
-   "at": "\"Three drivers",
-   "shot": "close",
-   "target": "cop2",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "big": {
-    "html": "3<small>DRIVERS IN CUFFS</small>",
-    "until": "cuffs"
-   },
-   "a0": -1.6,
-   "a1": -1.9,
-   "r": 10
-  },
-  {
-   "at": "The bills were",
-   "shot": "close",
-   "target": "cop2",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "stamp": "MARKED",
-   "a0": -1.2,
-   "a1": -1.0,
-   "r": 9
-  },
-  {
-   "at": "The suitcase had",
-   "shot": "close",
-   "target": "cop2",
-   "a0": -3.4,
-   "a1": -3.1,
-   "r": 9,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "stamp": "GPS TRACKER"
-  },
-  {
-   "at": "And the truck",
-   "shot": "aerial",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "stamp": {
-    "html": "UNDERCOVER",
-    "at": "theirs"
-   }
-  },
-  {
-   "at": "It was a sting",
-   "shot": "craneUp",
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "big": "STING<small>OPERATION</small>",
-   "flash": 1
-  },
-  {
-   "at": "So be honest",
-   "shot": "orbit",
-   "a0": 3.6,
-   "a1": 4.4,
-   "mph": 0,
-   "kind": "desert",
-   "env": "deepnight",
-   "panel": {
-    "cls": "poll",
-    "html": "<div class='q'>WOULD YOU<br>STILL GRAB IT?</div><div class='o'><b>1</b>YES</div><div class='o'><b>2</b>NO WAY</div>",
-    "at": "Would you"
-   }
-  }
- ]
 }

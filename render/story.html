@@ -391,6 +391,7 @@ function pop(el, lt, dur, base = 'translateX(-50%)', rot = 0) {
 
 // caption cards
 const cards = TL.captions.map(c => ({ t: TL.words[c[0]].s, end: TL.words[c[1]].e, html: c[2].replace(/\{(.+?)\}/g, '<b>$1</b>') }));
+const preCards = (TL.pre && TL.pre.caps || []).map(c => ({ t: c.t, end: c.end, html: c.text.replace(/\{(.+?)\}/g, '<b>$1</b>') }));
 
 // ---------------- frame
 let lastShot = null;
@@ -517,12 +518,13 @@ window.renderAt = (tt) => {
   ev('bigs', $('big'), e => $('big').innerHTML = e.html);
   ev('ctas', $('cta'), e => $('cta').innerHTML = e.html);
   const hk = $('hook');
-  if (inPre) { hk.innerHTML = PRE.html; hk.style.opacity = 1; hk.style.transform = `scale(${1 + Math.sin(tt * 9) * .012})`;
-    for (const id of ['cap', 'tag', 'odo', 'price', 'panel', 'stamp', 'big', 'cta']) $(id).style.opacity = 0; return; }
+  if (inPre) { for (const id of ['cap', 'tag', 'odo', 'price', 'panel', 'stamp', 'big', 'cta']) $(id).style.opacity = 0;
+    if (PRE.html) { hk.innerHTML = PRE.html; hk.style.opacity = 1; hk.style.transform = `scale(${1 + Math.sin(tt * 9) * .012})`; return; } }
   hk.style.opacity = 0;
-  // captions
-  const c = cards.filter(x => t >= x.t).pop(); const cap = $('cap');
-  if (c && t < c.end + .45) { cap.innerHTML = c.html; cap.style.opacity = 1; cap.style.transform = `scale(${.7 + .3 * back((t - c.t) / .16)})`; } else cap.style.opacity = 0;
+  // captions (in the cold open: the spoken hook's own captions, on the cold-open clock)
+  const ct = inPre ? tt : t, cl = inPre ? preCards : cards;
+  const c = cl.filter(x => ct >= x.t).pop(); const cap = $('cap');
+  if (c && ct < c.end + .45 && (inPre || !PRE || c.t >= 0)) { cap.innerHTML = c.html; cap.style.opacity = 1; cap.style.transform = `scale(${.7 + .3 * back((ct - c.t) / .16)})`; } else cap.style.opacity = 0;
 };
 await document.fonts.load('900 40px Unb'); await document.fonts.ready;
 window.sceneReady = true;
