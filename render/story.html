@@ -32,6 +32,8 @@
   #big small { display: block; font-size: 30px; color: var(--acc); }
   #cta { top: 300px; padding: 14px 30px; background: var(--acc); color: #071006; border: 5px solid #05060c; border-radius: 40px; font-size: 40px; font-weight: 900;
     box-shadow: 6px 8px 0 #05060c; }
+  #note { position: absolute; left: 0; right: 0; bottom: 70px; text-align: center; font-size: 13px; font-weight: 800; letter-spacing: 3px; color: rgba(255,255,255,.7); text-shadow: 0 2px 4px #000; }
+  #police { position: absolute; inset: 0; opacity: 0; }
   #cap { position: absolute; left: 20px; right: 20px; top: 910px; text-align: center; font-size: 46px; font-weight: 900; line-height: 1.08;
     text-transform: uppercase; -webkit-text-stroke: 9px #05060c; paint-order: stroke fill; text-shadow: 0 5px 0 rgba(0,0,0,.4); }
   #cap b { color: var(--acc); font-weight: 900; }
@@ -41,9 +43,11 @@
 <canvas id="fx" width="720" height="1280"></canvas>
 <div id="ui">
   <div class="vig"></div>
+  <div id="police"></div>
   <div id="tag"><div class="pl"><i></i><span id="tpl"></span></div><div class="yr" id="tyr"></div></div>
   <div class="card" id="odo"><div class="digits" id="odd"></div><div class="lab" id="odl">MILES</div></div>
-  <div class="card" id="price"><small>PRICE · 1966</small>$4,150</div>
+  <div class="card" id="price"></div>
+  <div id="note"></div>
   <div class="card" id="stamp"></div>
   <div class="card" id="big"></div>
   <div class="card" id="cta"></div>
@@ -247,6 +251,8 @@ for (const [k, v] of Object.entries(TL.cars)) {
   rp.rotation.x = -Math.PI / 2; rp.position.set(0, .04, L + 2.6); holder.add(rp); holder.userData.redPool = rp;
   const hp = new THREE.Mesh(new THREE.PlaneGeometry(4, 14), flat('#fff0c8', { map: blobTex, transparent: true, opacity: .0, blending: THREE.AdditiveBlending, depthWrite: false }));
   hp.rotation.x = -Math.PI / 2; hp.position.set(0, .05, -L - 6); holder.add(hp); holder.userData.headPool = hp;
+  if (v.siren) { const hgt = new THREE.Box3().setFromObject(car).max.y + .08;
+    holder.userData.siren = [['#ff2338', -.38], ['#2f6bff', .38]].map(([c, x]) => { const s = glow(c, 2.2, .9); s.position.set(x, hgt, -.2); holder.add(s); return s; }); }
   holder.visible = false; scene.add(holder); CARS[k] = holder;
 }
 // traffic: deterministic list of cars in other lanes
@@ -321,7 +327,13 @@ window.renderAt = (t) => {
   const dark = night || S.env === 'snownight' || S.env === 'dusk';
   hero.userData.redPool.material.opacity = dark ? .55 : .0; hero.userData.headPool.material.opacity = dark ? .35 : 0;
   // chase/police car
-  if (S.police && CARS.police) { const p = CARS.police; p.visible = true; p.position.set(hero.position.x + 1.2, 0, carZ + 14 + Math.sin(t) * 2); }
+  const pol = S.police && CARS[S.police === true ? 'police' : S.police];
+  if (pol) { pol.visible = true; const gap = S.gap ?? 14; pol.position.set(hero.position.x + Math.sin(t * .9) * 1.2, 0, carZ + gap + Math.sin(t) * 2);
+    pol.rotation.y = Math.sin(t * .9 + .5) * -.03; pol.userData.heads.forEach(s => s.material.opacity = .9); }
+  const ph = Math.floor(t * 6) % 2;
+  for (const k in CARS) { const sr = CARS[k].userData.siren; if (sr && CARS[k].visible) { sr[0].material.opacity = ph ? 1 : .15; sr[1].material.opacity = ph ? .15 : 1; } }
+  const pw = document.getElementById('police');
+  if (pol || (CARS[S.car || TL.hero].userData.siren)) { pw.style.opacity = .55; pw.style.background = `linear-gradient(90deg, ${ph ? 'rgba(255,35,56,.55)' : 'rgba(0,0,0,0)'} 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 72%, ${ph ? 'rgba(0,0,0,0)' : 'rgba(47,107,255,.55)'} 100%)`; } else pw.style.opacity = 0;
   updateChunks(carZ);
   const tOn = S.kind !== 'alaska' || true, dens = S.kind === 'alaska' ? 3 : 1;
   TRAFFIC.forEach((c, j) => { const u = c.userData; const z = u.onc ? -(u.z0 - u.v * t) : -(u.z0 + u.v * t);
@@ -371,7 +383,8 @@ window.renderAt = (t) => {
   const O = (TL.odo || []).find(x => t >= x.t0 && t < x.t1);
   if (!O) $('odo').style.opacity = 0; else if (pop($('odo'), t - O.t0, O.t1 - O.t0)) { const p = ease((t - O.t0 - .2) / Math.max(.1, (O.roll ?? (O.t1 - O.t0 - .6)))); setOdo(lerp(O.from, O.to, p), O.digits || 7); $('odl').textContent = O.label || 'MILES'; }
   const ev = (key, el, fill) => { const e = (TL[key] || []).find(x => t >= x.t0 && t < x.t1); if (e) { fill && fill(e); pop(el, t - e.t0, e.t1 - e.t0, 'translateX(-50%)', e.rot || 0); } else el.style.opacity = 0; };
-  ev('price', $('price'));
+  ev('price', $('price'), e => $('price').innerHTML = e.html);
+  $('note').textContent = TL.note || '';
   ev('stamps', $('stamp'), e => $('stamp').innerHTML = e.html);
   ev('bigs', $('big'), e => $('big').innerHTML = e.html);
   ev('ctas', $('cta'), e => $('cta').innerHTML = e.html);
