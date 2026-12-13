@@ -14,3 +14,14 @@ as a generic classic coupe).
 
 Short line for a TikTok description:
 `3D models: "Datsun 240Z" by hanzoj, "Chevrolet Malibu 82" by Neakster, "Car" by uwcol (Sketchfab, CC BY 4.0)`
+
+Added 2026-12-13 (all CC BY 4.0, Sketchfab via Objaverse; orientation in models/registry.json):
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| car_b0cd.glb | Car | rajnlove | https://sketchfab.com/3d-models/b0cdeef47b9c4602b3c54f7cbe37f61e |
+| taxi_d0d6.glb | Taxi | webuild | https://sketchfab.com/3d-models/d0d69cc05bfa417cb2be33191be563b9 |
+| police_3d85e6.glb | Highway Patrol Cruiser | jeandiz | https://sketchfab.com/3d-models/3d85e608d2c847c58577074faa134cbc |
+| police_9f30d3.glb | 2001 Crown Victoria Police Interceptor Game Prop | haoliu95 | https://sketchfab.com/3d-models/9f30d360cee343efb5a441978ddb57bd |
+
+Always credit every model that appears in a video (use the "credit" field of models/registry.json).

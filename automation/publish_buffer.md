@@ -23,3 +23,15 @@ sent to him beforehand) and turns on the AI-generated label. Buffer cannot set a
 
 Caption: hook + question → `Fictional story · AI voice · 3D animation` → 3D model credits (render/models/CREDITS.md) → 5–7 hashtags.
 Slots (ET): lunch 12:30, evening 19:30; max 2/day. Buffer has no AI-label toggle → the owner turns it on in TikTok.
+
+## YouTube Shorts (решение владельца 2026-12-13: добавить только YouTube)
+- Тот же файл и тот же Drive-шаг; в Buffer — второй вызов `buffer_add_to_queue` с channelId YouTube-канала
+  (узнать: `list_dynamic_enum_values` по `channelId`), режим **автопубликации** (`direct`): обложку Shorts всё равно
+  нельзя поставить свою, поэтому ручная публикация ничего не даёт.
+- Поля YouTube (точный список — `get_dynamic_properties_schema` после подключения канала): заголовок ≤100 символов
+  = крючок + `#Shorts`; описание = подпись TikTok (Fictional story · AI voice · кредиты моделей · хэштеги);
+  «не для детей»; категория Film & Animation / Autos & Vehicles.
+- Время: тот же слот, что и TikTok (12:30 / 19:30 ET).
+- Метка синтетического контента YouTube: проверить, есть ли поле в Buffer. Если нет — напомнить владельцу
+  при необходимости отметить в YouTube Studio. Обходить правила площадки нельзя.
+- Статистику YouTube владелец присылает скриншотами вместе с TikTok (YouTube Studio → Аналитика ролика).

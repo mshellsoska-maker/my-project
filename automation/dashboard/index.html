@@ -1,0 +1,138 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+  .sv { font-family: var(--font-anthropic-sans); color: var(--color-fg); display: grid; gap: var(--cds-gap-lg); }
+  .sv-title { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); margin: 0; }
+  .sv-take { margin: 0; color: var(--color-fg-muted); }
+  .sv-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: var(--cds-gap-md); }
+  .sv-card { background: var(--color-panel); border: 1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); }
+  .sv-card h3 { margin: 0 0 var(--cds-gap-xs); font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); }
+  .sv-num { font-family: var(--font-anthropic-serif); font-weight: 400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; }
+  .sv-sub { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: var(--cds-gap-xs) 0 0; }
+  .sv-h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin: 0 0 var(--cds-gap-sm); }
+  .sv-chart { position: relative; min-height: 180px; }
+  .sv-chart text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); }
+  .sv-empty { color: var(--color-fg-muted); font-size: var(--cds-font-size-body); padding: var(--cds-pad-md) 0; }
+  .sv-tip { position: absolute; pointer-events: none; background: var(--cds-surface-popover); border: 1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); }
+  .sv-tablewrap { overflow-x: auto; }
+  .sv-table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: var(--cds-font-size-body); }
+  .sv-table th, .sv-table td { text-align: left; padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom: 1px solid var(--color-border-line); white-space: nowrap; }
+  .sv-table th { font-weight: var(--cds-font-weight-medium); color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+  .sv-table td.n, .sv-table th.n { text-align: right; }
+  .sv-note { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+</style>
+<div class="sv">
+  <h1 class="sv-title" id="title">Статистика роликов</h1>
+  <p class="sv-take" id="take-none">Статистики пока нет: цифры появятся, когда придут скриншоты аналитики TikTok.</p>
+  <p class="sv-take" id="take-best" hidden>Лучше всего удерживает крючок типа <b data-draw="best" data-source="byHook" data-field="hook_type" data-row="0">—</b>: медиана просмотра <b data-draw="bestval" data-source="byHook" data-field="avg_watch_median" data-row="0">—</b> с.</p>
+  <span data-draw="takeSwitch" hidden></span>
+
+  <div class="sv-cards">
+    <div class="sv-card" id="card-videos" data-embeddable>
+      <h3>Роликов в журнале</h3>
+      <div class="sv-num dash-skeleton" data-draw="nVideos" data-source="totals" data-field="videos" data-row="0">—</div>
+      <p class="sv-sub">из них со статистикой: <span data-draw="nStats" data-source="totals" data-field="with_stats" data-row="0">—</span></p>
+    </div>
+    <div class="sv-card" id="card-views" data-embeddable>
+      <h3>Просмотров всего</h3>
+      <div class="sv-num dash-skeleton" data-draw="views" data-source="totals" data-field="total_views" data-row="0">—</div>
+      <p class="sv-sub">по роликам со статистикой</p>
+    </div>
+    <div class="sv-card" id="card-watch" data-embeddable>
+      <h3>Средний просмотр, медиана</h3>
+      <div class="sv-num dash-skeleton" data-draw="watch" data-source="totals" data-field="avg_watch_median" data-row="0">—</div>
+      <p class="sv-sub">секунд из ~45</p>
+    </div>
+  </div>
+
+  <section class="sv-card" id="hooks" data-embeddable>
+    <h2 class="sv-h2">Средний просмотр по типу крючка</h2>
+    <div class="sv-chart" data-draw="hookChart" data-source="byHook"></div>
+    <p class="sv-note">Типы: warning — предупреждение, stakes — ставка и таймер, mystery — недосказанность, shock-spoiler — итог в начале, question — вопрос зрителю. Вывод делаем после 3+ роликов каждого типа.</p>
+  </section>
+
+  <section id="videos-table">
+    <h2 class="sv-h2">Ролики</h2>
+    <div class="sv-tablewrap">
+      <table class="sv-table" data-source="videos" data-row-key="video_id">
+        <thead><tr>
+          <th data-field="video_id">ID</th><th data-field="title">Название</th><th data-field="hook_type">Крючок</th>
+          <th data-field="publish_et">Выход (ET)</th><th data-field="platform">Площадка</th>
+          <th class="n" data-field="views">Просмотры</th><th class="n" data-field="avg_watch_s">Ср. просмотр, с</th>
+          <th class="n" data-field="completion_pct">Досмотры, %</th><th class="n" data-field="followers_gained">Подписчики</th>
+        </tr></thead>
+        <tbody data-draw="rows"></tbody>
+      </table>
+    </div>
+  </section>
+</div>
+<script>
+  const num = window.svNum = (v) => (v === '' || v == null || isNaN(+v)) ? null : +v;
+  const median = (a) => { const s = a.filter((x) => x != null).sort((x, y) => x - y); if (!s.length) return null; const m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  dash.calc('totals', {
+    inputs: ['videos'], title: 'Итоги по журналу', description: 'Число роликов, сколько из них со статистикой, сумма просмотров и медиана среднего просмотра.',
+    fn: (videos) => {
+      const withStats = videos.filter((r) => num(r.views) != null);
+      return [{ videos: videos.length, with_stats: withStats.length,
+        total_views: withStats.length ? d3.sum(withStats, (r) => num(r.views)) : null,
+        avg_watch_median: median(videos.map((r) => num(r.avg_watch_s))) }];
+    },
+  });
+  dash.calc('byHook', {
+    inputs: ['videos'], title: 'По типам крючка', description: 'Для каждого типа крючка: число роликов и медианы среднего просмотра и досмотров; сначала лучший по просмотру.',
+    fn: (videos) => {
+      const g = d3.groups(videos, (r) => r.hook_type || 'N/A').map(([hook_type, rs]) => ({
+        hook_type, videos: rs.length, with_stats: rs.filter((r) => num(r.avg_watch_s) != null).length,
+        avg_watch_median: median(rs.map((r) => num(r.avg_watch_s))), completion_median: median(rs.map((r) => num(r.completion_pct))) }));
+      return g.sort((a, b) => (b.avg_watch_median ?? -1) - (a.avg_watch_median ?? -1));
+    },
+  });
+</script>
+<script>
+  const num = window.svNum;
+  const fmt = (v, d = 0) => v == null ? '—' : (+v).toLocaleString('ru-RU', { maximumFractionDigits: d });
+  const unskel = (el, s) => { if (s !== 'loading') el.classList.remove('dash-skeleton'); };
+  const cell = (k) => (el) => { const t = dash.data('totals'); unskel(el, t.status); el.textContent = t.status === 'ok' && t.data[0] ? fmt(t.data[0][k], k === 'avg_watch_median' ? 1 : 0) : '—'; };
+  dash.draw('nVideos', cell('videos'));
+  dash.draw('nStats', cell('with_stats'));
+  dash.draw('views', cell('total_views'));
+  dash.draw('watch', cell('avg_watch_median'));
+  dash.draw('takeSwitch', () => {
+    const h = dash.data('byHook'); const has = h.status === 'ok' && h.data.length && h.data[0].avg_watch_median != null;
+    document.querySelectorAll('#take-none').forEach((p) => { p.hidden = !!has; });
+    document.querySelectorAll('#take-best').forEach((p) => { p.hidden = !has; });
+  });
+  dash.draw('best', (el) => { const h = dash.data('byHook'); el.textContent = h.status === 'ok' && h.data[0] ? h.data[0].hook_type : '—'; });
+  dash.draw('bestval', (el) => { const h = dash.data('byHook'); el.textContent = h.status === 'ok' && h.data[0] ? fmt(h.data[0].avg_watch_median, 1) : '—'; });
+  dash.draw('rows', (tb) => {
+    const v = dash.data('videos'); tb.replaceChildren();
+    if (v.status === 'error') { const tr = tb.insertRow(); const td = tr.insertCell(); td.colSpan = 9; td.textContent = 'Не удалось загрузить журнал.'; return; }
+    if (v.status !== 'ok') return;
+    for (const r of v.data) {
+      const tr = tb.insertRow(); tr.dataset.key = encodeURIComponent(r.video_id);
+      for (const k of ['video_id', 'title', 'hook_type', 'publish_et', 'platform', 'views', 'avg_watch_s', 'completion_pct', 'followers_gained']) {
+        const td = tr.insertCell(); const n = ['views', 'avg_watch_s', 'completion_pct', 'followers_gained'].includes(k);
+        if (n) td.className = 'n'; td.textContent = n ? (num(r[k]) == null ? '—' : fmt(num(r[k]), 1)) : (r[k] || '—');
+      }
+    }
+  });
+  dash.draw('hookChart', (el) => {
+    const h = dash.data('byHook'); el.replaceChildren();
+    if (h.status === 'error') { const p = document.createElement('p'); p.className = 'sv-empty'; p.textContent = 'Не удалось посчитать.'; el.append(p); return; }
+    if (h.status !== 'ok') return;
+    const rows = h.data.filter((r) => r.avg_watch_median != null);
+    if (!rows.length) { const p = document.createElement('p'); p.className = 'sv-empty'; p.textContent = 'Данных пока нет: ни у одного ролика ещё нет среднего просмотра.'; el.append(p); return; }
+    const W = el.clientWidth || 360, bh = 28, m = { l: 110, r: 48, t: 4, b: 4 }, H = rows.length * bh + m.t + m.b;
+    const x = d3.scaleLinear().domain([0, d3.max(rows, (r) => r.avg_watch_median)]).nice().range([m.l, W - m.r]);
+    const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img')
+      .attr('aria-label', 'Медиана среднего просмотра по типам крючка: ' + rows.map((r) => r.hook_type + ' ' + fmt(r.avg_watch_median, 1) + ' с').join(', '));
+    const tip = d3.select(el).append('div').attr('class', 'sv-tip').style('opacity', 0);
+    const g = svg.selectAll('g').data(rows).join('g').attr('transform', (r, i) => `translate(0,${m.t + i * bh})`);
+    g.append('text').attr('x', m.l - 8).attr('y', bh / 2).attr('dy', '.35em').attr('text-anchor', 'end').text((r) => r.hook_type);
+    g.append('rect').attr('x', m.l).attr('y', 4).attr('height', bh - 8).attr('width', (r) => Math.max(1, x(r.avg_watch_median) - m.l)).attr('rx', 3).style('fill', dash.colors[0])
+      .on('pointerenter pointermove', (ev, r) => { const [px, py] = d3.pointer(ev, el); tip.style('opacity', 1).style('left', Math.min(px + 10, W - 170) + 'px').style('top', (py - 30) + 'px')
+        .text(`${r.hook_type}: ${fmt(r.avg_watch_median, 1)} с, досмотры ${r.completion_median == null ? '—' : fmt(r.completion_median, 1) + '%'}, роликов ${r.with_stats}`); })
+      .on('pointerleave', () => tip.style('opacity', 0));
+    g.append('text').attr('x', (r) => x(r.avg_watch_median) + 6).attr('y', bh / 2).attr('dy', '.35em').text((r) => fmt(r.avg_watch_median, 1) + ' с');
+  });
+</script>

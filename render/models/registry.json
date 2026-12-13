@@ -1,0 +1,48 @@
+{
+  "_doc": "Native orientation of each model, checked by eye on a close-up while driving. flip=true means the model's nose points +z and must be turned. render/qa.mjs FAILS a story whose car uses a model that is not listed here or uses a different flip.",
+  "datsun240z.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"Datsun 240Z\" by hanzoj"
+  },
+  "car_c7db.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"Car\" by uwcol",
+    "note": "was used unflipped in C002/C004 v1 -> drove backwards"
+  },
+  "malibu82.glb": {
+    "flip": false,
+    "verified": "2026-12-13",
+    "credit": "\"Chevrolet Malibu 82\" by Neakster"
+  },
+  "police_9166b1.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"Police car\" by jeandiz",
+    "note": "found by tools/orient: nose points +z; C004/C005 v1 had headlights glowing on the trunk"
+  },
+  "car_b0cd.glb": {
+    "flip": false,
+    "verified": "2026-12-13",
+    "credit": "\"Car\" by rajnlove",
+    "note": "untextured white compact (Mini-like): use tint/darken"
+  },
+  "taxi_d0d6.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"Taxi\" by webuild"
+  },
+  "police_3d85e6.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"Highway Patrol Cruiser\" by jeandiz",
+    "note": "blue state-trooper car"
+  },
+  "police_9f30d3.glb": {
+    "flip": true,
+    "verified": "2026-12-13",
+    "credit": "\"2001 Crown Victoria Police Interceptor Game Prop\" by haoliu95",
+    "note": "black/white metro police"
+  }
+}

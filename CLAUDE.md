@@ -21,6 +21,11 @@
   (выбор = разрешение). Напоминать владельцу: включить метку «AI-generated» после выхода каждого ролика; прислать скриншоты статистики ~через 48 ч.
 - **Самопроверка (решение владельца 2026-12-13):** видео владельцу не отправляются; перед Buffer агент сам проходит
   `automation/qa_checklist.md` (ориентация каждой машины, камера, текст, звук, файл). Не прошло — не ставить в очередь.
+- Площадки: TikTok (Buffer, уведомление) + **YouTube Shorts** (Buffer, автопубликация) — решение 2026-12-13.
+- Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel**; `env` += **tunnel | rainnight**;
+  поле сцены `"rain": true`. Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
+- Автопроверка: `node render/qa.mjs production/<dir>` (FAIL = не публиковать) + глазами `qa_cars.jpg`.
+- Тест крючков: `docs/10_hook_tests.md`, поле `hook_type` в published_videos.csv.
 - Хостинг видео для Buffer: Google Drive владельца, временная ссылка (`automation/publish_buffer.md`). Видео в репозиторий не класть.
 - Не копировать персонажей, названия и сценарии референсов; брать только жанровые приёмы.
 - Устройство владельца: только iPad. Бюджет: $0. Faceless. Часовой пояс: America/New_York.

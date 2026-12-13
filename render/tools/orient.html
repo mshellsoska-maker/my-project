@@ -1,0 +1,22 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1200px;height:520px;background:#cfd8ef;overflow:hidden;font:700 26px sans-serif}
+#l{position:absolute;left:20px;top:14px;color:#111} #a{position:absolute;right:20px;top:14px;color:#c00}</style></head><body>
+<canvas id="c" width="1200" height="520"></canvas><div id="l"></div><div id="a">direction of travel (−z) →</div>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// Shows a model exactly as story.html loads it WITHOUT flip: left = side view (travel to the right), right = view from ahead.
+// If the hood/grille/headlights are on the right in the side view and you see the grille in the right view -> flip:false.
+import * as THREE from 'three'; import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+const q = new URLSearchParams(location.search), file = q.get('m'), dirn = q.get('dir') || 'models';
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(1200, 520, false); r.setScissorTest(true);
+const g = await new GLTFLoader().loadAsync(`/${dirn}/${file}`); const o = g.scene;
+const box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+o.position.sub(c); const inner = new THREE.Group(); inner.add(o); if (sz.x > sz.z) inner.rotation.y = Math.PI / 2; inner.scale.setScalar(4.5 / Math.max(sz.x, sz.z));
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#cfd8ef'); scene.add(inner);
+scene.add(new THREE.HemisphereLight('#ffffff', '#666677', 2.2)); const d = new THREE.DirectionalLight('#ffffff', 2); d.position.set(5, 8, -6); scene.add(d);
+const arrow = new THREE.ArrowHelper(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 2.2, 1.5), 3.2, 0xdd0000, .6, .4); scene.add(arrow);
+const views = [[0, 700, new THREE.Vector3(11, 1.6, 0)], [700, 500, new THREE.Vector3(2.5, 2.2, -9)]];
+for (const [x, w, p] of views) { const cam = new THREE.PerspectiveCamera(32, w / 520, .1, 100); cam.position.copy(p); cam.lookAt(0, .7, 0);
+  r.setViewport(x, 0, w, 520); r.setScissor(x, 0, w, 520); r.render(scene, cam); }
+document.getElementById('l').textContent = file;
+window.sceneReady = true;
+</script></body></html>

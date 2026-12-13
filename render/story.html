@@ -130,6 +130,8 @@ const ENV = {
   snow:  { top: '#5a86c9', mid: '#b9d2f0', bot: '#eef4ff', fog: '#d6e4f7', fogN: 70, fogF: 520, hemi: ['#ffffff', '#8aa0c0', 2.0], sun: ['#fff6e8', 2.2], stars: 0, moon: false, sunDisc: false, road: '#3f4450', ground: '#f3f7ff', lamps: false },
   deepnight:{ top: '#03040c', mid: '#0b1030', bot: '#1c2148', fog: '#0d1128', fogN: 40, fogF: 300, hemi: ['#8a9ae0', '#10101a', 1.0], sun: ['#9fb0ff', 0.8], stars: 1, moon: true, sunDisc: false, road: '#1b1d2c', ground: '#141a1c', lamps: false },
   snownight:{ top: '#050a22', mid: '#14245a', bot: '#3a4f8a', fog: '#24345f', fogN: 60, fogF: 460, hemi: ['#aac0ff', '#3a4a70', 1.5], sun: ['#c8d6ff', 1.2], stars: 1, moon: true, sunDisc: false, road: '#2a2f40', ground: '#cfdcf5', lamps: false },
+  tunnel:{ top: '#1a120a', mid: '#2a1d10', bot: '#3a2812', fog: '#2a1c0e', fogN: 20, fogF: 140, hemi: ['#ffcf8a', '#2a1a0a', 1.4], sun: ['#ffb060', .6], stars: 0, moon: false, sunDisc: false, road: '#2b2622', ground: '#1a1612', lamps: false },
+  rainnight:{ top: '#05070f', mid: '#10172e', bot: '#1d2640', fog: '#141b30', fogN: 25, fogF: 200, hemi: ['#9aaad8', '#121522', 1.1], sun: ['#a8b8e8', .7], stars: 0, moon: false, sunDisc: false, road: '#151826', ground: '#121820', lamps: true },
   sunset:{ top: '#1d1f52', mid: '#e0566b', bot: '#ffc46b', fog: '#d77068', fogN: 60, fogF: 480, hemi: ['#ffb894', '#3a2440', 1.5], sun: ['#ff9d5c', 2.4], stars: 0, moon: false, sunDisc: true, road: '#332c45', ground: '#5a5a3a', lamps: true },
 };
 // world kind: 'suburb' | 'city' | 'alaska'
@@ -165,7 +167,7 @@ function buildChunk(i, kind, env) {
   const r = k => hash(i * 13.37 + k * 0.731 + (kind === 'city' ? 5 : kind === 'alaska' ? 9 : 1));
   const road = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, CH), toon('#ffffff', { map: roadTex(E.road) })); road.rotation.x = -Math.PI / 2; road.position.z = -CH / 2; road.userData.outlineParameters = { visible: false }; g.add(road);
   for (const sx of [-1, 1]) {
-    const gr = new THREE.Mesh(new THREE.PlaneGeometry(160, CH), toon(kind === 'desert' ? '#7a5640' : E.ground)); gr.rotation.x = -Math.PI / 2; gr.position.set(sx * (R + 80), -0.02, -CH / 2); gr.userData.outlineParameters = { visible: false }; g.add(gr);
+    const gr = new THREE.Mesh(new THREE.PlaneGeometry(160, CH), toon(kind === 'desert' ? '#7a5640' : kind === 'bridge' ? '#0a1838' : E.ground)); gr.rotation.x = -Math.PI / 2; gr.position.set(sx * (R + 80), kind === 'bridge' ? -16 : -0.02, -CH / 2); gr.userData.outlineParameters = { visible: false }; g.add(gr);
   }
   if (kind === 'city') {
     for (const sx of [-1, 1]) {
@@ -215,6 +217,32 @@ function buildChunk(i, kind, env) {
           j.rotation.z = Math.PI / 2; j.position.set(tx + a * .5 * s, arm.position.y - h / 2 + .1, tz); g.add(j); } }
       for (let k = 0; k < 4; k++) { const rk = new THREE.Mesh(new THREE.DodecahedronGeometry(.6 + r(k * 9 + sx) * 1.4, 0), toon('#8a5a44')); rk.position.set(sx * (R + 3 + r(k * 13 + sx) * 30), .3, -r(k * 17 + sx) * CH); g.add(rk); }
     }
+  } else if (kind === 'bridge') {
+    // deck edge, railings, suspension towers + cables, lamps; water 16 m below with moon glints
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + 3, 1.4, CH), toon('#3a3f55')); deck.position.set(0, -.72, -CH / 2); g.add(deck);
+    for (const sx of [-1, 1]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(.25, .9, CH), toon('#c9ccd8')); rail.position.set(sx * (R + 1.1), .45, -CH / 2); g.add(rail);
+      for (let pz = 0; pz > -CH; pz -= 4) { const post = new THREE.Mesh(new THREE.BoxGeometry(.18, .9, .18), toon('#9fa3b5')); post.position.set(sx * (R + 1.1), .45, pz); g.add(post); }
+      if (i % 3 === 0) { const tw = new THREE.Mesh(new THREE.BoxGeometry(1.4, 34, 1.8), toon('#b8433a')); tw.position.set(sx * (R + 2.4), 17, -CH / 2); g.add(tw);
+        const tl = glow('#ff3030', 1.6, .9); tl.position.set(sx * (R + 2.4), 34.6, -CH / 2); g.add(tl); }
+      const ci = ((i % 3) + 3) % 3, ph = (ci * CH + CH / 2) / (3 * CH);   // main cable sags between towers
+      for (let k = 0; k < 8; k++) { const z = -k * CH / 8, u = (ci * CH + k * CH / 8) / (3 * CH), y = 3 + 31 * (2 * Math.abs(u - .5)) ** 2;
+        const hang = new THREE.Mesh(new THREE.BoxGeometry(.06, y, .06), toon('#d9dbe6')); hang.position.set(sx * (R + 2.4), y / 2, z); g.add(hang); }
+      if (E.lamps !== false) addLamps(g, sx);
+      for (let k = 0; k < 6; k++) { const gl = glow(E.moon ? '#b9c8ff' : '#ffd9a0', 2.2, .35); gl.position.set(sx * (R + 12 + r(k * 5 + sx) * 60), -15.8, -r(k * 9 + sx) * CH); g.add(gl); }
+    }
+  } else if (kind === 'tunnel') {
+    // concrete tube with sodium lights every 8 m and tiled walls
+    for (const sx of [-1, 1]) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(.6, 6.5, CH), toon('#6b6458')); wall.position.set(sx * (R + 1.5), 3.25, -CH / 2); g.add(wall);
+      const tile = new THREE.Mesh(new THREE.BoxGeometry(.1, 1.6, CH), toon('#d8d2c2')); tile.position.set(sx * (R + 1.15), 1.2, -CH / 2); g.add(tile);
+      const curb = new THREE.Mesh(new THREE.BoxGeometry(1, .3, CH), toon('#4a463f')); curb.position.set(sx * (R + .7), .15, -CH / 2); g.add(curb);
+      for (let lz = -4; lz > -CH; lz -= 8) { const l = glow('#ffb347', 2.4, .9); l.position.set(sx * (R + .9), 5.6, lz); g.add(l);
+        const lb = new THREE.Mesh(new THREE.BoxGeometry(.3, .25, 1.6), flat('#ffd28a')); lb.position.set(sx * (R + 1.1), 5.7, lz); g.add(lb);
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(3.6, 18), flat('#ffb347', { transparent: true, opacity: .14, blending: THREE.AdditiveBlending, depthWrite: false }));
+        pool.rotation.x = -Math.PI / 2; pool.position.set(sx * (R - 2), .03, lz); g.add(pool); }
+    }
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + 4, .6, CH), toon('#4f4a42')); roof.position.set(0, 6.8, -CH / 2); g.add(roof);
   } else if (kind === 'alaska') {
     for (const sx of [-1, 1]) {
       for (let k = 0; k < 10; k++) { const tz = -r(k + sx * 11) * CH, tx = sx * (R + 3 + r(k * 3 + sx) * 40), s = 1.4 + r(k * 5) * 2.2;
@@ -232,7 +260,7 @@ function buildFar(kind) {
   if (kind === 'alaska') for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = 380 + hash(k) * 120, h = 90 + hash(k * 3) * 130;
     const m = new THREE.Mesh(new THREE.ConeGeometry(70 + hash(k * 7) * 60, h, 5), toon(k % 2 ? '#6d86b0' : '#5b739c')); m.position.set(Math.sin(a) * d, h / 2 - 5, Math.cos(a) * d); far.add(m);
     const s = new THREE.Mesh(new THREE.ConeGeometry((70 + hash(k * 7) * 60) * .38, h * .38, 5), toon('#ffffff')); s.position.set(m.position.x, h - 5 - h * .19, m.position.z); far.add(s); }
-  if (kind === 'city') for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, d = 330, h = 40 + hash(k) * 110, w = 20 + hash(k * 2) * 25;
+  if (kind === 'city' || kind === 'bridge') for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, d = 330, h = 40 + hash(k) * 110, w = 20 + hash(k * 2) * 25;
     const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, w), flat('#1a1840')); b.position.set(Math.sin(a) * d, h / 2, Math.cos(a) * d); far.add(b); }
   if (kind === 'desert') for (let k = 0; k < 22; k++) { const a = k / 22 * Math.PI * 2, d = 330 + hash(k) * 120, h = 30 + hash(k * 3) * 60, w = 40 + hash(k * 5) * 80;
     const m = new THREE.Mesh(new THREE.CylinderGeometry(w * .8, w, h, 7), toon('#4a3346')); m.position.set(Math.sin(a) * d, h / 2 - 2, Math.cos(a) * d); far.add(m); }
@@ -395,6 +423,16 @@ const preCards = (TL.pre && TL.pre.caps || []).map(c => ({ t: c.t, end: c.end, h
 
 // ---------------- frame
 let lastShot = null;
+// rain: deterministic slanted streaks + a cold tint (scene field "rain": true | 0..1)
+function rainFX(t, amt) {
+  fx.save(); fx.fillStyle = `rgba(40,60,110,${.16 * amt})`; fx.fillRect(0, 0, W, H);
+  fx.lineCap = 'round';
+  for (let i = 0; i < 260 * amt; i++) { const sp = 1400 + hash(i * 3.1) * 900, len = 26 + hash(i * 7.7) * 44, x0 = hash(i * 1.3) * (W + 200) - 100;
+    const y = ((hash(i * 5.9) * H + t * sp) % (H + len)) - len, x = x0 - y * .18;
+    fx.strokeStyle = `rgba(200,220,255,${.18 + hash(i * 2.2) * .3})`; fx.lineWidth = 1 + hash(i * 4.4) * 1.6;
+    fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x - len * .18, y + len); fx.stroke(); }
+  fx.restore();
+}
 window.renderAt = (tt) => {
   const PRE = TL.pre; let t = tt; const inPre = !!(PRE && tt < PRE.dur);
   if (PRE) t = inPre ? PRE.from + tt : tt - PRE.dur;
@@ -501,6 +539,7 @@ window.renderAt = (tt) => {
   const v = look.clone().project(cam); const vx = (v.x + 1) * W / 2, vy = (1 - v.y) * H / 2;
   speedLines(t, clamp((mph - 45) / 70, 0, 1) * (S.lines ?? 1), S.shot === 'side' || S.shot === 'sideLow' ? W * .5 : vx, S.shot === 'side' || S.shot === 'sideLow' ? H * .45 : vy);
   for (const c of (TL.confetti || [])) confetti(t - c);
+  if (S.rain) rainFX(t, S.rain === true ? 1 : S.rain);
   // flash on cut
   $('flash').style.opacity = inPre ? 0 : (S.flash || (PRE && Math.abs(tt - PRE.dur) < .2) ? .7 : .18) * (1 - eout(lt / .18));
 
@@ -527,6 +566,7 @@ window.renderAt = (tt) => {
   if (c && ct < c.end + .45 && (inPre || !PRE || c.t >= 0)) { cap.innerHTML = c.html; cap.style.opacity = 1; cap.style.transform = `scale(${.7 + .3 * back((ct - c.t) / .16)})`; } else cap.style.opacity = 0;
 };
 await document.fonts.load('900 40px Unb'); await document.fonts.ready;
+window.__qa = { THREE, CARS, cam, TL }; // used by render/qa.mjs
 window.sceneReady = true;
 </script>
 </body></html>

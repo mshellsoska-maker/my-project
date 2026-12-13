@@ -18,12 +18,14 @@
     "cop1": {
       "file": "police_9166b1.glb",
       "len": 4.9,
-      "siren": true
+      "siren": true,
+      "flip": true
     },
     "cop2": {
       "file": "police_9166b1.glb",
       "len": 4.9,
-      "siren": true
+      "siren": true,
+      "flip": true
     }
   },
   "props": [
