@@ -21,7 +21,7 @@
   (выбор = разрешение). Напоминать владельцу: включить метку «AI-generated» после выхода каждого ролика; прислать скриншоты статистики ~через 48 ч.
 - **Самопроверка (решение владельца 2026-12-13):** видео владельцу не отправляются; перед Buffer агент сам проходит
   `automation/qa_checklist.md` (ориентация каждой машины, камера, текст, звук, файл). Не прошло — не ставить в очередь.
-- Площадки: TikTok (Buffer, уведомление) + **YouTube Shorts** (Buffer, автопубликация) — решение 2026-12-13.
+- Площадки: TikTok (Buffer, уведомление) + **YouTube Shorts** «Rearview Tales» (Buffer, автопубликация, channelId `6b1f0119ce80d47a49a2d0e6`) — решение 2026-12-13.
 - Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel**; `env` += **tunnel | rainnight**;
   поле сцены `"rain": true`. Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
 - Автопроверка: `node render/qa.mjs production/<dir>` (FAIL = не публиковать) + глазами `qa_cars.jpg`.

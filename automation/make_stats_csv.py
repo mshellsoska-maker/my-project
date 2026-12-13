@@ -8,6 +8,6 @@ out = csv.writer(open(sys.argv[1] if len(sys.argv) > 1 else 'stats_dashboard.csv
 out.writerow(cols)
 na = lambda v: '' if v in (None, '', 'N/A') else v
 for r in src:
-    out.writerow([r['video_id'], r['title'], r['hook_type'], r['publish_datetime_et'][:16], 'TikTok',
+    out.writerow([r['video_id'], r['title'], r['hook_type'], r['publish_datetime_et'][:16], 'YouTube' if r['video_id'].endswith('-YT') else 'TikTok',
                   na(r.get('views_72h') or r.get('views_24h')), na(r.get('avg_watch_s_72h') or r.get('avg_watch_s_24h')),
                   na(r.get('completion_pct_72h') or r.get('completion_pct_24h')), na(r.get('followers_gained_72h') or r.get('followers_gained_24h'))])

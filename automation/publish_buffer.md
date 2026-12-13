@@ -28,9 +28,14 @@ Slots (ET): lunch 12:30, evening 19:30; max 2/day. Buffer has no AI-label toggle
 - Тот же файл и тот же Drive-шаг; в Buffer — второй вызов `buffer_add_to_queue` с channelId YouTube-канала
   (узнать: `list_dynamic_enum_values` по `channelId`), режим **автопубликации** (`direct`): обложку Shorts всё равно
   нельзя поставить свою, поэтому ручная публикация ничего не даёт.
-- Поля YouTube (точный список — `get_dynamic_properties_schema` после подключения канала): заголовок ≤100 символов
-  = крючок + `#Shorts`; описание = подпись TikTok (Fictional story · AI voice · кредиты моделей · хэштеги);
-  «не для детей»; категория Film & Animation / Autos & Vehicles.
+- Канал: **Rearview Tales YouTube Channel**, channelId `6b1f0119ce80d47a49a2d0e6` (подключён 2026-12-13).
+- dynamic_properties (проверено 2026-12-13): `video`, `yt_title` (≤100, крючок + `#Shorts`), `yt_category` "1"
+  (Film & Animation), `yt_visibility` "public", `yt_license` "youtube", `yt_notify_subscribers` true,
+  `yt_allow_embedding` true, `yt_made_for_kids` false, `scheduling_type` "direct", `scheduled_at`, `text`
+  (= подпись TikTok + `#shorts`; для частей 2 строка «Part 1 is on the channel.»).
+- Поля AI/синтетического контента в Zapier нет (Buffer пишет `is_ai_generated:false`). Для тун-анимации раскрытие
+  YouTube обычно не требуется (правило касается реалистичного контента), но при желании владелец ставит отметку
+  в YouTube Studio → ролик → «Изменённый или синтетический контент».
 - Время: тот же слот, что и TikTok (12:30 / 19:30 ET).
 - Метка синтетического контента YouTube: проверить, есть ли поле в Buffer. Если нет — напомнить владельцу
   при необходимости отметить в YouTube Studio. Обходить правила площадки нельзя.
