@@ -43,7 +43,7 @@ const at = (phrase, from = 0) => words[find(phrase, from)].s;
 const duration = +(words[words.length - 1].e + 0.45).toFixed(2);
 
 // ---- scenes -> shots + overlays
-const shots = [], tags = [], odo = [], price = [], stamps = [], bigs = [], ctas = [], confetti = [];
+const shots = [], tags = [], odo = [], price = [], stamps = [], bigs = [], ctas = [], confetti = [], panels = [];
 let ptr = 0;
 const starts = story.scenes.map((sc, i) => {
   if (i === 0) return 0;
@@ -52,7 +52,7 @@ const starts = story.scenes.map((sc, i) => {
 story.scenes.forEach((sc, i) => {
   const t0 = starts[i], t1 = i + 1 < starts.length ? starts[i + 1] : duration + 1;
   const sceneWord = i === 0 ? 0 : find(sc.at);
-  const { at: _a, tag, odo: o, price: pr, stamp, big, cta, confetti: cf, ...shot } = sc;
+  const { at: _a, tag, odo: o, price: pr, stamp, big, cta, confetti: cf, panel, ...shot } = sc;
   shots.push({ t0, t1, shot: 'chase', kind: 'suburb', env: 'night', mph: 60, ...shot });
   const span = v => {
     const x = typeof v === 'string' ? { html: v } : v;
@@ -66,6 +66,7 @@ story.scenes.forEach((sc, i) => {
   if (stamp) stamps.push({ ...span(stamp), rot: typeof stamp === "object" && stamp.rot != null ? stamp.rot : -7 });
   if (big) bigs.push(span(big));
   if (cta) ctas.push(span(cta));
+  if (panel) panels.push({ ...span(panel), cls: panel.cls || '' });
   if (cf) confetti.push(at(cf, sceneWord));
 });
 
@@ -89,7 +90,7 @@ while (i < words.length) {
 
 const tl = {
   duration, note: story.note || '', hero: story.hero, cars: story.cars, traffic: story.traffic || [],
-  words, captions, shots, tags, odo, confetti, price, stamps, bigs, ctas,
+  words, captions, shots, tags, odo, confetti, price, stamps, bigs, ctas, panels, props: story.props || [],
 };
 fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify(tl));
 console.log(`timeline: ${shots.length} shots, ${captions.length} captions, ${duration}s`);
