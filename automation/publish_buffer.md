@@ -12,7 +12,7 @@ Videos are NOT stored in the repo. Hosting = owner's Google Drive folder "Redlin
 3. **Share temporarily:** POST `https://www.googleapis.com/drive/v3/files/<id>/permissions` body `{"role":"reader","type":"anyone"}`.
 4. **Buffer** — `buffer_add_to_queue`: organizationId `6b1ee0cb7bc56bb7867819b9`, channelId `6b1ee194ce80d47a49a08fae`,
    method `schedule`, dynamic_properties `{attachment:"video", video:"https://drive.google.com/uc?export=download&id=<id>",
-   scheduling_type:"reminder", scheduled_at:"YYYY-MM-DDTHH:MM:00-05:00", text:<caption>}`.
+   scheduling_type:"direct", scheduled_at:"YYYY-MM-DDTHH:MM:00-05:00", text:<caption>}`.
    Check the response: `media.video.details.location` must be a buffer-media-uploads URL (Buffer copied the file).
 5. **Unshare:** DELETE `https://www.googleapis.com/drive/v3/files/<id>/permissions/anyoneWithLink`.
 6. Log in `data/published_videos.csv`; `send_later` reminders: stats ~48h later.
@@ -40,3 +40,10 @@ Slots (ET): lunch 12:30, evening 19:30; max 2/day. Buffer has no AI-label toggle
 - Метка синтетического контента YouTube: проверить, есть ли поле в Buffer. Если нет — напомнить владельцу
   при необходимости отметить в YouTube Studio. Обходить правила площадки нельзя.
 - Статистику YouTube владелец присылает скриншотами вместе с TikTok (YouTube Studio → Аналитика ролика).
+
+## Изменение 2026-12-13 (вечер): TikTok → автопубликация
+- Владелец: «верни автопубликацию, а потом я быстро буду редачить». TikTok теперь `scheduling_type:"direct"`.
+- Через ~7 мин после слота агент проверяет (buffer_new_sent_item), что пост вышел, и напоминает владельцу
+  включить метку AI-generated (и сменить обложку, если TikTok это позволяет).
+- Buffer через Zapier не умеет удалять/менять посты; старые посты удаляет владелец. После его правок
+  проверять очередь чтением `buffer_new_queue_item` (время постов может сдвигаться — сверять due_time).
