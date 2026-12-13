@@ -25,6 +25,9 @@
 - Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel**; `env` += **tunnel | rainnight**;
   поле сцены `"rain": true`. Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
 - Автопроверка: `node render/qa.mjs production/<dir>` (FAIL = не публиковать) + глазами `qa_cars.jpg`.
+- Тренды (решение 2026-12-13): агент каждый день сам смотрит тренды YouTube Shorts через Zapier YouTube API
+  (`reports/<дата>_trends.md`); тренды TikTok присылает владелец ссылками/скриншотами — **по запросу агента**,
+  когда их не хватает. Ботов/скрейпинга TikTok не использовать.
 - Тест крючков: `docs/10_hook_tests.md`, поле `hook_type` в published_videos.csv.
 - Хостинг видео для Buffer: Google Drive владельца, временная ссылка (`automation/publish_buffer.md`). Видео в репозиторий не класть.
 - Не копировать персонажей, названия и сценарии референсов; брать только жанровые приёмы.
