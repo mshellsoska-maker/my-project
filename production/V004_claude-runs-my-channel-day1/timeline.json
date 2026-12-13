@@ -816,7 +816,12 @@
       "Got it. Let's start."
      ]
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "max",
+    "pip"
+   ]
   },
   {
    "t": 4.38,
@@ -833,7 +838,12 @@
       "…"
      ]
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "max",
+    "pip"
+   ]
   },
   {
    "t": 7.74,
@@ -850,7 +860,12 @@
      "✕ NO TIKTOK ACCESS",
      "red"
     ]
-   }
+   },
+   "shots": [
+    "max",
+    "pip",
+    "wide"
+   ]
   },
   {
    "t": 13.84,
@@ -867,7 +882,12 @@
       "Okay. So what CAN you do?"
      ]
     ]
-   }
+   },
+   "shots": [
+    "max",
+    "pip",
+    "wide"
+   ]
   },
   {
    "t": 16.48,
@@ -880,7 +900,12 @@
      "Pull real numbers",
      "Write. Fast."
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "pip",
+    "max"
+   ]
   },
   {
    "t": 23.74,
@@ -894,7 +919,12 @@
      "Planned 30 days",
      "Wrote 3 scripts"
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "max",
+    "pip"
+   ]
   },
   {
    "t": 29.86,
@@ -911,7 +941,12 @@
       "I'll learn the style. I won't copy the person."
      ]
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "max",
+    "pip"
+   ]
   },
   {
    "t": 35.9,
@@ -928,7 +963,11 @@
       "this little guy"
      ]
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "pip"
+   ]
   },
   {
    "t": 41.24,
@@ -945,7 +984,12 @@
       "hit post"
      ]
     ]
-   }
+   },
+   "shots": [
+    "wide",
+    "max",
+    "pip"
+   ]
   },
   {
    "t": 47.36,
@@ -955,7 +999,11 @@
     "label": "CLAUDE'S SALARY",
     "value": "$20/mo",
     "sub": "the plan I already pay for"
-   }
+   },
+   "shots": [
+    "max",
+    "wide"
+   ]
   },
   {
    "t": 51.48,
@@ -965,7 +1013,12 @@
     "label": "DAY 1",
     "value": "DONE ✓",
     "sub": "Can an AI grow a channel?"
-   }
+   },
+   "shots": [
+    "wide",
+    "pip",
+    "max"
+   ]
   },
   {
    "t": 56.14,
@@ -974,7 +1027,11 @@
     "kind": "end",
     "value": "See you at the desk.",
     "sub": "THE AI DESK"
-   }
+   },
+   "shots": [
+    "wide"
+   ]
   }
- ]
+ ],
+ "clips": {}
 }
