@@ -154,7 +154,11 @@
    "shot": "side",
    "kind": "desert",
    "env": "deepnight",
-   "mph": 0
+   "mph": 0,
+   "sfx": {
+    "sfx": "screech",
+    "vol": 0.45
+   }
   },
   {
    "at": "No cars",
@@ -176,7 +180,11 @@
    "shot": "rear",
    "kind": "desert",
    "env": "deepnight",
-   "mph": 0
+   "mph": 0,
+   "sfx": {
+    "sfx": "riser",
+    "vol": 0.5
+   }
   },
   {
    "at": "A black S U V",
@@ -195,7 +203,11 @@
    "kind": "desert",
    "env": "deepnight",
    "mph": 0,
-   "r": 8
+   "r": 8,
+   "sfx": {
+    "sfx": "hit",
+    "vol": 0.8
+   }
   },
   {
    "at": "Coming fast",
@@ -215,6 +227,11 @@
     "cls": "count",
     "html": "10<small>SECONDS</small>",
     "at": "ten"
+   },
+   "sfx": {
+    "sfx": "hit",
+    "at": "ten",
+    "vol": 0.6
    }
   },
   {
@@ -237,5 +254,41 @@
    "env": "deepnight",
    "mph": 0
   }
- ]
+ ],
+ "pre": {
+  "t": 7.55,
+  "dur": 1.8,
+  "badge": "WHAT WOULD YOU DO?",
+  "text": "A SUITCASE OF {CASH} FELL ON THE ROAD",
+  "shot": {
+   "shot": "close",
+   "target": "suitcase",
+   "a0": 0.8,
+   "a1": 1.0,
+   "r": 7,
+   "h": 2.4,
+   "ly": 2.6
+  }
+ },
+ "sound": {
+  "bed": "bed_tense",
+  "bedVol": 0.2,
+  "cues": [
+   {
+    "sfx": "thud",
+    "t": 6.25,
+    "vol": 0.8
+   },
+   {
+    "sfx": "thud",
+    "t": 7.25,
+    "vol": 0.6
+   },
+   {
+    "sfx": "hit",
+    "t": 7.25,
+    "vol": 0.5
+   }
+  ]
+ }
 }

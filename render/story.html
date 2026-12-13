@@ -49,6 +49,12 @@
   #cap { position: absolute; left: 20px; right: 20px; top: 910px; text-align: center; font-size: 46px; font-weight: 900; line-height: 1.08;
     text-transform: uppercase; -webkit-text-stroke: 9px #05060c; paint-order: stroke fill; text-shadow: 0 5px 0 rgba(0,0,0,.4); }
   #cap b { color: var(--acc); font-weight: 900; }
+  #hook { position: absolute; left: 30px; right: 30px; top: 150px; text-align: center; opacity: 0; }
+  #hook .bd { display: inline-block; padding: 8px 18px; background: #ff3b4a; color: #fff; border: 4px solid #05060c; border-radius: 12px; font-size: 24px; font-weight: 900;
+    letter-spacing: 2px; box-shadow: 5px 6px 0 #05060c; transform: rotate(-3deg); margin-bottom: 22px; }
+  #hook .tx { font-size: 74px; font-weight: 900; line-height: 1.02; text-transform: uppercase; -webkit-text-stroke: 13px #05060c; paint-order: stroke fill;
+    text-shadow: 0 8px 0 rgba(0,0,0,.45); }
+  #hook .tx b { color: #ffd23f; font-weight: 900; }
 </style></head>
 <body style="--acc:#8CFF3F">
 <canvas id="gl" width="720" height="1280"></canvas>
@@ -65,6 +71,7 @@
   <div class="card" id="big"></div>
   <div class="card" id="cta"></div>
   <div id="cap"></div>
+  <div id="hook"></div>
   <div id="flash"></div>
 </div>
 <script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
@@ -368,8 +375,11 @@ const cards = TL.captions.map(c => ({ t: TL.words[c[0]].s, end: TL.words[c[1]].e
 
 // ---------------- frame
 let lastShot = null;
-window.renderAt = (t) => {
-  const si = SHOTS.findIndex(x => t >= x.t0 && t < x.t1); const S = SHOTS[si < 0 ? SHOTS.length - 1 : si]; const lt = t - S.t0, len = S.t1 - S.t0;
+window.renderAt = (tt) => {
+  const PRE = TL.pre; let t = tt; const inPre = !!(PRE && tt < PRE.dur);
+  if (PRE) t = inPre ? PRE.from + tt : tt - PRE.dur;
+  const si = SHOTS.findIndex(x => t >= x.t0 && t < x.t1); let S = SHOTS[si < 0 ? SHOTS.length - 1 : si];
+  if (inPre) S = { ...S, whip: 0, flash: 0, ...(PRE.shot || {}), t0: PRE.from, t1: PRE.from + PRE.dur }; const lt = t - S.t0, len = S.t1 - S.t0;
   setEnv(S.kind, S.env);
   const hero = CARS[S.car || TL.hero];
   const d = dist(t), carZ = -d, mph = speedAt(t);
@@ -467,7 +477,7 @@ window.renderAt = (t) => {
   speedLines(t, clamp((mph - 45) / 70, 0, 1) * (S.lines ?? 1), S.shot === 'side' || S.shot === 'sideLow' ? W * .5 : vx, S.shot === 'side' || S.shot === 'sideLow' ? H * .45 : vy);
   for (const c of (TL.confetti || [])) confetti(t - c);
   // flash on cut
-  $('flash').style.opacity = (S.flash ? .7 : .18) * (1 - eout(lt / .18));
+  $('flash').style.opacity = inPre ? 0 : (S.flash || (PRE && Math.abs(tt - PRE.dur) < .2) ? .7 : .18) * (1 - eout(lt / .18));
 
   // ---- UI overlays
   const tg = (TL.tags || []).filter(x => t >= x.t).pop();
@@ -482,6 +492,10 @@ window.renderAt = (t) => {
   ev('stamps', $('stamp'), e => $('stamp').innerHTML = e.html);
   ev('bigs', $('big'), e => $('big').innerHTML = e.html);
   ev('ctas', $('cta'), e => $('cta').innerHTML = e.html);
+  const hk = $('hook');
+  if (inPre) { hk.innerHTML = PRE.html; hk.style.opacity = 1; hk.style.transform = `scale(${1 + Math.sin(tt * 9) * .012})`;
+    for (const id of ['cap', 'tag', 'odo', 'price', 'panel', 'stamp', 'big', 'cta']) $(id).style.opacity = 0; return; }
+  hk.style.opacity = 0;
   // captions
   const c = cards.filter(x => t >= x.t).pop(); const cap = $('cap');
   if (c && t < c.end + .45) { cap.innerHTML = c.html; cap.style.opacity = 1; cap.style.transform = `scale(${.7 + .3 * back((t - c.t) / .16)})`; } else cap.style.opacity = 0;

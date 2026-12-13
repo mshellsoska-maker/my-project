@@ -1,47 +1,329 @@
 {
-  "id": "C002", "note": "FICTIONAL STORY",
-  "hero": "me",
-  "cars": {
-    "me": { "file": "datsun240z.glb", "len": 4.4, "tint": "#2457c9", "flip": true },
-    "stranger": { "file": "malibu82.glb", "len": 4.9 },
-    "chaser": { "file": "car_c7db.glb", "len": 4.7, "darken": 0.18, "beam": 2.6 }
+ "id": "C002",
+ "note": "FICTIONAL STORY",
+ "hero": "me",
+ "cars": {
+  "me": {
+   "file": "datsun240z.glb",
+   "len": 4.4,
+   "tint": "#2457c9",
+   "flip": true
   },
-  "props": [
-    { "type": "parked", "car": "stranger", "at_t": 14.0, "ahead": 2.5, "x": 5.7 },
-    { "type": "chaser", "car": "chaser", "t0": 25.9, "t1": 32.6, "gap0": 260, "gap1": 15 }
-  ],
-  "accent": ["signal", "nothing", "headlights", "fast", "stop", "go", "inside", "open", "running"],
-  "captions": [
-    { "say": "It's two a.m.", "show": "IT'S {2 A.M.}" },
-    { "say": "Forty miles", "show": "{40 MILES}" },
-    { "say": "The caller I D says:", "show": "CALLER ID SAYS" },
-    { "say": "\"Don't stop.\"", "show": "{\"DON'T STOP.\"}" },
-    { "say": "Comment \"stop\" or \"go\".", "show": "COMMENT {STOP} OR {GO}" },
-    { "say": "part two.", "show": "{PART 2}" }
-  ],
-  "scenes": [
-    { "shot": "aerial", "kind": "highway", "env": "deepnight", "mph": 55, "tag": { "place": "NOWHERE, NEVADA", "year": "2:00 AM" } },
-    { "at": "Empty highway", "shot": "chaseLow", "kind": "highway", "env": "deepnight", "mph": 55 },
-    { "at": "No signal", "shot": "side", "kind": "highway", "env": "deepnight", "mph": 55 },
-    { "at": "Forty miles", "shot": "aerial", "kind": "highway", "env": "deepnight", "mph": 55, "big": { "html": "40<small>MILES TO THE NEXT TOWN</small>", "until": "town" } },
-    { "at": "Then I see it", "shot": "pov", "kind": "highway", "env": "deepnight", "mph": 40 },
-    { "at": "A car on the shoulder", "shot": "chase", "kind": "highway", "env": "deepnight", "mph": 35 },
-    { "at": "Hazard lights", "shot": "close", "target": "stranger", "a0": 2.5, "a1": 2.1, "kind": "highway", "env": "deepnight", "mph": 25 },
-    { "at": "I slow down", "shot": "chaseLow", "kind": "highway", "env": "deepnight", "mph": 10 },
-    { "at": "The driver's door", "shot": "side", "target": "stranger", "kind": "highway", "env": "deepnight", "mph": 0 },
-    { "at": "The engine is still", "shot": "close", "target": "stranger", "a0": 0.4, "a1": 0.8, "kind": "highway", "env": "deepnight", "mph": 0 },
-    { "at": "Nobody inside", "shot": "orbit", "target": "stranger", "a0": 0.3, "a1": 1.5, "kind": "highway", "env": "deepnight", "mph": 0 },
-    { "at": "No footprints", "shot": "top", "target": "stranger", "kind": "highway", "env": "deepnight", "mph": 0 },
-    { "at": "On the passenger seat", "shot": "close", "target": "stranger", "a0": 1.3, "a1": 1.1, "kind": "highway", "env": "deepnight", "mph": 0,
-      "panel": { "cls": "phone", "html": "<div class='lab'>INCOMING CALL</div><div class='who'>UNKNOWN</div><div class='btns'><i style='background:#ff3b4a'></i><i style='background:#3bdc6b'></i></div>", "at": "phone" } },
-    { "at": "The caller I D", "shot": "close", "target": "stranger", "a0": 1.6, "a1": 1.75, "kind": "highway", "env": "deepnight", "mph": 0,
-      "panel": { "cls": "phone", "html": "<div class='lab'>INCOMING CALL</div><div class='who'>DON'T STOP</div><div class='btns'><i style='background:#ff3b4a'></i><i style='background:#3bdc6b'></i></div>", "at": "The caller", "until": "stop" } },
-    { "at": "Behind me", "shot": "rear", "kind": "highway", "env": "deepnight", "mph": 0, "flash": 1 },
-    { "at": "Far away", "shot": "rearLow", "kind": "highway", "env": "deepnight", "mph": 0 },
-    { "at": "Fast", "shot": "rear", "kind": "highway", "env": "deepnight", "mph": 0, "flash": 1 },
-    { "at": "They're not slowing", "shot": "rearLow", "kind": "highway", "env": "deepnight", "mph": 0, "flash": 1 },
-    { "at": "So", "shot": "aerial", "kind": "highway", "env": "deepnight", "mph": 0,
-      "panel": { "cls": "poll", "html": "<div class='q'>WOULD YOU STOP?</div><div class='o'><b>1</b>STOP &amp; CHECK</div><div class='o'><b>2</b>DRIVE AWAY</div>", "at": "Do you stop", "until": "two" } },
-    { "at": "Comment", "shot": "orbit", "a0": 3.6, "a1": 4.4, "kind": "highway", "env": "deepnight", "mph": 0 }
+  "stranger": {
+   "file": "malibu82.glb",
+   "len": 4.9
+  },
+  "chaser": {
+   "file": "car_c7db.glb",
+   "len": 4.7,
+   "darken": 0.18,
+   "beam": 2.6
+  }
+ },
+ "props": [
+  {
+   "type": "parked",
+   "car": "stranger",
+   "at_t": 14.0,
+   "ahead": 2.5,
+   "x": 5.7
+  },
+  {
+   "type": "chaser",
+   "car": "chaser",
+   "t0": 25.9,
+   "t1": 32.6,
+   "gap0": 260,
+   "gap1": 15
+  }
+ ],
+ "accent": [
+  "signal",
+  "nothing",
+  "headlights",
+  "fast",
+  "stop",
+  "go",
+  "inside",
+  "open",
+  "running"
+ ],
+ "captions": [
+  {
+   "say": "It's two a.m.",
+   "show": "IT'S {2 A.M.}"
+  },
+  {
+   "say": "Forty miles",
+   "show": "{40 MILES}"
+  },
+  {
+   "say": "The caller I D says:",
+   "show": "CALLER ID SAYS"
+  },
+  {
+   "say": "\"Don't stop.\"",
+   "show": "{\"DON'T STOP.\"}"
+  },
+  {
+   "say": "Comment \"stop\" or \"go\".",
+   "show": "COMMENT {STOP} OR {GO}"
+  },
+  {
+   "say": "part two.",
+   "show": "{PART 2}"
+  }
+ ],
+ "scenes": [
+  {
+   "shot": "aerial",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 55,
+   "tag": {
+    "place": "NOWHERE, NEVADA",
+    "year": "2:00 AM"
+   }
+  },
+  {
+   "at": "Empty highway",
+   "shot": "chaseLow",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 55
+  },
+  {
+   "at": "No signal",
+   "shot": "side",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 55
+  },
+  {
+   "at": "Forty miles",
+   "shot": "aerial",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 55,
+   "big": {
+    "html": "40<small>MILES TO THE NEXT TOWN</small>",
+    "until": "town"
+   }
+  },
+  {
+   "at": "Then I see it",
+   "shot": "pov",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 40
+  },
+  {
+   "at": "A car on the shoulder",
+   "shot": "chase",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 35
+  },
+  {
+   "at": "Hazard lights",
+   "shot": "close",
+   "target": "stranger",
+   "a0": 2.5,
+   "a1": 2.1,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 25,
+   "sfx": {
+    "sfx": "hazard_loop",
+    "vol": 0.5
+   }
+  },
+  {
+   "at": "I slow down",
+   "shot": "chaseLow",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 10
+  },
+  {
+   "at": "The driver's door",
+   "shot": "side",
+   "target": "stranger",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "sfx": {
+    "sfx": "hazard_loop",
+    "vol": 0.4
+   }
+  },
+  {
+   "at": "The engine is still",
+   "shot": "close",
+   "target": "stranger",
+   "a0": 0.4,
+   "a1": 0.8,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0
+  },
+  {
+   "at": "Nobody inside",
+   "shot": "orbit",
+   "target": "stranger",
+   "a0": 0.3,
+   "a1": 1.5,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0
+  },
+  {
+   "at": "No footprints",
+   "shot": "top",
+   "target": "stranger",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0
+  },
+  {
+   "at": "On the passenger seat",
+   "shot": "close",
+   "target": "stranger",
+   "a0": 1.3,
+   "a1": 1.1,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "panel": {
+    "cls": "phone",
+    "html": "<div class='lab'>INCOMING CALL</div><div class='who'>UNKNOWN</div><div class='btns'><i style='background:#ff3b4a'></i><i style='background:#3bdc6b'></i></div>",
+    "at": "phone"
+   },
+   "sfx": {
+    "sfx": "phone_ring",
+    "at": "phone",
+    "vol": 0.6
+   }
+  },
+  {
+   "at": "The caller I D",
+   "shot": "close",
+   "target": "stranger",
+   "a0": 1.6,
+   "a1": 1.75,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "panel": {
+    "cls": "phone",
+    "html": "<div class='lab'>INCOMING CALL</div><div class='who'>DON'T STOP</div><div class='btns'><i style='background:#ff3b4a'></i><i style='background:#3bdc6b'></i></div>",
+    "at": "The caller",
+    "until": "stop"
+   },
+   "sfx": {
+    "sfx": "phone_ring",
+    "vol": 0.45
+   }
+  },
+  {
+   "at": "Behind me",
+   "shot": "rear",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "flash": 1,
+   "sfx": {
+    "sfx": "riser",
+    "vol": 0.5
+   }
+  },
+  {
+   "at": "Far away",
+   "shot": "rearLow",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0
+  },
+  {
+   "at": "Fast",
+   "shot": "rear",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "flash": 1
+  },
+  {
+   "at": "They're not slowing",
+   "shot": "rearLow",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "flash": 1,
+   "sfx": [
+    {
+     "sfx": "pass_by",
+     "vol": 0.5
+    },
+    {
+     "sfx": "hit",
+     "vol": 0.7,
+     "off": 0.3
+    }
+   ]
+  },
+  {
+   "at": "So",
+   "shot": "aerial",
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0,
+   "panel": {
+    "cls": "poll",
+    "html": "<div class='q'>WOULD YOU STOP?</div><div class='o'><b>1</b>STOP &amp; CHECK</div><div class='o'><b>2</b>DRIVE AWAY</div>",
+    "at": "Do you stop",
+    "until": "two"
+   },
+   "sfx": {
+    "sfx": "hit",
+    "at": "Do you stop",
+    "vol": 0.6
+   }
+  },
+  {
+   "at": "Comment",
+   "shot": "orbit",
+   "a0": 3.6,
+   "a1": 4.4,
+   "kind": "highway",
+   "env": "deepnight",
+   "mph": 0
+  }
+ ],
+ "pre": {
+  "at": "Nobody inside",
+  "dur": 1.7,
+  "badge": "WOULD YOU STOP?",
+  "text": "ENGINE RUNNING. {NOBODY INSIDE.}",
+  "shot": {
+   "shot": "close",
+   "target": "stranger",
+   "a0": 2.75,
+   "a1": 2.5,
+   "r": 9,
+   "h": 1.0,
+   "ly": 2.2
+  },
+  "off": 0.29
+ },
+ "sound": {
+  "bed": "bed_tense",
+  "bedVol": 0.2,
+  "cues": [
+   {
+    "sfx": "hit",
+    "at": "Don't stop",
+    "vol": 0.8
+   }
   ]
+ }
 }
