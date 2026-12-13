@@ -1,0 +1,26 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>html,body{margin:0;width:1080px;height:1920px;background:#141a3a;overflow:hidden}</style></head><body>
+<canvas id="c" width="1080" height="1920"></canvas>
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+const names = new URLSearchParams(location.search).get('m').split(',');
+const r = new THREE.WebGLRenderer({ canvas: document.getElementById('c'), antialias: true }); r.setSize(1080, 1920, false);
+const fx = new OutlineEffect(r, { defaultThickness: 0.004, defaultColor: [0, 0, 0] });
+const grad = new THREE.DataTexture(new Uint8Array([60, 60, 60, 255, 150, 150, 150, 255, 255, 255, 255, 255]), 3, 1); grad.needsUpdate = true; grad.magFilter = grad.minFilter = THREE.NearestFilter;
+const loader = new GLTFLoader(); const models = [];
+for (const n of names) { const g = await loader.loadAsync(`/models_raw/${n}.glb`); const o = g.scene;
+  o.traverse(m => { if (m.isMesh) { const old = Array.isArray(m.material) ? m.material : [m.material];
+    const nm = old.map(x => new THREE.MeshToonMaterial({ color: x.color || 0xffffff, map: x.map || null, gradientMap: grad, transparent: x.transparent, opacity: x.opacity ?? 1 }));
+    m.material = nm.length === 1 ? nm[0] : nm; } });
+  const box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const s = 4.5 / Math.max(sz.x, sz.z); const wrap = new THREE.Group(); o.position.sub(c); wrap.add(o); wrap.scale.setScalar(s);
+  const b2 = new THREE.Box3().setFromObject(wrap); wrap.position.y = -b2.min.y; models.push({ n, wrap, long: sz.x > sz.z ? 'x' : 'z', sz }); }
+window.renderAt = (i) => { const scene = new THREE.Scene(); scene.background = new THREE.Color('#1b2350');
+  scene.add(new THREE.HemisphereLight('#aab8ff', '#302040', 1.6)); const d = new THREE.DirectionalLight('#ffe2b0', 2.6); d.position.set(4, 8, 5); scene.add(d);
+  const m = models[i]; scene.add(m.wrap); const ground = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshToonMaterial({ color: '#2a2c44', gradientMap: grad })); ground.rotation.x = -Math.PI / 2; scene.add(ground);
+  const cam = new THREE.PerspectiveCamera(40, 1080 / 1920, 0.1, 100); cam.position.set(6, 3, 6); cam.lookAt(0, 0.8, 0); fx.render(scene, cam); scene.remove(m.wrap);
+  document.title = m.n + ' ' + m.long + ' ' + m.sz.x.toFixed(2) + 'x' + m.sz.y.toFixed(2) + 'x' + m.sz.z.toFixed(2); };
+window.sceneReady = true;
+</script></body></html>
