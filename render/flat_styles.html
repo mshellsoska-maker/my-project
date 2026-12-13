@@ -1,0 +1,158 @@
+<!doctype html><html><head><meta charset="utf-8">
+<!-- Flat-2D design variants (A clean, B outline, C paper, D duotone). Open flat_styles.html?v=A ... D -->
+<style>
+@font-face { font-family: "Rub"; src: url(/node_modules/@fontsource/rubik/files/rubik-latin-900-normal.woff2) format("woff2"); font-weight: 900; }
+@font-face { font-family: "Rub"; src: url(/node_modules/@fontsource/rubik/files/rubik-latin-800-normal.woff2) format("woff2"); font-weight: 800; }
+@font-face { font-family: "Unb"; src: url(/node_modules/@fontsource/unbounded/files/unbounded-latin-900-normal.woff2) format("woff2"); font-weight: 900; }
+html, body { margin: 0; width: 720px; height: 1280px; overflow: hidden; background: #000; }
+#wrap { position: relative; width: 720px; height: 1280px; }
+svg { position: absolute; inset: 0; }
+.ov { position: absolute; left: 0; right: 0; text-align: center; }
+#badge { top: 70px; } #badge span { display: inline-block; }
+#cap { top: 1060px; padding: 0 30px; }
+#note { bottom: 46px; font: 800 15px Rub; letter-spacing: 3px; color: rgba(255,255,255,.7); }
+/* A clean */
+.A #badge span { padding: 10px 26px; background: #ffd23f; color: #141414; border-radius: 40px; font: 900 30px Rub; }
+.A #cap { font: 900 60px/1.05 Rub; color: #fff; -webkit-text-stroke: 11px #111; paint-order: stroke fill; }
+.A #cap b { color: #ffd23f; }
+/* B outline */
+.B #badge span { padding: 8px 22px; background: #ff3b3b; color: #fff; border: 5px solid #111; font: 900 30px Rub; transform: rotate(-3deg); box-shadow: 6px 6px 0 #111; }
+.B #cap { font: 900 64px/1.02 Rub; color: #fff; -webkit-text-stroke: 14px #111; paint-order: stroke fill; text-transform: uppercase; transform: rotate(-2deg); }
+.B #cap b { color: #4dff8f; }
+/* C paper */
+.C #badge span { padding: 10px 24px; background: #f3e9d2; color: #3b2f2f; font: 800 28px Rub; transform: rotate(2deg); box-shadow: 0 6px 14px rgba(0,0,0,.45); }
+.C #cap span { display: inline; padding: 6px 16px; background: #f3e9d2; color: #2b2323; font: 900 54px/1.5 Rub; box-decoration-break: clone; -webkit-box-decoration-break: clone; border-radius: 10px; }
+.C #cap b { color: #d1495b; }
+/* D duotone */
+.D #badge span { padding: 10px 24px; border: 4px solid #fca311; color: #fca311; border-radius: 6px; font: 900 22px Unb; letter-spacing: 2px; }
+.D #cap { font: 900 50px/1.1 Unb; color: #f5ebe0; text-transform: uppercase; -webkit-text-stroke: 9px #0b132b; paint-order: stroke fill; }
+.D #cap b { color: #fca311; }
+</style></head><body>
+<div id="wrap"><svg id="s" viewBox="0 0 720 1280" width="720" height="1280"></svg>
+<div class="ov" id="badge"><span>3 MILES TO THE BORDER</span></div>
+<div class="ov" id="cap"><span>Then he knocked <b>on the glass.</b></span></div>
+<div class="ov" id="note">FICTIONAL STORY</div></div>
+<script>
+const V = new URLSearchParams(location.search).get('v') || 'A';
+document.getElementById('wrap').className = V;
+const STY = {
+  A: { ol: 0, olc: '#111', eyes: 'big', shade: 0, grain: 0, drop: 0,
+       sky: ['#0d1330', '#27305e'], far: '#1c2247', ground: '#2a2546', road: '#1a1a24', dash: '#e9d9a6', moon: '#f6f1d5',
+       car: '#1fa39a', carDark: '#147a73', glass: '#9ad6e8', skin: '#f1c08f', skin2: '#c98d5e', hero: { top: '#f29e1f', cap: '#d7263d', hair: '#2b1d14' },
+       cop: { shirt: '#c9a86a', pants: '#4a3b28', hat: '#7a5b34', tie: '#3a2a18' }, beam: 'rgba(255,240,170,.35)' },
+  B: { ol: 6, olc: '#111', eyes: 'big', shade: 0, grain: 0, drop: 0,
+       sky: ['#3b1f7a', '#7a3fb8'], far: '#2b155c', ground: '#5a2e86', road: '#26203a', dash: '#ffe14d', moon: '#ffe14d',
+       car: '#00c2a8', carDark: '#008f7c', glass: '#bff3ff', skin: '#ffc59a', skin2: '#e08e5a', hero: { top: '#ff8a00', cap: '#ff2e4d', hair: '#1d1010' },
+       cop: { shirt: '#e0b663', pants: '#5b4022', hat: '#8a6233', tie: '#3a2a18' }, beam: 'rgba(255,240,120,.45)' },
+  C: { ol: 5, olc: '#f3e9d2', eyes: 'dot', shade: 1, grain: 1, drop: 1,
+       sky: ['#22223b', '#4a4e69'], far: '#3d3a56', ground: '#8d6e63', road: '#3e3a3a', dash: '#f3e9d2', moon: '#f3e9d2',
+       car: '#3a9188', carDark: '#2a6d66', glass: '#b8dedc', skin: '#e9b48a', skin2: '#c98a63', hero: { top: '#e9a23b', cap: '#c0392b', hair: '#3b2a20' },
+       cop: { shirt: '#c7ab7a', pants: '#5a4632', hat: '#80613f', tie: '#3a2a18' }, beam: 'rgba(255,236,190,.32)' },
+  D: { ol: 0, olc: '#0b132b', eyes: 'dot', shade: 1, grain: 0, drop: 0, duo: 1,
+       sky: ['#0b132b', '#1c2541'], far: '#14213d', ground: '#14213d', road: '#0b132b', dash: '#fca311', moon: '#f5ebe0',
+       car: '#fca311', carDark: '#c47d06', glass: '#3a506b', skin: '#f5ebe0', skin2: '#d9c7b5', hero: { top: '#3a506b', cap: '#fca311', hair: '#0b132b' },
+       cop: { shirt: '#5bc0be', pants: '#1c2541', hat: '#14213d', tie: '#0b132b' }, beam: 'rgba(252,163,17,.28)' },
+}[V];
+const S = STY;
+const st = (w = 1) => S.ol ? ` stroke="${S.olc}" stroke-width="${S.ol * w}" stroke-linejoin="round" stroke-linecap="round"` : '';
+let uid = 0;
+// two-tone shade: a darker copy of shape d clipped to its right part
+function shade(d, x0, w = 1) { if (!S.shade) return ''; const id = 'c' + (uid++);
+  return `<clipPath id="${id}"><rect x="${x0}" y="-2000" width="4000" height="4000"/></clipPath><path d="${d}" fill="#000" opacity="${.16 * w}" clip-path="url(#${id})"/>`; }
+
+function face(look = 0, mood = 'neutral') {
+  let g = '';
+  if (S.eyes === 'big') {
+    for (const sx of [-1, 1]) g += `<ellipse cx="${sx * 27}" cy="-505" rx="17" ry="20" fill="#fff"${st(.5)}/><circle cx="${sx * 27 + look * 7}" cy="-502" r="8" fill="#141414"/>`;
+  } else for (const sx of [-1, 1]) g += `<ellipse cx="${sx * 26 + look * 4}" cy="-503" rx="7" ry="10" fill="${S.duo ? '#0b132b' : '#2a1d1a'}"/><circle cx="${sx * 26 + look * 4 + 2}" cy="-507" r="2.5" fill="#fff"/>`;
+  const by = -533;
+  if (mood === 'worried') g += `<path d="M-42,${by} L-14,${by - 8} M14,${by - 8} L42,${by}" stroke="${S.hero.hair}" stroke-width="7" stroke-linecap="round"/>`;
+  else if (mood === 'stern') g += `<path d="M-44,${by - 8} L-12,${by + 2} M12,${by + 2} L44,${by - 8}" stroke="#2a1d14" stroke-width="8" stroke-linecap="round"/>`;
+  if (mood === 'worried') g += `<path d="M-14,-455 Q0,-463 14,-455" fill="none" stroke="#5a2a22" stroke-width="5" stroke-linecap="round"/>`;
+  else if (mood === 'stern') g += `<path d="M-16,-452 L16,-452" stroke="#5a2a22" stroke-width="5" stroke-linecap="round"/>`;
+  g += `<path d="M-6,-482 Q0,-474 6,-482" fill="none" stroke="${S.skin2}" stroke-width="4" stroke-linecap="round"/>`;
+  return g;
+}
+const headD = 'M-62,-470 Q-62,-580 0,-580 Q62,-580 62,-470 Q62,-430 30,-425 L-30,-425 Q-62,-430 -62,-470 Z';
+function head(look, mood) {
+  return `<circle cx="-62" cy="-490" r="13" fill="${S.skin}"${st(.6)}/><circle cx="62" cy="-490" r="13" fill="${S.skin}"${st(.6)}/>
+    <path d="${headD}" fill="${S.skin}"${st()}/>${shade(headD, 22, .8)}${face(look, mood)}`;
+}
+// hero: bust (used in car window). origin = bottom of neck area scaled by caller
+function heroBust(look) {
+  const H = S.hero, torso = 'M-105,-300 L-100,-380 Q-98,-420 -40,-425 L40,-425 Q98,-420 100,-380 L105,-300 Z';
+  return `<path d="${torso}" fill="${H.top}"${st()}/>${shade(torso, 30)}
+    <path d="M-30,-425 L0,-385 L30,-425" fill="${S.duo ? '#1c2541' : '#fff'}"${st(.6)}/>
+    <rect x="-20" y="-440" width="40" height="30" fill="${S.skin}"/>${head(look, 'worried')}
+    <path d="M-66,-505 Q-70,-592 0,-594 Q70,-592 66,-505 L-66,-505 Z" fill="${H.cap}"${st()}/>
+    <path d="M-66,-508 Q0,-528 66,-508 L102,-500 Q60,-486 -66,-500 Z" fill="${H.cap}"${st()} opacity=".95"/>
+    <path d="M-66,-503 Q0,-520 66,-503" fill="none" stroke="#000" stroke-opacity=".25" stroke-width="5"/>
+    <circle cx="0" cy="-590" r="7" fill="${H.cap}"${st(.6)}/>
+    <path d="M-62,-500 L-64,-470 L-54,-492 Z M62,-500 L64,-470 L54,-492 Z" fill="${H.hair}"/>`;
+}
+function trooper(look) {
+  const C = S.cop, torso = 'M-100,-215 L-104,-380 Q-104,-430 -45,-434 L45,-434 Q104,-430 104,-380 L100,-215 Z';
+  let g = `<rect x="-52" y="-225" width="44" height="225" rx="10" fill="${C.pants}"${st()}/><rect x="8" y="-225" width="44" height="225" rx="10" fill="${C.pants}"${st()}/>
+    <ellipse cx="-34" cy="-6" rx="34" ry="13" fill="#141414"/><ellipse cx="34" cy="-6" rx="34" ry="13" fill="#141414"/>
+    <rect x="102" y="-420" width="34" height="175" rx="16" fill="${C.shirt}"${st()}/><circle cx="119" cy="-238" r="19" fill="${S.skin}"${st(.7)}/>
+    <path d="${torso}" fill="${C.shirt}"${st()}/>${shade(torso, 35)}
+    <rect x="-102" y="-238" width="204" height="24" fill="#2a1d12"${st(.6)}/><rect x="-14" y="-238" width="28" height="24" fill="#c9a227"/>
+    <path d="M-10,-432 L10,-432 L14,-330 L0,-312 L-14,-330 Z" fill="${C.tie}"/>
+    <path d="M-48,-432 L-6,-400 L-24,-370 Z M48,-432 L6,-400 L24,-370 Z" fill="${C.shirt}" stroke="#000" stroke-opacity=".25" stroke-width="3"/>
+    <path d="M52,-372 l7,14 l15,2 l-11,10 l3,15 l-14,-7 l-14,7 l3,-15 l-11,-10 l15,-2 Z" fill="#e8c547"${st(.4)}/>
+    <rect x="-80" y="-372" width="40" height="34" rx="4" fill="none" stroke="#000" stroke-opacity=".22" stroke-width="4"/>
+    <!-- arm raised with flashlight toward the car -->
+    <path d="M-92,-420 L-190,-385 L-182,-352 L-88,-372 Z" fill="${C.shirt}"${st()}/>
+    <circle cx="-192" cy="-370" r="19" fill="${S.skin}"${st(.7)}/>
+    <rect x="-262" y="-384" width="66" height="24" rx="6" fill="#2b2b2b"${st(.6)}/><rect x="-270" y="-389" width="14" height="34" rx="4" fill="#d9d9d9"/>
+    <rect x="-20" y="-448" width="40" height="22" fill="${S.skin}"/>${head(look, 'stern')}
+    <path d="M-34,-468 Q-18,-478 0,-468 Q18,-478 34,-468 Q30,-452 14,-456 Q0,-460 -14,-456 Q-30,-452 -34,-468 Z" fill="#3b2516"/>
+    <ellipse cx="0" cy="-556" rx="104" ry="17" fill="${C.hat}"${st()}/>
+    <path d="M-52,-560 Q-50,-610 -26,-624 L0,-606 L26,-624 Q50,-610 52,-560 Z" fill="${C.hat}"${st()}/>
+    <rect x="-52" y="-576" width="104" height="12" fill="#2a1d12" opacity=".6"/>`;
+  return g;
+}
+function car() { // facing right, origin ground center
+  const body = 'M-262,-62 L-262,-120 Q-258,-152 -222,-156 L-140,-162 L-92,-236 Q-82,-248 -58,-248 L58,-248 Q86,-248 102,-226 L150,-166 L232,-156 Q264,-150 264,-116 L264,-62 Q264,-48 250,-48 L-248,-48 Q-262,-48 -262,-62 Z';
+  let g = `<ellipse cx="0" cy="-2" rx="290" ry="18" fill="#000" opacity=".35"/>
+    <path d="${body}" fill="${S.car}"${st()}/>${S.shade ? `<path d="M-262,-110 L264,-110 L264,-62 Q264,-48 250,-48 L-248,-48 Q-262,-48 -262,-62 Z" fill="#000" opacity=".16"/>` : ''}
+    <path d="M-78,-230 Q-72,-238 -58,-238 L-8,-238 L-8,-168 L-126,-168 Z" fill="${S.glass}"${st(.6)}/>
+    <path d="M6,-238 L54,-238 Q78,-238 92,-220 L132,-168 L6,-168 Z" fill="${S.glass}"${st(.6)}/>
+    <path d="M-240,-112 L250,-112" stroke="${S.carDark}" stroke-width="6"/>
+    <rect x="236" y="-140" width="24" height="16" rx="5" fill="#fff4b8"/><rect x="-262" y="-142" width="16" height="22" rx="4" fill="#ff3b3b"/>
+    <rect x="40" y="-150" width="30" height="8" rx="4" fill="${S.carDark}"/>`;
+  for (const wx of [-165, 170]) g += `<path d="M${wx - 72},-62 A72,72 0 0 1 ${wx + 72},-62 Z" fill="#11131a"/>
+    <circle cx="${wx}" cy="-56" r="52" fill="#1e1e24"${st()}/><circle cx="${wx}" cy="-56" r="28" fill="${S.duo ? '#f5ebe0' : '#b9bec9'}"/><circle cx="${wx}" cy="-56" r="9" fill="#555"/>`;
+  return g;
+}
+function bg() {
+  let g = `<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${S.sky[0]}"/><stop offset="1" stop-color="${S.sky[1]}"/></linearGradient>
+    <filter id="grain"><feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves="2" seed="3"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .4  0 0 0 0 .3  0 0 0 .55 0"/></filter>
+    <filter id="drop"><feDropShadow dx="0" dy="10" stdDeviation="8" flood-opacity=".45"/></filter></defs>
+    <rect width="720" height="1280" fill="url(#sky)"/>`;
+  for (let i = 0; i < 40; i++) { const x = (i * 137.5) % 720, y = (i * 71.3) % 560; g += `<circle cx="${x}" cy="${y}" r="${1 + (i % 3) * .8}" fill="#fff" opacity="${.35 + (i % 4) * .12}"/>`; }
+  g += `<circle cx="560" cy="230" r="58" fill="${S.moon}"${st(.6)}/>${S.duo ? `<circle cx="585" cy="215" r="52" fill="${S.sky[0]}"/>` : ''}
+    <path d="M0,760 L0,640 L70,640 L95,600 L190,600 L215,650 L330,655 L360,690 L470,690 L500,620 L600,620 L630,680 L720,680 L720,760 Z" fill="${S.far}"${st(.6)}/>
+    <rect x="0" y="760" width="720" height="140" fill="${S.ground}"/>
+    <rect x="0" y="880" width="720" height="400" fill="${S.road}"/>
+    <rect x="0" y="884" width="720" height="8" fill="${S.dash}" opacity=".5"/>`;
+  for (let x = -20; x < 720; x += 150) g += `<rect x="${x}" y="1180" width="90" height="12" rx="4" fill="${S.dash}"/>`;
+  // cactus
+  g += `<g fill="${S.duo ? '#1c2541' : '#2f6b4f'}"${st(.6)}><rect x="640" y="700" width="22" height="120" rx="11"/><rect x="620" y="730" width="14" height="50" rx="7"/><rect x="668" y="720" width="14" height="44" rx="7"/></g>`;
+  return g;
+}
+let svg = bg();
+// police glow
+svg += `<rect x="0" y="0" width="720" height="1280" fill="url(#pg)"/><defs><radialGradient id="pg" cx="1" cy=".62" r=".7"><stop offset="0" stop-color="#ff2a3d" stop-opacity=".55"/><stop offset="1" stop-color="#ff2a3d" stop-opacity="0"/></radialGradient>
+  <radialGradient id="pb" cx="0" cy=".62" r=".6"><stop offset="0" stop-color="#2f6bff" stop-opacity=".45"/><stop offset="1" stop-color="#2f6bff" stop-opacity="0"/></radialGradient></defs><rect width="720" height="1280" fill="url(#pb)"/>`;
+const D = S.drop ? ' filter="url(#drop)"' : '';
+// car faces left; hero in the front (driver) window
+svg += `<g transform="translate(430,1010) scale(-1.9,1.9)"${D}>${car()}</g>`;
+svg += `<defs><clipPath id="win"><path transform="translate(430,1010) scale(-1.9,1.9)" d="M6,-238 L54,-238 Q78,-238 92,-220 L132,-168 L6,-168 Z"/></clipPath></defs>`;
+svg += `<g clip-path="url(#win)"><g transform="translate(298,1022) scale(.8)">${heroBust(1)}</g></g>`;
+svg += `<path d="M336,772 L196,596 L262,700 L346,792 Z" fill="${S.beam}"/>`;
+svg += `<g transform="translate(598,1165) scale(1.0)"${D}>${trooper(-1)}</g>`;
+if (S.grain) svg += `<rect width="720" height="1280" filter="url(#grain)" opacity=".5"/>`;
+document.getElementById('s').innerHTML = svg;
+document.fonts.ready.then(() => { window.ready = true; });
+</script></body></html>
