@@ -50,3 +50,12 @@ Slots (ET): lunch 12:30, evening 19:30; max 2/day. Buffer has no AI-label toggle
 - Важно (проверено 2026-12-13): когда владелец удаляет посты в Buffer, время оставшихся постов может сдвигаться.
   Поэтому: при пересоздании — сначала владелец очищает очередь, агент читает очередь (должна быть пустой),
   потом ставит посты и ещё раз читает очередь, сверяя due_time и порядок частей.
+
+## Статистика YouTube — автоматически (подключено 2026-12-13)
+- Zapier app YouTube (YouTubeV4CLIAPI) подключён владельцем. Канал Rearview Tales: channel id `UCe2P4OzBKV6zVHj_ozAUnNA`,
+  handle `@rearviewtales-y3b`, uploads playlist `UUe2P4OzBKV6zVHj_ozAUnNA`.
+- Цифры по роликам: `youtube_find_video` (channel_id) / `video_in_playlist` → id роликов; статистика — `get_report`
+  (YouTube Analytics: views, likes, comments, averageViewDuration, averageViewPercentage; задержка данных 24–48 ч)
+  или raw-запрос `GET https://www.googleapis.com/youtube/v3/videos?part=statistics&id=...`.
+- TikTok: официального пути в Zapier нет (только рекламные приложения) → скриншоты TikTok Studio от владельца;
+  проверить, отдаёт ли Buffer (buffer_new_sent_item) статистику по отправленным TikTok-постам.
