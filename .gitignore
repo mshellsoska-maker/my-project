@@ -1,2 +1,6 @@
 __pycache__/
 *.pyc
+studio/engine/node_modules/
+studio/projects/*/build/*.mp4
+studio/projects/*/build/*.wav
+studio/engine/sfx_lib/

@@ -1,0 +1,42 @@
+{
+  "language": "ru",
+  "schedule": {"daily_research": "09:00 America/New_York"},
+  "code_branch": "claude/cool-fermi-7lxscp",
+  "notion": {
+    "hub_page": "https://app.notion.com/p/435d0dfbe32e81649168cff5d9a0f548",
+    "scripts_data_source": "collection://435d0dfb-e32e-8177-93d0-000bab5991b1"
+  },
+  "zapier": {
+    "youtube_selected_api": "YouTubeV4CLIAPI",
+    "buffer_selected_api": "BufferCLIAPI",
+    "buffer_organization_id": "6b1ee0cb7bc56bb7867819b9",
+    "buffer_channels": {"youtube": "6b1f0119ce80d47a49a2d0e6", "tiktok": "6b1ee194ce80d47a49a08fae", "instagram": null},
+    "telegram_bot": "@airulin_bot",
+    "telegram_chat_id": null
+  },
+  "elevenlabs": {
+    "tts_model": "eleven_v4",
+    "default_voice": {"id": "LlfRWlOnd3NaQBSoUtnl", "name": "Alexey - Deep Russian Storyteller"},
+    "alt_voices": {
+      "female_warm": {"id": "3FmQ8HQGESvn148PsqrW", "name": "Julianna Evergreen - Warm & Husky"},
+      "male_calm": {"id": "vpZPTtZ8M7lCRhLvDsA3", "name": "Alex Bell - Warm and Calm Narrator"},
+      "female_lively": {"id": "f2EQNLHF7rLwSqoOy0ZY", "name": "Klara - Lively & Expressive"}
+    },
+    "measured_cost": "eleven_v4 ≈ 0.5 credits/char with MCP discount (69 chars = 34.5 credits = $0.0063)"
+  },
+  "budget": {
+    "status": "PROPOSED — awaiting owner confirmation",
+    "monthly_usd_cap_beyond_subscriptions": 30,
+    "per_video_usd_cap": 1.5,
+    "paid_video_generation": "disabled unless owner approves",
+    "elevenlabs_min_credits_reserve": 20000
+  },
+  "publishing": {
+    "platforms": ["youtube", "tiktok"],
+    "ai_disclosure": true,
+    "max_posts_per_day_per_platform": 2,
+    "dedupe_key": "script_id",
+    "public_media_hosting": "TO VERIFY: ElevenLabs signed URL; fallback public GitHub repo created by owner"
+  },
+  "qc_threshold": 90
+}

@@ -1,0 +1,4 @@
+{"id":"_demo","fps":30,"duration":6.0,"keywords":["десять","жизни","маме"],
+ "audio":{"vo":"assets/vo.mp3","vo_offset":0.4,
+   "sfx":[{"t":0.0,"name":"impact","gain":-10},{"t":0.35,"name":"heartbeat","gain":-9},{"t":1.25,"name":"click","gain":-4},{"t":2.3,"name":"tick","gain":-8},{"t":2.6,"name":"tick","gain":-8},{"t":2.9,"name":"tick","gain":-8},{"t":4.3,"name":"riser","gain":-14},{"t":5.3,"name":"whoosh","gain":-10}],
+   "music":{"chords":["Am","F","C","E"],"bar":3.0,"gain":-17}}}
