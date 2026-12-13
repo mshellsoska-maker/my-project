@@ -4,3 +4,4 @@ node_modules/
 *.mp4
 render/models_raw/
 render/prod
+media/
