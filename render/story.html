@@ -9,6 +9,10 @@
   #fx { pointer-events: none; }
   #ui { position: absolute; inset: 0; pointer-events: none; color: #fff; }
   .vig { position: absolute; inset: 0; background: radial-gradient(ellipse at 50% 50%, rgba(0,0,0,0) 58%, rgba(0,0,0,.5) 100%); }
+  #lookfx { position: absolute; inset: 0; pointer-events: none; }
+  body[data-look=comic] #lookfx { background-image: radial-gradient(rgba(0,0,0,.45) 1.6px, transparent 2.1px); background-size: 8px 8px; mix-blend-mode: multiply; opacity: .75; }
+  body[data-look=clay] #lookfx { background: radial-gradient(ellipse at 50% 45%, rgba(255,226,196,.14) 0%, rgba(255,200,160,0) 60%, rgba(70,40,30,.25) 100%); }
+  body[data-look=neon] #lookfx { background-image: repeating-linear-gradient(0deg, rgba(0,0,0,.18) 0 1px, transparent 1px 3px), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.5'/></svg>"); mix-blend-mode: overlay; opacity: .5; }
   #flash { position: absolute; inset: 0; background: #fff; opacity: 0; }
   #tag { position: absolute; top: 92px; left: 40px; right: 40px; height: 40px; }
   #tag .pl { position: absolute; left: 0; top: 0; display: flex; align-items: center; height: 36px; padding: 0 14px 0 10px; background: rgba(8,10,20,.82);
@@ -61,6 +65,7 @@
 <canvas id="fx" width="720" height="1280"></canvas>
 <div id="ui">
   <div class="vig"></div>
+  <div id="lookfx"></div>
   <div id="police"></div>
   <div id="tag"><div class="pl"><i></i><span id="tpl"></span></div><div class="yr" id="tyr"></div></div>
   <div class="card" id="odo"><div class="digits" id="odd"></div><div class="lab" id="odl">MILES</div></div>
@@ -82,6 +87,18 @@ import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
 
 const TL = await (await fetch('/' + new URLSearchParams(location.search).get('tl'))).json();
 const W = 720, H = 1280;
+// ---------------- LOOK (visual style preset): ?look=<name> overrides TL.look; default 'toon'
+const LOOKS = {
+  // grad = toon shading steps; ow/oc = car outline width/color; lx = light multiplier; filter = canvas grade; overlay via CSS
+  toon:  { grad: [70, 160, 255], ow: .0045, oc: [.02, .02, .05], lx: 1, filter: '' },
+  comic: { grad: [55, 255], ow: .012, oc: [0, 0, 0], lx: 1.35, filter: 'saturate(1.55) contrast(1.12) brightness(1.12)' },
+  clay:  { grad: [150, 185, 215, 240, 255], ow: .0012, oc: [.25, .18, .16], lx: 1.9, filter: 'saturate(1.15) brightness(1.18) contrast(.86)', tone: true },
+  neon:  { grad: [20, 70, 255], ow: .007, oc: [0, .95, 1], lx: .8, filter: 'saturate(1.7) contrast(1.22)' },
+};
+const LOOKNAME = new URLSearchParams(location.search).get('look') || TL.look || 'toon';
+const LOOK = LOOKS[LOOKNAME] || LOOKS.toon;
+document.body.dataset.look = LOOKNAME;
+if (LOOK.filter) for (const c of document.querySelectorAll('canvas')) c.style.filter = LOOK.filter;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 const ease = x => { x = clamp(x, 0, 1); return x < .5 ? 4 * x * x * x : 1 - Math.pow(-2 * x + 2, 3) / 2; };
 const eout = x => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
@@ -92,8 +109,9 @@ const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s
 // ---------------- renderer, toon gradient, outline
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true });
 renderer.setSize(W, H, false);
+if (LOOK.tone) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; }
 const outline = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultColor: [0.02, 0.02, 0.05] });
-const grad = new THREE.DataTexture(new Uint8Array([70, 70, 70, 255, 160, 160, 160, 255, 255, 255, 255, 255]), 3, 1);
+const grad = new THREE.DataTexture(new Uint8Array(LOOK.grad.flatMap(v => [v, v, v, 255])), LOOK.grad.length, 1);
 grad.needsUpdate = true; grad.magFilter = grad.minFilter = THREE.NearestFilter;
 const toon = (color, extra = {}) => new THREE.MeshToonMaterial({ color, gradientMap: grad, ...extra });
 const flat = (color, extra = {}) => { const m = new THREE.MeshBasicMaterial({ color, ...extra }); m.userData.outlineParameters = { visible: false }; return m; };
@@ -274,7 +292,7 @@ function setEnv(kind, envName) {
   const E = ENV[envName];
   skyMat.uniforms.top.value.set(E.top); skyMat.uniforms.mid.value.set(E.mid); skyMat.uniforms.bot.value.set(E.bot); skyMat.uniforms.stars.value = E.stars;
   scene.fog = new THREE.Fog(E.fog, E.fogN, E.fogF);
-  hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2]; sun.color.set(E.sun[0]); sun.intensity = E.sun[1];
+  hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2] * (LOOK.lx || 1); sun.color.set(E.sun[0]); sun.intensity = E.sun[1] * (LOOK.lx || 1);
   moon.visible = E.moon; sunDisc.visible = E.sunDisc;
 }
 function updateChunks(carZ) {
@@ -295,6 +313,7 @@ async function loadCar(file, len, recolor) {
       if (recolor) c = recolor(c, x) || c;
       const nm = new THREE.MeshToonMaterial({ color: c, map: recolor && recolor.noMap ? null : (x.map || null), gradientMap: grad, transparent: !!x.transparent, opacity: x.opacity ?? 1 });
       if (x.emissive && x.emissive.getHSL({}).l > .1) { nm.emissive = x.emissive.clone(); }
+      nm.userData.outlineParameters = { thickness: LOOK.ow, color: LOOK.oc };
       return nm; });
     m.material = arr.length === 1 ? arr[0] : arr; });
   const box = new THREE.Box3().setFromObject(o), sz = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
