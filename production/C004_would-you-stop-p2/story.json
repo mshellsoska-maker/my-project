@@ -1,0 +1,334 @@
+{
+ "id": "C004",
+ "note": "FICTIONAL STORY",
+ "hero": "me",
+ "cars": {
+  "me": {
+   "file": "datsun240z.glb",
+   "len": 4.4,
+   "tint": "#2457c9",
+   "flip": true
+  },
+  "chaser": {
+   "file": "car_c7db.glb",
+   "len": 4.7,
+   "darken": 0.18,
+   "beam": 1.8
+  },
+  "cop1": {
+   "file": "police_9166b1.glb",
+   "len": 4.9,
+   "siren": true
+  },
+  "cop2": {
+   "file": "police_9166b1.glb",
+   "len": 4.9,
+   "siren": true
+  }
+ },
+ "props": [
+  {
+   "type": "chaser",
+   "car": "chaser",
+   "t0": 0,
+   "t1": 2.5,
+   "gap0": 30,
+   "gap1": 18,
+   "leave_t": 16.6
+  },
+  {
+   "type": "parked",
+   "car": "cop1",
+   "at_t": 17,
+   "ahead": 9,
+   "x": 0.4,
+   "yaw": 1.25,
+   "heads": true,
+   "hazards": false
+  },
+  {
+   "type": "parked",
+   "car": "cop2",
+   "at_t": 17,
+   "ahead": 10.5,
+   "x": 4.4,
+   "yaw": -1.2,
+   "heads": true,
+   "hazards": false
+  }
+ ],
+ "accent": [
+  "stop",
+  "headlights",
+  "plates",
+  "lights",
+  "roadblock",
+  "dark",
+  "everything",
+  "third",
+  "never",
+  "stopped"
+ ],
+ "captions": [
+  {
+   "say": "Eighty.",
+   "show": "{80}"
+  },
+  {
+   "say": "Ninety.",
+   "show": "{90}"
+  },
+  {
+   "say": "red and blue.",
+   "show": "{RED} AND {BLUE}"
+  },
+  {
+   "say": "\"Third one this week,\"",
+   "show": "\"{THIRD} ONE THIS WEEK\""
+  }
+ ],
+ "pre": {
+  "at": "red and blue",
+  "dur": 1.7,
+  "badge": "PART 2",
+  "text": "THE POLICE {ALREADY KNEW}",
+  "shot": {
+   "shot": "close",
+   "target": "cop1",
+   "a0": 2.75,
+   "a1": 2.55,
+   "r": 11,
+   "h": 1.3,
+   "ly": 2.4
+  }
+ },
+ "sound": {
+  "bed": "bed_tense",
+  "bedVol": 0.2,
+  "cues": [
+   {
+    "sfx": "siren_loop",
+    "at": "red and blue",
+    "vol": 0.5
+   },
+   {
+    "sfx": "siren_loop",
+    "at": "brakes",
+    "off": 1.2,
+    "vol": 0.4
+   },
+   {
+    "sfx": "siren_loop",
+    "at": "tell him",
+    "vol": 0.35
+   },
+   {
+    "sfx": "siren_loop",
+    "at": "\"Different",
+    "vol": 0.3
+   },
+   {
+    "sfx": "hit",
+    "at": "never",
+    "vol": 0.8
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "shot": "aerial",
+   "mph": 85,
+   "kind": "highway",
+   "env": "deepnight",
+   "tag": {
+    "place": "NOWHERE, NEVADA",
+    "year": "2:04 AM"
+   }
+  },
+  {
+   "at": "I floor it",
+   "shot": "chaseLow",
+   "mph": 90,
+   "kind": "highway",
+   "env": "deepnight",
+   "sfx": {
+    "sfx": "pass_by",
+    "vol": 0.5
+   }
+  },
+  {
+   "at": "The headlights stay",
+   "shot": "rearLow",
+   "mph": 90,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "No plates",
+   "shot": "close",
+   "target": "chaser",
+   "a0": 2.3,
+   "a1": 2.1,
+   "r": 10,
+   "mph": 90,
+   "kind": "highway",
+   "env": "deepnight",
+   "h": 1.6
+  },
+  {
+   "at": "Just lights",
+   "shot": "orbit",
+   "mph": 90,
+   "kind": "highway",
+   "env": "deepnight",
+   "target": "hero",
+   "a0": 0.25,
+   "a1": 0.55,
+   "r": 16,
+   "h": 4
+  },
+  {
+   "at": "Then, up ahead",
+   "shot": "pov",
+   "mph": 70,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "red and blue",
+   "shot": "close",
+   "target": "cop1",
+   "a0": 2.9,
+   "a1": 2.6,
+   "r": 12,
+   "h": 1.6,
+   "ly": 1.2,
+   "mph": 35,
+   "kind": "highway",
+   "env": "deepnight",
+   "flash": 1
+  },
+  {
+   "at": "A roadblock",
+   "shot": "aerial",
+   "mph": 15,
+   "kind": "highway",
+   "env": "deepnight",
+   "stamp": "ROADBLOCK"
+  },
+  {
+   "at": "The car behind me",
+   "shot": "rearLow",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight",
+   "sfx": {
+    "sfx": "screech",
+    "at": "brakes",
+    "vol": 0.6
+   }
+  },
+  {
+   "at": "spins around",
+   "shot": "orbit",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight",
+   "target": "chaser",
+   "a0": 1.2,
+   "a1": 1.9,
+   "r": 12,
+   "h": 3
+  },
+  {
+   "at": "A trooper walks",
+   "shot": "side",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "I tell him",
+   "shot": "close",
+   "a0": 0.9,
+   "a1": 1.2,
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "The empty car",
+   "shot": "close",
+   "target": "cop2",
+   "a0": 2.2,
+   "a1": 2.0,
+   "r": 8,
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "He doesn't even",
+   "shot": "orbit",
+   "target": "cop1",
+   "a0": 2.4,
+   "a1": 3.0,
+   "r": 10,
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "\"Third one",
+   "shot": "close",
+   "target": "cop1",
+   "a0": 3.2,
+   "a1": 3.0,
+   "r": 9,
+   "h": 1.2,
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight",
+   "big": {
+    "html": "3RD<small>THIS WEEK</small>",
+    "until": "says"
+   }
+  },
+  {
+   "at": "\"Different highway",
+   "shot": "aerial",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "He looks back",
+   "shot": "rear",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight"
+  },
+  {
+   "at": "\"The ones who stop",
+   "shot": "rearLow",
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight",
+   "flash": 1
+  },
+  {
+   "at": "So... would you",
+   "shot": "orbit",
+   "a0": 3.6,
+   "a1": 4.4,
+   "mph": 0,
+   "kind": "highway",
+   "env": "deepnight",
+   "panel": {
+    "cls": "poll",
+    "html": "<div class='q'>WOULD YOU<br>HAVE STOPPED?</div><div class='o'><b>1</b>YES</div><div class='o'><b>2</b>NO WAY</div>",
+    "at": "would you"
+   }
+  }
+ ]
+}

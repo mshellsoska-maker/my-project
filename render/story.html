@@ -333,6 +333,25 @@ if (truckP) {
   for (let i = 0; i < 90; i++) { const b = new THREE.Mesh(new THREE.PlaneGeometry(.62, .27), billMat); scene.add(b); bills.push(b); }
 }
 
+// ---------------- prop: gas station (canopy, pumps, glowing sign)
+const stationP = PROPS.find(p => p.type === 'station'); let station = null;
+if (stationP) {
+  station = new THREE.Group();
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(11, .7, 8), toon('#eef0f4')); roof.position.y = 5; station.add(roof);
+  const band = new THREE.Mesh(new THREE.BoxGeometry(11.2, .35, 8.2), toon('#d8262f')); band.position.y = 4.75; station.add(band);
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(10.4, 7.4), new THREE.MeshBasicMaterial({ color: '#fff8e6' })); under.rotation.x = Math.PI / 2; under.position.y = 4.6; station.add(under);
+  for (const [x, z] of [[-4.5, -3.2], [4.5, -3.2], [-4.5, 3.2], [4.5, 3.2]]) { const c = new THREE.Mesh(new THREE.BoxGeometry(.45, 4.6, .45), toon('#cfd3dc')); c.position.set(x, 2.3, z); station.add(c); }
+  for (const z of [-1.8, 1.8]) { const isl = new THREE.Mesh(new THREE.BoxGeometry(1.2, .25, 2.6), toon('#9aa0ad')); isl.position.set(1.2, .12, z); station.add(isl);
+    const pump = new THREE.Mesh(new THREE.BoxGeometry(.8, 1.6, .6), toon('#d8262f')); pump.position.set(1.2, 1.05, z); station.add(pump);
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(.5, .35), new THREE.MeshBasicMaterial({ color: '#9fe8ff' })); scr.position.set(.79, 1.4, z); scr.rotation.y = -Math.PI / 2; station.add(scr); }
+  const slab = new THREE.Mesh(new THREE.PlaneGeometry(16, 14), toon('#4a4f5c')); slab.rotation.x = -Math.PI / 2; slab.position.set(0, .03, 0); station.add(slab);
+  const pole = new THREE.Mesh(new THREE.BoxGeometry(.4, 7, .4), toon('#cfd3dc')); pole.position.set(6.5, 3.5, -6); station.add(pole);
+  const sign = new THREE.Mesh(new THREE.BoxGeometry(.4, 2.2, 3), new THREE.MeshBasicMaterial({ color: '#ffcf3a' })); sign.position.set(6.5, 7.6, -6); station.add(sign);
+  station.userData.glows = [[-3, -2], [3, -2], [-3, 2], [3, 2]].map(([x, z]) => { const g = glow('#fff1cc', 7, .55); g.position.set(x, 4.2, z); station.add(g); return g; });
+  const sg = glow('#ffcf3a', 6, .5); sg.position.set(6.5, 7.6, -6); station.add(sg);
+  scene.add(station);
+}
+
 // ---------------- motion: distance travelled by hero car (integrated speed)
 const SHOTS = TL.shots;
 const speedAt = t => { const s = SHOTS.find(x => t >= x.t0 && t < x.t1) || SHOTS[SHOTS.length - 1]; return (s.mph ?? 60); };
@@ -409,15 +428,20 @@ window.renderAt = (tt) => {
     c.position.set(u.lane, 0, z); c.visible = (S.traffic ?? true) && j % dens === 0 && Math.abs(z - carZ) < 260 && !(Math.abs(z - carZ) < 6 && Math.abs(u.lane - hero.position.x) < 2.5);
     u.ls.forEach(s => s.material.opacity = night || S.env === 'snownight' ? .9 : u.onc ? .25 : .45); });
   // props
-  const TGT = { hero: hero.position };
+  const TGT = { hero: hero.position }; let sirenSeen = false;
   for (const p of PROPS) {
-    if (p.type === 'parked' && CARS[p.car]) { const c = CARS[p.car]; c.visible = true; c.position.set(p.x ?? 5.6, 0, -dist(p.at_t) - (p.ahead ?? 2)); c.rotation.set(0, p.yaw ?? .06, 0);
+    if (p.type === 'parked' && CARS[p.car] && !(p.t0 != null && t < p.t0) && !(p.t1 != null && t > p.t1)) { const c = CARS[p.car]; c.visible = true;
+      if (c.userData.siren) { c.userData.siren[0].material.opacity = ph ? 1 : .15; c.userData.siren[1].material.opacity = ph ? .15 : 1; sirenSeen = true; } c.position.set(p.x ?? 5.6, 0, -dist(p.at_t) - (p.ahead ?? 2)); c.rotation.set(0, p.yaw ?? .06, 0);
       c.userData.hazards.forEach(s => s.material.opacity = p.hazards === false ? 0 : (blink ? 1 : 0)); c.userData.tails.forEach(s => s.material.opacity = .25);
       c.userData.heads.forEach(s => s.material.opacity = p.heads ? .9 : 0); TGT[p.car] = c.position; }
     if (p.type === 'chaser' && CARS[p.car] && t >= p.t0) { const c = CARS[p.car]; c.visible = true; const u = ease((t - p.t0) / (p.t1 - p.t0));
       c.position.set(p.x ?? hero.position.x, 0, carZ + lerp(p.gap0, p.gap1, u)); c.rotation.set(0, 0, 0);
-      c.userData.heads.forEach(s => s.material.opacity = 1); c.userData.headPool.material.opacity = .5; TGT[p.car] = c.position; }
+      c.userData.heads.forEach(s => s.material.opacity = 1); c.userData.headPool.material.opacity = .5; TGT[p.car] = c.position;
+      if (p.leave_t != null && t > p.leave_t) { const lu = t - p.leave_t; c.rotation.y = Math.PI * eout(Math.min(1, lu / .8)); c.position.z += Math.max(0, lu - .5) ** 2 * 9;
+        c.position.x += Math.sin(Math.min(1, lu / .8) * Math.PI) * 1.2; if (lu > .4) { c.userData.heads.forEach(s => s.material.opacity = 0); c.userData.headPool.material.opacity = 0; c.userData.tails.forEach(s => s.material.opacity = .9); } } }
+    if (p.type === 'station' && station) { station.position.set(p.x ?? 9, 0, -dist(p.at_t) - (p.ahead ?? 0)); TGT.station = station.position; }
   }
+  if (sirenSeen && S.wash !== false) { pw.style.opacity = .45; pw.style.background = `linear-gradient(90deg, ${ph ? 'rgba(255,35,56,.5)' : 'rgba(0,0,0,0)'} 0%, rgba(0,0,0,0) 30%, rgba(0,0,0,0) 70%, ${ph ? 'rgba(0,0,0,0)' : 'rgba(47,107,255,.5)'} 100%)`; }
   if (truck) { const P0 = truckP, landZ = -dist(P0.stop_t) - (P0.land_ahead ?? 7), v = P0.v ?? 22, td = t - P0.drop_t;
     const rearZ = td <= 0 ? landZ + v * -td : landZ - v * td - .5 * (P0.acc ?? 6) * td * td;
     truck.position.set(P0.x ?? 1.7, Math.sin(t * 13) * .02, rearZ - 3.6); truck.userData.tails.forEach(s => s.material.opacity = .9); TGT.truck = truck.position;
