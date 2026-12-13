@@ -13,7 +13,8 @@
       "file": "car_c7db.glb",
       "len": 4.7,
       "darken": 0.18,
-      "beam": 1.8
+      "beam": 1.8,
+      "flip": true
     },
     "cop1": {
       "file": "police_9166b1.glb",

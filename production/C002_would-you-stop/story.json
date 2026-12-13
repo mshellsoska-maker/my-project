@@ -17,7 +17,8 @@
       "file": "car_c7db.glb",
       "len": 4.7,
       "darken": 0.18,
-      "beam": 2.6
+      "beam": 2.6,
+      "flip": true
     }
   },
   "props": [
