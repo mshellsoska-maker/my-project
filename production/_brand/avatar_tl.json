@@ -1,0 +1,46 @@
+{
+ "duration": 12,
+ "hero": "me",
+ "cars": {
+  "me": {
+   "file": "datsun240z.glb",
+   "len": 4.4,
+   "tint": "#e0262f",
+   "flip": true
+  },
+  "police": {
+   "file": "police_9166b1.glb",
+   "len": 4.9,
+   "siren": true
+  }
+ },
+ "traffic": [],
+ "words": [],
+ "captions": [],
+ "shots": [
+  {
+   "t0": 0,
+   "t1": 12,
+   "mph": 0,
+   "shot": "close",
+   "a0": 2.65,
+   "a1": 2.65,
+   "r": 12,
+   "h": 1.1,
+   "ly": 0.6,
+   "env": "night",
+   "kind": "city",
+   "police": true,
+   "gap": 8
+  }
+ ],
+ "tags": [],
+ "odo": [],
+ "confetti": [],
+ "price": [],
+ "stamps": [],
+ "bigs": [],
+ "ctas": [],
+ "panels": [],
+ "props": []
+}
