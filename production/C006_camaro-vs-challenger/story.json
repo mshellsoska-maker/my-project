@@ -1,0 +1,464 @@
+{
+ "id": "C006",
+ "note": "",
+ "hero": "camaro",
+ "hudAlways": true,
+ "cars": {
+  "camaro": {
+   "file": "camaro_ss16.glb",
+   "len": 4.78,
+   "flip": true
+  },
+  "chal": {
+   "file": "challenger_srt.glb",
+   "len": 5.02,
+   "flip": true
+  }
+ },
+ "traffic": [],
+ "accent": [
+  "camaro",
+  "challenger",
+  "hemi",
+  "v8"
+ ],
+ "pre": {
+  "at": "Quarter mile",
+  "off": 0.4,
+  "hook": true,
+  "pad": 0.45,
+  "accent": [
+   "older",
+   "heavier",
+   "won"
+  ],
+  "shot": {
+   "shot": "profile",
+   "mph": 95,
+   "kind": "street",
+   "env": "night",
+   "lz": 0.6
+  }
+ },
+ "props": [
+  {
+   "type": "chaser",
+   "car": "chal",
+   "t0At": "Imagine",
+   "end": 3.8,
+   "x": -1.9,
+   "gap0": -2.6,
+   "gap1": -2.2,
+   "t1": 3.8
+  },
+  {
+   "type": "chaser",
+   "car": "chal",
+   "t0At": "On paper",
+   "end": 40.8,
+   "x": -1.9,
+   "gap0": -0.6,
+   "gap1": 4.5,
+   "t1": 40.8
+  },
+  {
+   "type": "chaser",
+   "car": "chal",
+   "t0At": "So, which key",
+   "end": 80,
+   "x": -1.9,
+   "gap0": -2.4,
+   "gap1": -2.0,
+   "t1": 80
+  }
+ ],
+ "sound": {
+  "bedFile": "audio/music.mp3",
+  "bedVol": 0.5,
+  "amb": true,
+  "whoosh": true,
+  "cues": [
+   {
+    "sfx": "pass_by",
+    "at": "Quarter mile",
+    "vol": 0.6
+   },
+   {
+    "sfx": "hit",
+    "at": "But then",
+    "vol": 0.7
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "at": "Imagine",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 18,
+   "whip": 0.3,
+   "hud": {
+    "chip": "THE CHOICE",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "2016",
+     "color": "y",
+     "sub": "TWO KEYS. ONE CHOICE.",
+     "y": 250,
+     "scale": 1.3
+    }
+   ],
+   "lz": -1.0
+  },
+  {
+   "at": "Key one",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 35,
+   "whip": 0.3,
+   "hud": {
+    "chip": "KEY ONE",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "CAMARO SS",
+     "color": "y",
+     "sub": "BRAND-NEW 6TH GEN",
+     "y": 250,
+     "until": "SS"
+    },
+    {
+     "type": "engine",
+     "text": "6.2 V8",
+     "color": "y",
+     "sub": "LT1",
+     "y": 190,
+     "at": "6.2",
+     "until": "V8"
+    },
+    {
+     "type": "stat",
+     "value": 455,
+     "unit": "HP",
+     "label": "455 LB-FT TORQUE",
+     "color": "y",
+     "y": 270,
+     "at": "455"
+    }
+   ]
+  },
+  {
+   "at": "Chevy says zero",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 70,
+   "whip": 0.3,
+   "hud": {
+    "chip": "0\u201360",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "timer",
+     "label": "0\u201360 MPH \u00b7 CHEVY",
+     "value": 4.0,
+     "speed": 1.6,
+     "y": 280,
+     "scale": 1.15
+    }
+   ]
+  },
+  {
+   "at": "Key two",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 35,
+   "whip": 0.3,
+   "hud": {
+    "chip": "KEY TWO",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "CHALLENGER",
+     "color": "o",
+     "sub": "SRT 392",
+     "y": 250,
+     "until": "392"
+    },
+    {
+     "type": "engine",
+     "text": "6.4 HEMI",
+     "color": "o",
+     "sub": "V8",
+     "y": 190,
+     "at": "6.4",
+     "until": "Hemi"
+    },
+    {
+     "type": "stat",
+     "value": 485,
+     "unit": "HP",
+     "label": "475 LB-FT TORQUE",
+     "color": "o",
+     "y": 270,
+     "at": "485"
+    }
+   ]
+  },
+  {
+   "at": "More power",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 30,
+   "whip": 0.3,
+   "hud": {
+    "chip": "WEIGHT",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "MORE POWER",
+     "color": "o",
+     "y": 250,
+     "until": "power"
+    },
+    {
+     "type": "stat",
+     "value": 4200,
+     "pre": "\u2248",
+     "unit": "LB",
+     "label": "CURB WEIGHT",
+     "color": "w",
+     "y": 250,
+     "at": "weighs",
+     "until": "pounds"
+    },
+    {
+     "type": "head",
+     "text": "+500 LB",
+     "color": "r",
+     "sub": "MORE THAN THE CAMARO",
+     "y": 250,
+     "at": "over 500"
+    }
+   ]
+  },
+  {
+   "at": "and it's the same generation",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 25,
+   "whip": 0.3,
+   "hud": {
+    "chip": "AGE",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "SINCE 2008",
+     "color": "w",
+     "sub": "SAME GENERATION",
+     "y": 260,
+     "at": "2008",
+     "rot": -4
+    }
+   ]
+  },
+  {
+   "at": "On paper",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 95,
+   "whip": 0.3,
+   "lz": 1.0,
+   "hud": {
+    "chip": "ON PAPER",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "ON PAPER...",
+     "color": "y",
+     "sub": "CAMARO SHOULD WIN",
+     "y": 250,
+     "until": "win"
+    },
+    {
+     "type": "timer",
+     "label": "1/4 MILE \u00b7 CHEVY",
+     "value": 12.3,
+     "speed": 5.5,
+     "y": 280,
+     "at": "Quarter mile",
+     "scale": 1.1
+    }
+   ]
+  },
+  {
+   "at": "But then",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 22,
+   "whip": 0.3,
+   "flash": 1,
+   "hud": {
+    "chip": "SALES",
+    "year": "2016"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "BUT THEN...",
+     "color": "r",
+     "sub": "PEOPLE STARTED BUYING",
+     "y": 260
+    }
+   ]
+  },
+  {
+   "at": "2020, Challenger",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 25,
+   "whip": 0.3,
+   "hud": {
+    "chip": "U.S. SALES",
+    "year": "2020"
+   },
+   "info": [
+    {
+     "type": "bars",
+     "title": "U.S. SALES PER YEAR",
+     "y": 170,
+     "until": "buyers",
+     "a": {
+      "name": "CHALLENGER",
+      "color": "#ff8a1f"
+     },
+     "b": {
+      "name": "CAMARO",
+      "color": "#ffd23f"
+     },
+     "rows": [
+      {
+       "label": "2020",
+       "a": 52995,
+       "b": 29775,
+       "at": "2020"
+      },
+      {
+       "label": "2021",
+       "a": 54314,
+       "b": 21893,
+       "at": "2021"
+      },
+      {
+       "label": "2022",
+       "a": 55060,
+       "b": 24652,
+       "at": "2022"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "at": "December",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 12,
+   "whip": 0.3,
+   "hud": {
+    "chip": "THE END",
+    "year": "2023"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "DEC 2023",
+     "color": "w",
+     "sub": "LAST CAMARO \u00b7 LANSING, MI",
+     "y": 250,
+     "until": "Lansing"
+    }
+   ]
+  },
+  {
+   "at": "Days later",
+   "shot": "profile",
+   "car": "chal",
+   "kind": "street",
+   "env": "night",
+   "mph": 12,
+   "whip": 0.3,
+   "hud": {
+    "chip": "THE END",
+    "year": "2023"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "DAYS LATER",
+     "color": "o",
+     "sub": "LAST CHALLENGER \u00b7 BRAMPTON, ON",
+     "y": 250
+    }
+   ]
+  },
+  {
+   "at": "So, which key",
+   "shot": "profile",
+   "kind": "street",
+   "env": "night",
+   "mph": 20,
+   "whip": 0.3,
+   "lz": -1.2,
+   "hud": {
+    "chip": "YOUR PICK",
+    "year": "?"
+   },
+   "info": [
+    {
+     "type": "vs",
+     "top": "COMMENT BELOW",
+     "y": 150,
+     "a": {
+      "name": "CAMARO SS",
+      "sub": "455 HP \u00b7 ~3,685 LB",
+      "color": "#ffd23f"
+     },
+     "b": {
+      "name": "CHALLENGER SRT 392",
+      "sub": "485 HP \u00b7 ~4,240 LB",
+      "color": "#ff8a1f"
+     }
+    }
+   ]
+  }
+ ]
+}

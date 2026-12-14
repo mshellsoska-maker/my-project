@@ -8,6 +8,13 @@
 - Ниша (смена 2026-12-13): **истории про машины** (реальные и вымышленные), 3D-анимация кодом в тун-стиле
   (`render/story.html`, сборка `render/build.mjs`). Референс стиля — ролик VAINEE (уличный гонщик). Полиция/погони — частый элемент.
   Решение владельца 2026-12-13 (ночь): **только истории про машины, только в этом 3D-тун-стиле**; 2D-анимации и мультяшных людей не делаем.
+  **Формат с 2026-12-14 (решение владельца, его референс): РЕАЛЬНЫЕ машины, «spec story»** — 2-е лицо («Imagine it's 2016…»),
+  машина строго сбоку (`"shot": "profile"`, локация `street`/`highway`), инфографика (`"hud"` чип+год+прогресс, `"info"`: head, engine,
+  stat, timer, gauge, bars, vs), **музыка** (ElevenLabs music → `audio/music.mp3`, `sound.bedFile`), концовка-опрос VS.
+  Все цифры — с источниками (`package.md` → Sources), на экране — атрибуция («· CHEVY»). Голос: Arthur `TtRFBnwQdH1k01vR0hMz`.
+  Модели реальных машин — Objaverse/Sketchfab CC BY (кандидаты: Camaro SS 16, Challenger SRT, Corvette C8, Bronco 21, Mustang Cobra 00,
+  RX-7 FD, Civic Type R 98, Evo IX, G-Class, Hummer H2, Trackhawk, Porsche 930, Cybertruck), каждая — в registry.json + CREDITS.md + описание.
+  Пример: `production/C006_camaro-vs-challenger/`.
   Предыдущие ниши: «The AI Desk» (docs/09, production/V004), «AI tools» (`archive/v1_ai-tools/`).
 - Вымышленные истории всегда помечаются: плашка `FICTIONAL STORY` в ролике + «Fictional story» в описании.
 - Голос/модель ElevenLabs выбирает агент сам (решение владельца 2026-12-13). Сейчас: James `EkK5I93UQWFDigLMpZcX`, `eleven_v4` (теги [quietly]/[tense]/[whispering]).

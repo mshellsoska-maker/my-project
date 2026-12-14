@@ -43,7 +43,7 @@ const at = (phrase, from = 0) => words[find(phrase, from)].s;
 const duration = +(words[words.length - 1].e + 0.45).toFixed(2);
 
 // ---- scenes -> shots + overlays
-const shots = [], tags = [], odo = [], price = [], stamps = [], bigs = [], ctas = [], confetti = [], panels = [];
+const shots = [], tags = [], odo = [], price = [], stamps = [], bigs = [], ctas = [], confetti = [], panels = [], info = [], huds = [];
 let ptr = 0;
 const starts = story.scenes.map((sc, i) => {
   if (i === 0) return 0;
@@ -52,7 +52,7 @@ const starts = story.scenes.map((sc, i) => {
 story.scenes.forEach((sc, i) => {
   const t0 = starts[i], t1 = i + 1 < starts.length ? starts[i + 1] : duration + 1;
   const sceneWord = i === 0 ? 0 : find(sc.at);
-  const { at: _a, tag, odo: o, price: pr, stamp, big, cta, confetti: cf, panel, ...shot } = sc;
+  const { at: _a, tag, odo: o, price: pr, stamp, big, cta, confetti: cf, panel, info: inf, hud, ...shot } = sc;
   shots.push({ t0, t1, shot: 'chase', kind: 'suburb', env: 'night', mph: 60, ...shot });
   const span = v => {
     const x = typeof v === 'string' ? { html: v } : v;
@@ -68,6 +68,11 @@ story.scenes.forEach((sc, i) => {
   if (cta) ctas.push(span(cta));
   if (panel) panels.push({ ...span(panel), cls: panel.cls || '' });
   if (cf) confetti.push(at(cf, sceneWord));
+  // spec-story overlays: "hud": { chip, year } from scene start; "info": [ { type, at?, until?, ... } ] (see story.html drawInfo)
+  if (hud) huds.push({ t: +(t0 + .02).toFixed(3), chip: hud.chip || '', year: hud.year || '' });
+  for (const it of [].concat(inf || [])) { const sp = span({ html: '', ...it }); const { at: _x, until: _u, html: _h, ...rest } = it;
+    if (rest.rows) rest.rows = rest.rows.map(r => r.at ? { ...r, d: +(at(r.at, sceneWord) - sp.t0).toFixed(3), at: undefined } : r); // row "at": phrase -> delay
+    info.push({ ...rest, t0: sp.t0, t1: sp.t1 }); }
 });
 
 // ---- captions: explicit overrides, everything else auto-chunked (max 3 words / 16 chars, break on punctuation)
@@ -116,7 +121,8 @@ const D = pre ? pre.dur : 0, total = +(duration + D).toFixed(2);
 
 const tl = {
   pre, duration, note: story.note || '', hero: story.hero, cars: story.cars, traffic: story.traffic || [],
-  words, captions, shots, tags, odo, confetti, price, stamps, bigs, ctas, panels, props: story.props || [],
+  words, captions, shots, tags, odo, confetti, price, stamps, bigs, ctas, panels, props: (story.props || []).map(p => { const q = { ...p }; for (const k of Object.keys(p)) if (k.endsWith('At') && typeof p[k] === 'string') { q[k.slice(0, -2)] = +at(p[k]).toFixed(3); delete q[k]; } return q; }), // "t0At": phrase -> t0
+  info, huds, hudAlways: !!story.hudAlways,
 };
 fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify(tl));
 console.log(`timeline: ${shots.length} shots, ${captions.length} captions, ${duration}s` + (D ? ` + ${D}s cold open = ${total}s` : ''));
@@ -137,7 +143,7 @@ function mix() {
   const add = (file, loop) => { inputs.push(...(loop ? ['-stream_loop', '-1'] : []), '-i', file); return inputs.filter(x => x === '-i').length - 1; };
   const vo = add(path.join(dir, 'audio', 'vo.mp3'));
   const hk = pre && pre.hook ? add(path.join(dir, 'audio', 'hook.mp3')) : -1;
-  const bed = S.bed === false ? -1 : add(sfx(S.bed || 'bed_tense'), true);
+  const bed = S.bed === false ? -1 : add(S.bedFile ? path.join(dir, S.bedFile) : sfx(S.bed || 'bed_tense'), true); // bedFile: music track inside the production dir
   const cue = (name, t, vol, list = hits, dur) => list.push({ k: add(sfx(name), !!dur), t: Math.max(0, t), vol, dur });
   // ambience: merge consecutive shots with the same loop
   if (S.amb !== false) {

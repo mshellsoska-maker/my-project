@@ -25,3 +25,10 @@ Added 2026-12-13 (all CC BY 4.0, Sketchfab via Objaverse; orientation in models/
 | police_9f30d3.glb | 2001 Crown Victoria Police Interceptor Game Prop | haoliu95 | https://sketchfab.com/3d-models/9f30d360cee343efb5a441978ddb57bd |
 
 Always credit every model that appears in a video (use the "credit" field of models/registry.json).
+
+Added 2026-12-14 (CC BY 4.0, Sketchfab via Objaverse):
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| camaro_ss16.glb | Chevrolet Camaro SS 2016 | David_Holiday | https://sketchfab.com/3d-models/52a8e833445142eebd6e0cae8b72cfc6 |
+| challenger_srt.glb | ( FREE ) Dodge Challenger SRT | 3Duae | https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa |
