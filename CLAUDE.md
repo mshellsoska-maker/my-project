@@ -14,6 +14,7 @@
   Все цифры — с источниками (`package.md` → Sources), на экране — атрибуция («· CHEVY»). Голос: Arthur `TtRFBnwQdH1k01vR0hMz`.
   Модели реальных машин — Objaverse/Sketchfab CC BY (кандидаты: Camaro SS 16, Challenger SRT, Corvette C8, Bronco 21, Mustang Cobra 00,
   RX-7 FD, Civic Type R 98, Evo IX, G-Class, Hummer H2, Trackhawk, Porsche 930, Cybertruck), каждая — в registry.json + CREDITS.md + описание.
+  Машины — **реалистичные** (решение владельца 2026-12-14): в story.json `"look": "real"` (PBR-материалы модели, лак/clear-coat, отражения, без контура), фон остаётся стилизованным.
   Пример: `production/C006_camaro-vs-challenger/`.
   Предыдущие ниши: «The AI Desk» (docs/09, production/V004), «AI tools» (`archive/v1_ai-tools/`).
 - Вымышленные истории всегда помечаются: плашка `FICTIONAL STORY` в ролике + «Fictional story» в описании.

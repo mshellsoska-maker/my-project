@@ -2,6 +2,7 @@
  "id": "C006",
  "note": "",
  "hero": "camaro",
+ "look": "real",
  "hudAlways": true,
  "cars": {
   "camaro": {

@@ -122,7 +122,7 @@ const D = pre ? pre.dur : 0, total = +(duration + D).toFixed(2);
 const tl = {
   pre, duration, note: story.note || '', hero: story.hero, cars: story.cars, traffic: story.traffic || [],
   words, captions, shots, tags, odo, confetti, price, stamps, bigs, ctas, panels, props: (story.props || []).map(p => { const q = { ...p }; for (const k of Object.keys(p)) if (k.endsWith('At') && typeof p[k] === 'string') { q[k.slice(0, -2)] = +at(p[k]).toFixed(3); delete q[k]; } return q; }), // "t0At": phrase -> t0
-  info, huds, hudAlways: !!story.hudAlways,
+  info, huds, hudAlways: !!story.hudAlways, look: story.look || undefined,
 };
 fs.writeFileSync(path.join(dir, 'timeline.json'), JSON.stringify(tl));
 console.log(`timeline: ${shots.length} shots, ${captions.length} captions, ${duration}s` + (D ? ` + ${D}s cold open = ${total}s` : ''));

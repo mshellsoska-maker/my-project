@@ -122,6 +122,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OutlineEffect } from 'three/addons/effects/OutlineEffect.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
 const TL = await (await fetch('/' + new URLSearchParams(location.search).get('tl'))).json();
 const W = 720, H = 1280;
@@ -132,6 +133,8 @@ const LOOKS = {
   comic: { grad: [55, 255], ow: .012, oc: [0, 0, 0], lx: 1.35, filter: 'saturate(1.55) contrast(1.12) brightness(1.12)' },
   clay:  { grad: [150, 185, 215, 240, 255], ow: .0012, oc: [.25, .18, .16], lx: 1.9, filter: 'saturate(1.15) brightness(1.18) contrast(.86)', tone: true },
   neon:  { grad: [20, 70, 255], ow: .007, oc: [0, .95, 1], lx: .8, filter: 'saturate(1.7) contrast(1.22)' },
+  // real: stylized world, but cars keep their PBR materials + clear-coat paint + env reflections, no outline
+  real:  { grad: [70, 160, 255], ow: .0045, oc: [.02, .02, .05], lx: 1, filter: '', pbr: true },
 };
 const LOOKNAME = new URLSearchParams(location.search).get('look') || TL.look || 'toon';
 const LOOK = LOOKS[LOOKNAME] || LOOKS.toon;
@@ -148,6 +151,8 @@ const hash = n => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById('gl'), antialias: true });
 renderer.setSize(W, H, false);
 if (LOOK.tone) { renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.15; }
+let envTex = null;
+if (LOOK.pbr) { const pm = new THREE.PMREMGenerator(renderer); envTex = pm.fromScene(new RoomEnvironment(), .04).texture; }
 const outline = new OutlineEffect(renderer, { defaultThickness: 0.0045, defaultColor: [0.02, 0.02, 0.05] });
 const grad = new THREE.DataTexture(new Uint8Array(LOOK.grad.flatMap(v => [v, v, v, 255])), LOOK.grad.length, 1);
 grad.needsUpdate = true; grad.magFilter = grad.minFilter = THREE.NearestFilter;
@@ -333,6 +338,7 @@ function setEnv(kind, envName) {
   scene.fog = new THREE.Fog(E.fog, E.fogN, E.fogF);
   hemi.color.set(E.hemi[0]); hemi.groundColor.set(E.hemi[1]); hemi.intensity = E.hemi[2] * (LOOK.lx || 1); sun.color.set(E.sun[0]); sun.intensity = E.sun[1] * (LOOK.lx || 1);
   moon.visible = E.moon; sunDisc.visible = E.sunDisc;
+  if (LOOK.pbr) { const lum = new THREE.Color(E.mid).getHSL({}).l; envK = clamp(.32 + lum * 2.2, .38, 1); for (const m of PBR) m.envMapIntensity = m.userData.envBase * envK; }
 }
 function updateChunks(carZ) {
   const ci = Math.floor(-carZ / CH);
@@ -345,11 +351,30 @@ const loader = new GLTFLoader();
 const blobTex = canvasTex(64, 128, (g, w, h) => { const r = g.createRadialGradient(32, 64, 4, 32, 64, 60); r.addColorStop(0, 'rgba(0,0,0,.75)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(0, 0, w, h); });
 function shadowBlob(len) { const m = new THREE.Mesh(new THREE.PlaneGeometry(len * .52, len * 1.15), flat('#000', { map: blobTex, transparent: true, depthWrite: false }));
   m.rotation.x = -Math.PI / 2; m.position.y = .03; m.renderOrder = 1; return m; }
+// realistic car material: keep the model's PBR maps; opaque saturated/painted surfaces get clear-coat
+const PBR = []; let envK = 1;  // env reflection strength follows the scene (night darker)
+function pbrMat(x, c, recolor) {
+  const m = new THREE.MeshPhysicalMaterial({ color: c, map: recolor && recolor.noMap ? null : (x.map || null),
+    normalMap: x.normalMap || null, roughnessMap: x.roughnessMap || null, metalnessMap: x.metalnessMap || null, aoMap: x.aoMap || null,
+    emissive: x.emissive ? x.emissive.clone() : new THREE.Color(0), emissiveMap: x.emissiveMap || null, emissiveIntensity: x.emissiveIntensity ?? 1,
+    roughness: x.roughness ?? .5, metalness: x.metalness ?? 0, transparent: !!x.transparent || (x.opacity ?? 1) < 1, opacity: x.opacity ?? 1,
+    side: x.side ?? THREE.FrontSide, envMap: envTex, envMapIntensity: 1 });
+  const hsl = c.getHSL({}), name = (x.name || '').toLowerCase();
+  const glass = m.transparent || /glass|window|windscreen|windshield/.test(name);
+  const rubber = /tire|tyre|rubber/.test(name);
+  if (glass) { m.color.set('#0c1018'); m.map = null; m.roughness = .04; m.metalness = 0; m.envMapIntensity = 1.1; m.transparent = true; m.opacity = Math.min(m.opacity, .88); }
+  else if (rubber) { m.roughness = .9; m.metalness = 0; m.envMapIntensity = .3; }
+  else if (/chrome|rim|wheel/.test(name) && hsl.l > .45) { m.roughness = .18; m.metalness = 1; }
+  else if (!x.map && hsl.s > .25 && hsl.l > .08) { m.clearcoat = 1; m.clearcoatRoughness = .06; m.roughness = Math.min(m.roughness, .42); m.metalness = Math.max(m.metalness, .25); m.envMapIntensity = 1.25; }
+  m.userData.outlineParameters = { visible: false }; m.userData.envBase = m.envMapIntensity; m.envMapIntensity *= envK; PBR.push(m);
+  return m;
+}
 async function loadCar(file, len, recolor) {
   const gl = await loader.loadAsync('/models/' + file); const o = gl.scene;
   o.traverse(m => { if (!m.isMesh) return; const arr = (Array.isArray(m.material) ? m.material : [m.material]).map(x => {
       let c = x.color ? x.color.clone() : new THREE.Color('#fff');
       if (recolor) c = recolor(c, x) || c;
+      if (LOOK.pbr) return pbrMat(x, c, recolor);
       const nm = new THREE.MeshToonMaterial({ color: c, map: recolor && recolor.noMap ? null : (x.map || null), gradientMap: grad, transparent: !!x.transparent, opacity: x.opacity ?? 1 });
       if (x.emissive && x.emissive.getHSL({}).l > .1) { nm.emissive = x.emissive.clone(); }
       nm.userData.outlineParameters = { thickness: LOOK.ow, color: LOOK.oc };
