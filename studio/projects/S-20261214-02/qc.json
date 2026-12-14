@@ -1,0 +1,40 @@
+{
+ "id": "S-20261214-02",
+ "date": "2026-12-14",
+ "technical_score_of_40": 40,
+ "technical": {
+  "duration": 52.6,
+  "fps": 30,
+  "resolution": "1080x1920",
+  "codec": "h264/aac",
+  "lufs": -15.7,
+  "true_peak": -0.8,
+  "black_segments": 0,
+  "silences": 0
+ },
+ "creative_of_60": {
+  "hook_first_3s": 14,
+  "story_twist": 14,
+  "visual_quality_consistency": 12,
+  "captions_sync_safe_zone": 9,
+  "audio_mix": 4
+ },
+ "total": 93,
+ "threshold": 90,
+ "verdict": "PASS",
+ "frames_reviewed": 17,
+ "fixed_before_pass": [
+  "calendar text clipped",
+  "empty thumb insert",
+  "USED stamp/3 LBS overlapping captions",
+  "-/+10 YEARS boxes clipped",
+  "flat ECG line invisible",
+  "reunion photo + label overlapping captions",
+  "flash too strong",
+  "duplicate DON'T YOU DARE text"
+ ],
+ "known_minor": [
+  "simple flat character style",
+  "captions sit over character torsos in some shots (readable, stroked)"
+ ]
+}
