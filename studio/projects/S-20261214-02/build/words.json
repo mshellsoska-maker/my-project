@@ -1,0 +1,662 @@
+[
+{
+"text": "In",
+"start": 0.0,
+"end": 0.16
+},
+{
+"text": "this",
+"start": 0.28,
+"end": 0.4
+},
+{
+"text": "world,",
+"start": 0.48,
+"end": 1.12
+},
+{
+"text": "every",
+"start": 1.2,
+"end": 1.44
+},
+{
+"text": "adult",
+"start": 1.64,
+"end": 1.84
+},
+{
+"text": "gets",
+"start": 1.92,
+"end": 2.16
+},
+{
+"text": "one",
+"start": 2.32,
+"end": 2.48
+},
+{
+"text": "button.",
+"start": 2.64,
+"end": 3.04
+},
+{
+"text": "Press",
+"start": 3.52,
+"end": 3.76
+},
+{
+"text": "it,",
+"start": 3.84,
+"end": 4.16
+},
+{
+"text": "and",
+"start": 4.28,
+"end": 4.4
+},
+{
+"text": "ten",
+"start": 4.52,
+"end": 4.64
+},
+{
+"text": "years",
+"start": 4.72,
+"end": 4.88
+},
+{
+"text": "of",
+"start": 4.96,
+"end": 5.04
+},
+{
+"text": "your",
+"start": 5.12,
+"end": 5.2
+},
+{
+"text": "life",
+"start": 5.28,
+"end": 5.52
+},
+{
+"text": "go",
+"start": 5.6,
+"end": 5.68
+},
+{
+"text": "to",
+"start": 5.76,
+"end": 5.84
+},
+{
+"text": "the",
+"start": 5.92,
+"end": 6.0
+},
+{
+"text": "person",
+"start": 6.08,
+"end": 6.4
+},
+{
+"text": "you",
+"start": 6.48,
+"end": 6.56
+},
+{
+"text": "love",
+"start": 6.64,
+"end": 6.88
+},
+{
+"text": "most.",
+"start": 6.96,
+"end": 7.44
+},
+{
+"text": "No",
+"start": 7.92,
+"end": 8.08
+},
+{
+"text": "refunds.",
+"start": 8.16,
+"end": 8.8
+},
+{
+"text": "My",
+"start": 9.68,
+"end": 9.84
+},
+{
+"text": "mom",
+"start": 9.96,
+"end": 10.08
+},
+{
+"text": "is",
+"start": 10.16,
+"end": 10.24
+},
+{
+"text": "sixty-one.",
+"start": 10.36,
+"end": 11.04
+},
+{
+"text": "Her",
+"start": 11.6,
+"end": 11.68
+},
+{
+"text": "heart",
+"start": 11.84,
+"end": 12.0
+},
+{
+"text": "is",
+"start": 12.08,
+"end": 12.24
+},
+{
+"text": "failing.",
+"start": 12.32,
+"end": 12.8
+},
+{
+"text": "The",
+"start": 13.36,
+"end": 13.44
+},
+{
+"text": "doctors",
+"start": 13.52,
+"end": 13.92
+},
+{
+"text": "gave",
+"start": 13.96,
+"end": 14.08
+},
+{
+"text": "her",
+"start": 14.16,
+"end": 14.24
+},
+{
+"text": "a",
+"start": 14.32,
+"end": 14.4
+},
+{
+"text": "year.",
+"start": 14.48,
+"end": 14.8
+},
+{
+"text": "So",
+"start": 15.68,
+"end": 15.76
+},
+{
+"text": "last",
+"start": 15.84,
+"end": 16.08
+},
+{
+"text": "night",
+"start": 16.16,
+"end": 16.4
+},
+{
+"text": "I",
+"start": 16.64,
+"end": 16.72
+},
+{
+"text": "stood",
+"start": 16.84,
+"end": 16.96
+},
+{
+"text": "in",
+"start": 17.0,
+"end": 17.04
+},
+{
+"text": "her",
+"start": 17.12,
+"end": 17.2
+},
+{
+"text": "kitchen",
+"start": 17.28,
+"end": 17.6
+},
+{
+"text": "with",
+"start": 17.68,
+"end": 17.76
+},
+{
+"text": "my",
+"start": 17.84,
+"end": 18.0
+},
+{
+"text": "thumb",
+"start": 18.08,
+"end": 18.24
+},
+{
+"text": "on",
+"start": 18.28,
+"end": 18.32
+},
+{
+"text": "the",
+"start": 18.4,
+"end": 18.44
+},
+{
+"text": "button.",
+"start": 18.48,
+"end": 18.96
+},
+{
+"text": "She",
+"start": 19.6,
+"end": 19.76
+},
+{
+"text": "grabbed",
+"start": 19.84,
+"end": 20.0
+},
+{
+"text": "my",
+"start": 20.08,
+"end": 20.16
+},
+{
+"text": "hand.",
+"start": 20.24,
+"end": 20.56
+},
+{
+"text": "\"Don't",
+"start": 20.96,
+"end": 21.2
+},
+{
+"text": "you",
+"start": 21.28,
+"end": 21.52
+},
+{
+"text": "dare.\"",
+"start": 21.56,
+"end": 22.0
+},
+{
+"text": "\"Mom,",
+"start": 22.48,
+"end": 23.12
+},
+{
+"text": "it's",
+"start": 23.2,
+"end": 23.44
+},
+{
+"text": "ten",
+"start": 23.6,
+"end": 23.76
+},
+{
+"text": "years.",
+"start": 23.84,
+"end": 24.72
+},
+{
+"text": "You'd",
+"start": 24.76,
+"end": 24.96
+},
+{
+"text": "see",
+"start": 25.04,
+"end": 25.12
+},
+{
+"text": "my",
+"start": 25.2,
+"end": 25.28
+},
+{
+"text": "kids",
+"start": 25.36,
+"end": 25.6
+},
+{
+"text": "grow",
+"start": 25.68,
+"end": 25.84
+},
+{
+"text": "up.\"",
+"start": 25.92,
+"end": 26.32
+},
+{
+"text": "She",
+"start": 26.88,
+"end": 27.04
+},
+{
+"text": "laughed.",
+"start": 27.12,
+"end": 27.6
+},
+{
+"text": "Then",
+"start": 28.16,
+"end": 28.24
+},
+{
+"text": "she",
+"start": 28.32,
+"end": 28.48
+},
+{
+"text": "cried.",
+"start": 28.6,
+"end": 28.96
+},
+{
+"text": "Then",
+"start": 29.6,
+"end": 29.68
+},
+{
+"text": "she",
+"start": 29.76,
+"end": 29.92
+},
+{
+"text": "rolled",
+"start": 30.0,
+"end": 30.16
+},
+{
+"text": "up",
+"start": 30.24,
+"end": 30.32
+},
+{
+"text": "her",
+"start": 30.4,
+"end": 30.48
+},
+{
+"text": "sleeve.",
+"start": 30.56,
+"end": 31.04
+},
+{
+"text": "Her",
+"start": 31.6,
+"end": 31.76
+},
+{
+"text": "button",
+"start": 31.84,
+"end": 32.08
+},
+{
+"text": "was",
+"start": 32.16,
+"end": 32.24
+},
+{
+"text": "already",
+"start": 32.32,
+"end": 32.64
+},
+{
+"text": "gray.",
+"start": 32.72,
+"end": 33.2
+},
+{
+"text": "Used.",
+"start": 33.84,
+"end": 34.32
+},
+{
+"text": "\"Thirty-four",
+"start": 34.96,
+"end": 35.52
+},
+{
+"text": "years",
+"start": 35.6,
+"end": 35.84
+},
+{
+"text": "ago,\"",
+"start": 36.0,
+"end": 36.4
+},
+{
+"text": "she",
+"start": 36.48,
+"end": 36.64
+},
+{
+"text": "said,",
+"start": 36.76,
+"end": 37.28
+},
+{
+"text": "\"you",
+"start": 37.36,
+"end": 37.44
+},
+{
+"text": "were",
+"start": 37.52,
+"end": 37.68
+},
+{
+"text": "born",
+"start": 37.8,
+"end": 37.92
+},
+{
+"text": "two",
+"start": 38.08,
+"end": 38.24
+},
+{
+"text": "months",
+"start": 38.32,
+"end": 38.56
+},
+{
+"text": "early.",
+"start": 38.64,
+"end": 39.04
+},
+{
+"text": "Three",
+"start": 39.52,
+"end": 39.68
+},
+{
+"text": "pounds.",
+"start": 39.84,
+"end": 40.32
+},
+{
+"text": "They",
+"start": 40.8,
+"end": 40.88
+},
+{
+"text": "said",
+"start": 40.96,
+"end": 41.12
+},
+{
+"text": "you",
+"start": 41.16,
+"end": 41.2
+},
+{
+"text": "wouldn't",
+"start": 41.28,
+"end": 41.44
+},
+{
+"text": "make",
+"start": 41.52,
+"end": 41.6
+},
+{
+"text": "it",
+"start": 41.68,
+"end": 41.72
+},
+{
+"text": "through",
+"start": 41.76,
+"end": 41.92
+},
+{
+"text": "the",
+"start": 41.96,
+"end": 42.0
+},
+{
+"text": "night.\"",
+"start": 42.08,
+"end": 42.4
+},
+{
+"text": "That's",
+"start": 43.12,
+"end": 43.333
+},
+{
+"text": "why",
+"start": 43.387,
+"end": 43.44
+},
+{
+"text": "she",
+"start": 43.52,
+"end": 43.6
+},
+{
+"text": "looks",
+"start": 43.68,
+"end": 43.84
+},
+{
+"text": "older",
+"start": 43.92,
+"end": 44.16
+},
+{
+"text": "than",
+"start": 44.24,
+"end": 44.32
+},
+{
+"text": "all",
+"start": 44.4,
+"end": 44.56
+},
+{
+"text": "her",
+"start": 44.64,
+"end": 44.72
+},
+{
+"text": "friends.",
+"start": 44.8,
+"end": 45.36
+},
+{
+"text": "That's",
+"start": 45.84,
+"end": 46.08
+},
+{
+"text": "why",
+"start": 46.16,
+"end": 46.24
+},
+{
+"text": "she",
+"start": 46.32,
+"end": 46.4
+},
+{
+"text": "never",
+"start": 46.52,
+"end": 46.64
+},
+{
+"text": "told",
+"start": 46.72,
+"end": 46.96
+},
+{
+"text": "me.",
+"start": 47.04,
+"end": 47.28
+},
+{
+"text": "I",
+"start": 48.0,
+"end": 48.08
+},
+{
+"text": "pressed",
+"start": 48.16,
+"end": 48.4
+},
+{
+"text": "mine",
+"start": 48.48,
+"end": 48.64
+},
+{
+"text": "anyway.",
+"start": 48.76,
+"end": 49.12
+},
+{
+"text": "Would",
+"start": 49.76,
+"end": 49.92
+},
+{
+"text": "you",
+"start": 49.96,
+"end": 50.0
+},
+{
+"text": "press",
+"start": 50.08,
+"end": 50.32
+},
+{
+"text": "yours?",
+"start": 50.36,
+"end": 50.96
+}
+]

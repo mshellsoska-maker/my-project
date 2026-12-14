@@ -1,0 +1,275 @@
+{
+ "id": "S-20261214-02",
+ "title": "In This World, You Can Give Your Mom 10 Years of Your Life",
+ "fps": 30,
+ "duration": 52.6,
+ "keywords": [
+  "ten",
+  "years",
+  "button",
+  "mom",
+  "refunds",
+  "heart",
+  "year",
+  "dare",
+  "gray",
+  "used",
+  "thirty",
+  "three",
+  "pounds",
+  "anyway",
+  "press",
+  "yours"
+ ],
+ "audio": {
+  "vo": "assets/vo.mp3",
+  "vo_offset": 0.3,
+  "sfx": [
+   {
+    "t": 0.0,
+    "name": "impact",
+    "gain": -9
+   },
+   {
+    "t": 0.15,
+    "name": "heartbeat",
+    "gain": -12
+   },
+   {
+    "t": 3.6,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 4.8,
+    "name": "riser",
+    "gain": -17
+   },
+   {
+    "t": 6.3,
+    "name": "ding",
+    "gain": -14
+   },
+   {
+    "t": 8.4,
+    "name": "thump",
+    "gain": -5
+   },
+   {
+    "t": 9.6,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 9.8,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 10.65,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 10.66,
+    "name": "pop",
+    "gain": -11
+   },
+   {
+    "t": 11.5,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 12.35,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 12.45,
+    "name": "thump",
+    "gain": -8
+   },
+   {
+    "t": 13.2,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 13.8,
+    "name": "pop",
+    "gain": -11
+   },
+   {
+    "t": 14.05,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 14.9,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 15.6,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 18.4,
+    "name": "heartbeat",
+    "gain": -8
+   },
+   {
+    "t": 19.3,
+    "name": "heartbeat",
+    "gain": -8
+   },
+   {
+    "t": 20.15,
+    "name": "swipe",
+    "gain": -8
+   },
+   {
+    "t": 22.7,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 25.1,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 30.2,
+    "name": "swipe",
+    "gain": -11
+   },
+   {
+    "t": 32.0,
+    "name": "impact",
+    "gain": -9
+   },
+   {
+    "t": 34.2,
+    "name": "thump",
+    "gain": -4
+   },
+   {
+    "t": 35.1,
+    "name": "whoosh",
+    "gain": -11
+   },
+   {
+    "t": 35.4,
+    "name": "ding",
+    "gain": -17
+   },
+   {
+    "t": 35.6,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 36.4,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 37.2,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 38.0,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 38.8,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 39.6,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 40.4,
+    "name": "tick",
+    "gain": -16
+   },
+   {
+    "t": 41.4,
+    "name": "heartbeat",
+    "gain": -8
+   },
+   {
+    "t": 42.25,
+    "name": "click",
+    "gain": -4
+   },
+   {
+    "t": 42.35,
+    "name": "impact",
+    "gain": -10
+   },
+   {
+    "t": 43.2,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 44.75,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 48.1,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 48.55,
+    "name": "click",
+    "gain": -2
+   },
+   {
+    "t": 48.6,
+    "name": "impact",
+    "gain": -7
+   },
+   {
+    "t": 50.0,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 50.5,
+    "name": "pop",
+    "gain": -11
+   },
+   {
+    "t": 50.9,
+    "name": "heartbeat",
+    "gain": -10
+   },
+   {
+    "t": 51.8,
+    "name": "heartbeat",
+    "gain": -10
+   }
+  ],
+  "music": {
+   "chords": [
+    "Am",
+    "F",
+    "C",
+    "G"
+   ],
+   "bar": 3.2,
+   "gain": -17
+  }
+ }
+}

@@ -165,3 +165,82 @@
 
   window.Studio = { W, H, clamp, lerp, ease, prog, esc, noise, wobble, character, phone, notification, bigText, vignette, grain, rain, particles, DEFS, buildCaptions, captions };
 })();
+
+// ---------- Extended props (v2): buttons, stamps, tags, boxes, icons, camera ----------
+(function () {
+  const S = window.Studio, { clamp, lerp, ease, prog, esc, noise } = S;
+  let gid = 0;
+  // vertical gradient background (unique id per call)
+  S.bgGrad = (c1, c2, w = 1080, h = 1920) => { const id = 'g' + (gid++);
+    return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></linearGradient></defs><rect width="${w}" height="${h}" fill="url(#${id})"/>`; };
+  // camera: zoom z around (cx,cy) plus shake
+  S.cam = (body, z = 1, cx = 540, cy = 960, dx = 0, dy = 0) => `<g transform="translate(${cx + dx} ${cy + dy}) scale(${z}) translate(${-cx} ${-cy})">${body}</g>`;
+  S.shake = (t, t0, dur = .35, amp = 18) => { const k = clamp(1 - (t - t0) / dur); if (t < t0 || k <= 0) return [0, 0]; return [Math.sin(t * 90) * amp * k, Math.cos(t * 77) * amp * k]; };
+  // big arcade button (gray = used). press 0..1
+  S.bigButton = (x, y, s = 1, o = {}) => {
+    const press = o.press || 0, gray = !!o.gray, glow = o.glow ?? 1;
+    const top = gray ? '#8d929c' : '#ff2840', side = gray ? '#5b5f68' : '#8a0f1c';
+    const label = o.label ? `<text x="0" y="78" text-anchor="middle" font-size="44" font-weight="900" fill="#fff" letter-spacing="2">${esc(o.label)}</text>` : '';
+    const crack = gray && o.crack ? `<path d="M-40 -96 l20 18 l-10 14 l26 10" stroke="#3e4148" stroke-width="5" fill="none"/>` : '';
+    return `<g transform="translate(${x} ${y}) scale(${s})">
+      ${!gray ? `<ellipse cx="0" cy="-70" rx="${190 + 30 * glow}" ry="${70 + 10 * glow}" fill="#ff2840" opacity="${.18 * glow}" filter="url(#blur8)"/>` : ''}
+      <ellipse cx="0" cy="40" rx="190" ry="54" fill="#23262f"/><rect x="-190" y="-10" width="380" height="50" fill="#23262f"/>
+      <ellipse cx="0" cy="-10" rx="190" ry="54" fill="#353a47"/>
+      <g transform="translate(0 ${press * 24})"><ellipse cx="0" cy="-40" rx="140" ry="40" fill="${side}"/><rect x="-140" y="-80" width="280" height="40" fill="${side}"/>
+      <ellipse cx="0" cy="-80" rx="140" ry="40" fill="${top}" ${!gray ? 'filter="url(#glow)"' : ''} opacity="${gray ? 1 : .85 + .15 * glow}"/><ellipse cx="-40" cy="-92" rx="50" ry="12" fill="#fff" opacity="${gray ? .15 : .35}"/>${crack}</g>${label}</g>`;
+  };
+  // rubber stamp text
+  S.stamp = (x, y, txt, k, color = '#ff2840', rot = -10, size = 110) => {
+    if (k <= 0) return ''; const sc = lerp(2.4, 1, ease.out(k)); const w = txt.length * size * .68 + 60;
+    return `<g transform="translate(${x} ${y}) rotate(${rot}) scale(${sc})" opacity="${clamp(k * 1.6)}">
+      <rect x="${-w / 2}" y="${-size * .78}" width="${w}" height="${size * 1.25}" rx="18" fill="none" stroke="${color}" stroke-width="14"/>
+      <text x="0" y="${size * .3}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${color}" letter-spacing="4">${esc(txt)}</text></g>`;
+  };
+  // rounded label box with text (counter / caption cards)
+  S.box = (x, y, txt, o = {}) => {
+    const k = o.k ?? 1; if (k <= 0) return '';
+    const size = o.size || 96, w = o.w || (txt.length * size * .66 + 80), h = size * 1.55;
+    return `<g transform="translate(${x} ${y}) scale(${lerp(.6, 1, ease.back(clamp(k)))})" opacity="${clamp(k * 2)}">
+      <rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="${h * .22}" fill="${o.fill || '#05070f'}" stroke="${o.stroke || '#ff2840'}" stroke-width="7" ${o.glow ? 'filter="url(#glow)"' : ''}/>
+      <text x="0" y="${size * .36}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${o.color || '#ff4d5e'}">${esc(txt)}</text></g>`;
+  };
+  // price tag hanging from a string (x,y = string top / attach point)
+  S.priceTag = (x, y, txt, o = {}) => {
+    const k = o.k ?? 1; if (k <= 0) return '';
+    const s = (o.s || 1) * lerp(.3, 1, ease.back(clamp(k))), swing = o.swing || 0;
+    const size = o.size || 64, w = Math.max(200, (txt.length || 3) * size * .64 + 90), h = size * 1.6;
+    const fill = o.empty ? 'none' : (o.fill || '#FFD400'), stroke = o.empty ? (o.stroke || '#fff') : (o.stroke || '#1b1b1b');
+    const dash = o.empty ? 'stroke-dasharray="22 16"' : '';
+    return `<g transform="translate(${x} ${y}) rotate(${swing}) scale(${s})" opacity="${clamp(k * 2) * (o.alpha ?? 1)}">
+      <path d="M0 0 L0 ${-70}" stroke="${o.empty ? stroke : '#e8e8e8'}" stroke-width="5" ${dash}/>
+      <g transform="translate(0 ${-70 - h})" ${o.glow ? 'filter="url(#glow)"' : ''}>
+        <path d="M${-w / 2 + 40} 0 H${w / 2} V${h} H${-w / 2 + 40} L${-w / 2} ${h / 2} Z" fill="${fill}" stroke="${stroke}" stroke-width="8" stroke-linejoin="round" ${dash}/>
+        <circle cx="${-w / 2 + 44}" cy="${h / 2}" r="12" fill="${o.empty ? 'none' : '#1b1b1b'}" stroke="${stroke}" stroke-width="4"/>
+        <text x="${20}" y="${h / 2 + size * .36}" text-anchor="middle" font-size="${size}" font-weight="900" fill="${o.textColor || (o.empty ? stroke : '#111')}" ${o.blur ? 'filter="url(#blur8)"' : ''}>${esc(txt)}</text>
+      </g></g>`;
+  };
+  // heart icon, crack 0..1
+  S.heart = (x, y, s, color = '#ff3b5c', crack = 0, beat = 1) => `<g transform="translate(${x} ${y}) scale(${s * beat})">
+    <path d="M0 60 C-90 0 -80 -70 -30 -70 C-10 -70 0 -55 0 -45 C0 -55 10 -70 30 -70 C80 -70 90 0 0 60Z" fill="${color}" filter="url(#glow)"/>
+    ${crack > 0 ? `<path d="M2 -44 L-12 -14 L10 4 L-8 30 L2 56" stroke="#14161f" stroke-width="${7 * crack}" fill="none" stroke-linejoin="round"/>` : ''}</g>`;
+  // ECG line inside a monitor
+  S.monitor = (x, y, t, o = {}) => {
+    const w = o.w || 360, h = o.h || 200, col = o.color || '#3dff9a', flat = o.flat || 0;
+    let d = ''; for (let i = 0; i <= 120; i++) { const u = i / 120, ph = (u * 2.2 + t * 0.9) % 1;
+      let v = 0; if (!flat) { if (ph > .40 && ph < .44) v = -70; else if (ph >= .44 && ph < .48) v = 55; else if (ph >= .48 && ph < .52) v = -18; else if (ph > .65 && ph < .75) v = -14 * Math.sin((ph - .65) / .1 * Math.PI); }
+      d += (i ? 'L' : 'M') + (u * (w - 40) - (w - 40) / 2).toFixed(1) + ' ' + (v * (1 - flat) + Math.sin(i * 1.3) * 1.5).toFixed(1); }
+    return `<g transform="translate(${x} ${y})"><rect x="${-w / 2}" y="${-h / 2}" width="${w}" height="${h}" rx="22" fill="#0b1210" stroke="#3a4a46" stroke-width="8"/>
+      <path d="${d}" stroke="${col}" stroke-width="6" fill="none" filter="url(#glow)" stroke-linejoin="round"/></g>`;
+  };
+  // hand position of a character arm (for attaching props)
+  S.handPos = (o, side) => { const s = o.scale || 1, f = o.flip ? -1 : 1, deg = (side === 'L' ? (o.armL ?? 10) : (o.armR ?? -10)) * Math.PI / 180;
+    const sx = side === 'L' ? -95 : 95; const hx = sx - Math.sin(deg) * 178, hy = -10 + Math.cos(deg) * 178; return [o.x + hx * s * f, o.y + hy * s]; };
+  S.wristDot = (o, side, color = '#ff2840', r = 16, glow = true) => { const [hx, hy] = S.handPos(o, side);
+    return `<circle cx="${hx}" cy="${hy - 30 * (o.scale || 1)}" r="${r * (o.scale || 1)}" fill="${color}" stroke="#14161f" stroke-width="${4 * (o.scale || 1)}" ${glow ? 'filter="url(#glow)"' : ''}/>`; };
+  S.flash = (t, t0, dur = .5, color = '#fff') => { const k = t < t0 ? 0 : clamp(1 - (t - t0) / dur); return k > 0 ? `<rect width="1080" height="1920" fill="${color}" opacity="${k}"/>` : ''; };
+  S.label = (x, y, txt, k = 1, o = {}) => { if (k <= 0) return ''; const size = o.size || 54;
+    return `<g opacity="${clamp(k * 2)}" transform="translate(${x} ${y + (1 - ease.out(clamp(k))) * 30})"><text x="0" y="0" text-anchor="middle" font-size="${size}" font-weight="${o.weight || 800}" fill="${o.color || '#fff'}" letter-spacing="${o.ls ?? 3}" stroke="${o.stroke || 'none'}" stroke-width="${o.stroke ? size * .12 : 0}" paint-order="stroke">${esc(txt)}</text></g>`; };
+  S.sparkles = (t, x, y, n = 12, rad = 160, color = '#fff6c2', seed = 0) => Array.from({ length: n }, (_, i) => {
+    const a = noise(i + seed) * 6.283 + t * .6, r = rad * (0.4 + noise(i + seed + 5) * .6), tw = .5 + .5 * Math.sin(t * 6 + i * 1.7);
+    return `<path transform="translate(${x + Math.cos(a) * r} ${y + Math.sin(a) * r}) scale(${.6 + tw * .8})" d="M0 -14 L3 -3 L14 0 L3 3 L0 14 L-3 3 L-14 0 L-3 -3Z" fill="${color}" opacity="${tw}"/>`; }).join('');
+})();

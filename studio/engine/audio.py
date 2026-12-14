@@ -167,7 +167,7 @@ def mix(pdir):
     (p / "build").mkdir(exist_ok=True)
     tmp = p / "build" / "mix_raw.wav"; save_wav(tmp, out)
     # loudness normalisation to platform target (-14 LUFS, -1 dBTP)
-    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(tmp), "-af", "loudnorm=I=-14:TP=-1.0:LRA=11", "-ar", str(SR), str(p / "build" / "mix.wav")], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(tmp), "-af", "loudnorm=I=-14:TP=-1.5:LRA=11,alimiter=limit=0.79:attack=2:release=50:level=disabled", "-ar", str(SR), str(p / "build" / "mix.wav")], check=True)
     tmp.unlink()
     print("mix ok", dur, "s")
 

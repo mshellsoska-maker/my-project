@@ -1,0 +1,567 @@
+[
+{
+"text": "In",
+"start": 0.0,
+"end": 0.16
+},
+{
+"text": "this",
+"start": 0.24,
+"end": 0.32
+},
+{
+"text": "world,",
+"start": 0.4,
+"end": 1.04
+},
+{
+"text": "you",
+"start": 1.12,
+"end": 1.2
+},
+{
+"text": "can",
+"start": 1.28,
+"end": 1.36
+},
+{
+"text": "see",
+"start": 1.4,
+"end": 1.44
+},
+{
+"text": "a",
+"start": 1.52,
+"end": 1.68
+},
+{
+"text": "price",
+"start": 1.84,
+"end": 2.0
+},
+{
+"text": "tag",
+"start": 2.08,
+"end": 2.32
+},
+{
+"text": "above",
+"start": 2.48,
+"end": 2.64
+},
+{
+"text": "everyone's",
+"start": 2.72,
+"end": 3.2
+},
+{
+"text": "head.",
+"start": 3.28,
+"end": 4.0
+},
+{
+"text": "It's",
+"start": 4.04,
+"end": 4.16
+},
+{
+"text": "exactly",
+"start": 4.32,
+"end": 4.8
+},
+{
+"text": "how",
+"start": 4.88,
+"end": 5.04
+},
+{
+"text": "much",
+"start": 5.16,
+"end": 5.28
+},
+{
+"text": "they'd",
+"start": 5.32,
+"end": 5.44
+},
+{
+"text": "betray",
+"start": 5.52,
+"end": 5.84
+},
+{
+"text": "you",
+"start": 5.92,
+"end": 6.0
+},
+{
+"text": "for.",
+"start": 6.08,
+"end": 6.8
+},
+{
+"text": "My",
+"start": 6.88,
+"end": 6.96
+},
+{
+"text": "coworker:",
+"start": 7.08,
+"end": 7.92
+},
+{
+"text": "forty",
+"start": 8.04,
+"end": 8.2
+},
+{
+"text": "dollars.",
+"start": 8.24,
+"end": 9.12
+},
+{
+"text": "My",
+"start": 9.2,
+"end": 9.28
+},
+{
+"text": "boss:",
+"start": 9.48,
+"end": 10.0
+},
+{
+"text": "twelve",
+"start": 10.08,
+"end": 10.24
+},
+{
+"text": "hundred.",
+"start": 10.4,
+"end": 11.12
+},
+{
+"text": "My",
+"start": 11.2,
+"end": 11.28
+},
+{
+"text": "best",
+"start": 11.4,
+"end": 11.52
+},
+{
+"text": "friend",
+"start": 11.64,
+"end": 11.76
+},
+{
+"text": "since",
+"start": 11.88,
+"end": 12.0
+},
+{
+"text": "kindergarten:",
+"start": 12.08,
+"end": 13.04
+},
+{
+"text": "two",
+"start": 13.12,
+"end": 13.2
+},
+{
+"text": "million.",
+"start": 13.36,
+"end": 14.24
+},
+{
+"text": "My",
+"start": 14.32,
+"end": 14.4
+},
+{
+"text": "girlfriend?",
+"start": 14.52,
+"end": 15.44
+},
+{
+"text": "No",
+"start": 15.52,
+"end": 15.6
+},
+{
+"text": "tag",
+"start": 15.68,
+"end": 15.84
+},
+{
+"text": "at",
+"start": 15.92,
+"end": 16.0
+},
+{
+"text": "all.",
+"start": 16.08,
+"end": 16.64
+},
+{
+"text": "Nothing.",
+"start": 16.88,
+"end": 17.44
+},
+{
+"text": "Like",
+"start": 17.52,
+"end": 17.6
+},
+{
+"text": "she'd",
+"start": 17.64,
+"end": 17.92
+},
+{
+"text": "never",
+"start": 18.0,
+"end": 18.24
+},
+{
+"text": "sell",
+"start": 18.32,
+"end": 18.48
+},
+{
+"text": "me",
+"start": 18.52,
+"end": 18.56
+},
+{
+"text": "out",
+"start": 18.64,
+"end": 18.8
+},
+{
+"text": "for",
+"start": 18.92,
+"end": 19.04
+},
+{
+"text": "any",
+"start": 19.12,
+"end": 19.28
+},
+{
+"text": "amount.",
+"start": 19.48,
+"end": 20.08
+},
+{
+"text": "I",
+"start": 20.16,
+"end": 20.24
+},
+{
+"text": "proposed",
+"start": 20.32,
+"end": 20.64
+},
+{
+"text": "that",
+"start": 20.76,
+"end": 20.88
+},
+{
+"text": "same",
+"start": 21.0,
+"end": 21.12
+},
+{
+"text": "week.",
+"start": 21.2,
+"end": 22.0
+},
+{
+"text": "You",
+"start": 22.08,
+"end": 22.16
+},
+{
+"text": "can't",
+"start": 22.24,
+"end": 22.48
+},
+{
+"text": "see",
+"start": 22.56,
+"end": 22.64
+},
+{
+"text": "your",
+"start": 22.76,
+"end": 22.88
+},
+{
+"text": "own",
+"start": 22.96,
+"end": 23.2
+},
+{
+"text": "tag.",
+"start": 23.4,
+"end": 23.92
+},
+{
+"text": "Ever.",
+"start": 24.0,
+"end": 24.8
+},
+{
+"text": "Except",
+"start": 24.96,
+"end": 25.12
+},
+{
+"text": "in",
+"start": 25.2,
+"end": 25.36
+},
+{
+"text": "one",
+"start": 25.48,
+"end": 25.6
+},
+{
+"text": "place:",
+"start": 25.8,
+"end": 26.4
+},
+{
+"text": "a",
+"start": 26.44,
+"end": 26.48
+},
+{
+"text": "wedding",
+"start": 26.56,
+"end": 26.8
+},
+{
+"text": "mirror.",
+"start": 26.88,
+"end": 27.6
+},
+{
+"text": "Old",
+"start": 27.68,
+"end": 27.76
+},
+{
+"text": "superstition.",
+"start": 27.84,
+"end": 28.96
+},
+{
+"text": "On",
+"start": 29.04,
+"end": 29.12
+},
+{
+"text": "our",
+"start": 29.2,
+"end": 29.28
+},
+{
+"text": "wedding",
+"start": 29.32,
+"end": 29.52
+},
+{
+"text": "day,",
+"start": 29.6,
+"end": 30.0
+},
+{
+"text": "I",
+"start": 30.08,
+"end": 30.16
+},
+{
+"text": "looked",
+"start": 30.24,
+"end": 30.4
+},
+{
+"text": "into",
+"start": 30.52,
+"end": 30.64
+},
+{
+"text": "it.",
+"start": 30.72,
+"end": 31.2
+},
+{
+"text": "Above",
+"start": 31.36,
+"end": 31.52
+},
+{
+"text": "my",
+"start": 31.6,
+"end": 31.76
+},
+{
+"text": "head,",
+"start": 31.88,
+"end": 32.24
+},
+{
+"text": "in",
+"start": 32.36,
+"end": 32.48
+},
+{
+"text": "bright",
+"start": 32.64,
+"end": 32.8
+},
+{
+"text": "red",
+"start": 32.88,
+"end": 33.04
+},
+{
+"text": "letters:",
+"start": 33.12,
+"end": 33.92
+},
+{
+"text": "Two",
+"start": 34.0,
+"end": 34.24
+},
+{
+"text": "hundred",
+"start": 34.4,
+"end": 34.72
+},
+{
+"text": "dollars.",
+"start": 34.88,
+"end": 35.84
+},
+{
+"text": "She",
+"start": 35.92,
+"end": 36.08
+},
+{
+"text": "never",
+"start": 36.16,
+"end": 36.4
+},
+{
+"text": "had",
+"start": 36.44,
+"end": 36.48
+},
+{
+"text": "a",
+"start": 36.56,
+"end": 36.64
+},
+{
+"text": "tag",
+"start": 36.84,
+"end": 37.04
+},
+{
+"text": "because",
+"start": 37.2,
+"end": 37.36
+},
+{
+"text": "she'd",
+"start": 37.4,
+"end": 37.68
+},
+{
+"text": "never",
+"start": 37.84,
+"end": 38.0
+},
+{
+"text": "sell",
+"start": 38.12,
+"end": 38.24
+},
+{
+"text": "me.",
+"start": 38.32,
+"end": 38.8
+},
+{
+"text": "And",
+"start": 38.88,
+"end": 38.96
+},
+{
+"text": "I",
+"start": 39.12,
+"end": 39.173
+},
+{
+"text": "just",
+"start": 39.227,
+"end": 39.28
+},
+{
+"text": "found",
+"start": 39.36,
+"end": 39.6
+},
+{
+"text": "out...",
+"start": 39.68,
+"end": 40.4
+},
+{
+"text": "I",
+"start": 40.56,
+"end": 40.6
+},
+{
+"text": "would.",
+"start": 40.64,
+"end": 41.44
+},
+{
+"text": "Would",
+"start": 41.52,
+"end": 41.6
+},
+{
+"text": "you",
+"start": 41.64,
+"end": 41.68
+},
+{
+"text": "want",
+"start": 41.76,
+"end": 41.8
+},
+{
+"text": "to",
+"start": 41.84,
+"end": 41.92
+},
+{
+"text": "see",
+"start": 42.0,
+"end": 42.08
+},
+{
+"text": "yours?",
+"start": 42.12,
+"end": 42.8
+}
+]

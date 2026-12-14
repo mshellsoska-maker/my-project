@@ -1,0 +1,223 @@
+{
+ "id": "S-20261214-06",
+ "title": "In This World, Everyone Has a Price Tag Above Their Head",
+ "fps": 30,
+ "duration": 44.4,
+ "keywords": [
+  "price",
+  "tag",
+  "betray",
+  "forty",
+  "twelve",
+  "million",
+  "nothing",
+  "mirror",
+  "two",
+  "hundred",
+  "dollars",
+  "would",
+  "yours",
+  "red"
+ ],
+ "audio": {
+  "vo": "assets/vo.mp3",
+  "vo_offset": 0.3,
+  "sfx": [
+   {
+    "t": 0,
+    "name": "impact",
+    "gain": -9
+   },
+   {
+    "t": 0.1,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 0.35,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 0.6,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 0.85,
+    "name": "pop",
+    "gain": -12
+   },
+   {
+    "t": 4.4,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 4.7,
+    "name": "riser",
+    "gain": -17
+   },
+   {
+    "t": 5.8,
+    "name": "thump",
+    "gain": -8
+   },
+   {
+    "t": 7.2,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 8.34,
+    "name": "cash",
+    "gain": -9
+   },
+   {
+    "t": 9.6,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 10.38,
+    "name": "cash",
+    "gain": -9
+   },
+   {
+    "t": 11.6,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 12.38,
+    "name": "pop",
+    "gain": -11
+   },
+   {
+    "t": 13.1,
+    "name": "riser",
+    "gain": -16
+   },
+   {
+    "t": 13.85,
+    "name": "cash",
+    "gain": -7
+   },
+   {
+    "t": 13.85,
+    "name": "ding",
+    "gain": -13
+   },
+   {
+    "t": 14.7,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 15.82,
+    "name": "error",
+    "gain": -15
+   },
+   {
+    "t": 17.2,
+    "name": "ding",
+    "gain": -14
+   },
+   {
+    "t": 20.6,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 20.75,
+    "name": "ding",
+    "gain": -12
+   },
+   {
+    "t": 22.5,
+    "name": "whoosh",
+    "gain": -14
+   },
+   {
+    "t": 24.3,
+    "name": "error",
+    "gain": -11
+   },
+   {
+    "t": 26.7,
+    "name": "swipe",
+    "gain": -12
+   },
+   {
+    "t": 27.2,
+    "name": "ding",
+    "gain": -15
+   },
+   {
+    "t": 29.4,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 31.66,
+    "name": "riser",
+    "gain": -14
+   },
+   {
+    "t": 32.94,
+    "name": "thump",
+    "gain": -8
+   },
+   {
+    "t": 34.3,
+    "name": "impact",
+    "gain": -6
+   },
+   {
+    "t": 34.35,
+    "name": "heartbeat",
+    "gain": -8
+   },
+   {
+    "t": 36.3,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 40.0,
+    "name": "heartbeat",
+    "gain": -9
+   },
+   {
+    "t": 40.9,
+    "name": "heartbeat",
+    "gain": -8
+   },
+   {
+    "t": 41.8,
+    "name": "whoosh",
+    "gain": -15
+   },
+   {
+    "t": 42.0,
+    "name": "pop",
+    "gain": -11
+   },
+   {
+    "t": 42.3,
+    "name": "pop",
+    "gain": -11
+   }
+  ],
+  "music": {
+   "chords": [
+    "Dm",
+    "A#",
+    "F",
+    "A"
+   ],
+   "bar": 3.0,
+   "gain": -17
+  }
+ }
+}
