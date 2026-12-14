@@ -59,3 +59,9 @@ Slots (ET): lunch 12:30, evening 19:30; max 2/day. Buffer has no AI-label toggle
   или raw-запрос `GET https://www.googleapis.com/youtube/v3/videos?part=statistics&id=...`.
 - TikTok: официального пути в Zapier нет (только рекламные приложения) → скриншоты TikTok Studio от владельца;
   проверить, отдаёт ли Buffer (buffer_new_sent_item) статистику по отправленным TikTok-постам.
+
+## Лимит YouTube в Buffer (урок 2026-12-14)
+Buffer Free: **не больше 2 YouTube-постов за любые 24 часа подряд** (скользящее окно, не календарный день; посты, поставленные
+не агентом, тоже считаются). Ошибка: "The daily posting limit for this channel has been reached". Перед постановкой YT прочитать
+`buffer_new_sent_item` + очередь YouTube и проверить окно 24 ч для нового времени. Упавший пост не редактируется через Zapier —
+ставить заново (`buffer_add_to_queue`, method `schedule`) с видео по ссылке `media.video.details.location` из упавшего поста.
