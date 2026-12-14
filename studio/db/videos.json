@@ -1,1 +1,39 @@
-{"videos": []}
+{
+ "videos": [
+  {
+   "script_id": "S-20261214-02",
+   "title": "In This World, You Can Give Your Mom 10 Years",
+   "language": "en",
+   "duration_s": 52.6,
+   "qc_score": 93,
+   "file": "studio/publish/S-20261214-02.mp4",
+   "media_url": "https://raw.githubusercontent.com/mshellsoska-maker/my-project/c09a5001871760f98f2f5cfc937f542805d9fa2f/studio/publish/S-20261214-02.mp4",
+   "notion_page": "436d0dfb-e32e-81a3-a281-c4a451d85f8e",
+   "cost_usd": 0.064,
+   "posts": [
+    {
+     "platform": "youtube",
+     "buffer_post_id": "6b1f41548d90839a060d672a",
+     "status": "scheduled_in_buffer",
+     "due_at_utc": "2026-12-14T01:34:00Z",
+     "platform_video_id": null,
+     "published_confirmed": false
+    },
+    {
+     "platform": "tiktok",
+     "buffer_post_id": "6b1f4164d23376940a0cbc1a",
+     "status": "scheduled_in_buffer",
+     "due_at_utc": "2026-12-14T14:54:00Z",
+     "platform_video_id": null,
+     "published_confirmed": false
+    }
+   ],
+   "metrics": {
+    "24h": null,
+    "72h": null,
+    "7d": null,
+    "30d": null
+   }
+  }
+ ]
+}

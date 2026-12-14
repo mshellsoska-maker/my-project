@@ -1,0 +1,38 @@
+{
+ "id": "S-20261214-06",
+ "date": "2026-12-14",
+ "technical_score_of_40": 40,
+ "technical": {
+  "duration": 44.4,
+  "fps": 30,
+  "resolution": "1080x1920",
+  "codec": "h264/aac",
+  "lufs": -15.2,
+  "true_peak": -1.7,
+  "black_segments": 0,
+  "silences": 0
+ },
+ "creative_of_60": {
+  "hook_first_3s": 14,
+  "story_twist": 14,
+  "visual_quality_consistency": 11,
+  "captions_sync_safe_zone": 9,
+  "audio_mix": 4
+ },
+ "total": 92,
+ "threshold": 90,
+ "verdict": "PASS",
+ "frames_reviewed": 23,
+ "fixed_before_pass": [
+  "true peak +0.6 dBTP -> limiter added to engine (-1.7)",
+  "$2,000,000 counter lagged VO",
+  "$5,000 tag clipped at frame edge",
+  "polaroid caption overlapped",
+  "WEDDING MIRROR label clipped",
+  "groom cut by frame edge in mirror scene"
+ ],
+ "known_minor": [
+  "$12 and $5,000 tags slightly overlap in opening shot",
+  "simple flat character style"
+ ]
+}
