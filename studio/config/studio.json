@@ -1,6 +1,8 @@
 {
-  "language": "ru",
-  "schedule": {"daily_research": "09:00 America/New_York"},
+  "language": "en",
+  "schedule": {
+    "daily_research": "09:00 America/New_York"
+  },
   "code_branch": "claude/cool-fermi-7lxscp",
   "notion": {
     "hub_page": "https://app.notion.com/p/435d0dfbe32e81649168cff5d9a0f548",
@@ -10,19 +12,40 @@
     "youtube_selected_api": "YouTubeV4CLIAPI",
     "buffer_selected_api": "BufferCLIAPI",
     "buffer_organization_id": "6b1ee0cb7bc56bb7867819b9",
-    "buffer_channels": {"youtube": "6b1f0119ce80d47a49a2d0e6", "tiktok": "6b1ee194ce80d47a49a08fae", "instagram": null},
+    "buffer_channels": {
+      "youtube": "6b1f0119ce80d47a49a2d0e6",
+      "tiktok": "6b1ee194ce80d47a49a08fae",
+      "instagram": null
+    },
     "telegram_bot": "@airulin_bot",
     "telegram_chat_id": null
   },
   "elevenlabs": {
     "tts_model": "eleven_v4",
-    "default_voice": {"id": "LlfRWlOnd3NaQBSoUtnl", "name": "Alexey - Deep Russian Storyteller"},
-    "alt_voices": {
-      "female_warm": {"id": "3FmQ8HQGESvn148PsqrW", "name": "Julianna Evergreen - Warm & Husky"},
-      "male_calm": {"id": "vpZPTtZ8M7lCRhLvDsA3", "name": "Alex Bell - Warm and Calm Narrator"},
-      "female_lively": {"id": "f2EQNLHF7rLwSqoOy0ZY", "name": "Klara - Lively & Expressive"}
+    "default_voice": {
+      "id": "TLC61WvtioR7PrhxZ1RH",
+      "name": "Leo - The Engaging Narrator & Storyteller (American)"
     },
-    "measured_cost": "eleven_v4 ≈ 0.5 credits/char with MCP discount (69 chars = 34.5 credits = $0.0063)"
+    "alt_voices": {
+      "male_calm_trusted": {
+        "id": "q6K6eJHlET6X3ASlVWD9",
+        "name": "Clark - The Trusted Narrator & Storyteller (American)"
+      },
+      "male_mystery": {
+        "id": "Exv6tD1bSqqEOJlb8Ez7",
+        "name": "Ben Chamsou - Narrator & Storyteller (American)"
+      },
+      "female_warm": {
+        "id": "S8fvCTNkUyToiumExm4N",
+        "name": "Conversational Katie (American)"
+      },
+      "female_british": {
+        "id": "dAlhI9qAHVIjXuVppzhW",
+        "name": "Tamsin - warm, articulate (British)"
+      }
+    },
+    "measured_cost": "eleven_v4 ≈ 0.5 credits/char with MCP discount (69 chars = 34.5 credits = $0.0063)",
+    "note": "Library voices only (no cloning of real people). Russian voices retired 2026-12-14."
   },
   "budget": {
     "status": "PROPOSED — awaiting owner confirmation",
@@ -32,11 +55,19 @@
     "elevenlabs_min_credits_reserve": 20000
   },
   "publishing": {
-    "platforms": ["youtube", "tiktok"],
+    "platforms": [
+      "youtube",
+      "tiktok"
+    ],
     "ai_disclosure": true,
     "max_posts_per_day_per_platform": 2,
     "dedupe_key": "script_id",
     "public_media_hosting": "TO VERIFY: ElevenLabs signed URL; fallback public GitHub repo created by owner"
   },
-  "qc_threshold": 90
+  "qc_threshold": 90,
+  "owner_communication_language": "ru",
+  "research_market": {
+    "regionCode": "US",
+    "relevanceLanguage": "en"
+  }
 }

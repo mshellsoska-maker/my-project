@@ -1,3 +1,5 @@
+**Язык всех видео: английский** (с 2026-12-14). Общение с владельцем — по-русски.
+
 # AI Content Studio — автономная студия вертикальных анимационных видео
 
 Пульт в Notion: «AI Content Studio» → база «Сценарии и видео». Источник истины — эта папка в репозитории.
@@ -12,7 +14,7 @@
 | 4 | 10 ORIGINAL SCRIPTS | Scriptwriter + Creative Director | метрики + история идей → `scripts_db/<дата>.json` + Notion | Claude | ✅ первые 10 готовы |
 | 5 | HUMAN SELECTION | — | ответ «2, 5, 8» в сессии | вы | ⏳ ожидает |
 | 6 | STORYBOARD | Storyboard + Character Design | сценарий → `projects/<id>/project.json`, `scenes.js` | Claude, правила в `agents/AGENTS.md` | ✅ формат готов |
-| 7 | VOICEOVER | Voiceover | текст → mp3 + пословные таймкоды | ElevenLabs (eleven_v4, голос «Alexey — Deep Russian Storyteller») | ✅ проверено |
+| 7 | VOICEOVER | Voiceover | текст → mp3 + пословные таймкоды | ElevenLabs (eleven_v4, голос «Leo — The Engaging Narrator» (EN, американский)) | ✅ проверено |
 | 8 | VISUALS / ANIMATION | Animation | scenes.js → кадры 1080×1920 | `engine/lib.js` + `engine/render.mjs` (Chromium + SVG) | ✅ проверено (180 кадров / 8 с) |
 | 9 | SOUND DESIGN | Sound Design | таймлайн событий → SFX + музыка | `engine/audio.py` (14 процедурных SFX, эмбиент-музыка, дакинг) + ElevenLabs SFX/Music при необходимости | ✅ |
 | 10 | SUBTITLES | Video Editor | таймкоды слов → субтитры с подсветкой | `Studio.captions` (Montserrat 900, 2 строки, безопасная зона) | ✅ |

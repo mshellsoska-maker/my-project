@@ -76,7 +76,7 @@ def analyze(day_dir, now=None):
             avg = c["total_views"] / c["videos"]
             v["outlier_x"] = round(v["views"] / avg, 2)
             v["channel_subs"] = c["subs"]
-            v["channel_age_days"] = (now - datetime.fromisoformat(c["created"] + "T00:00:00+00:00")).days
+            v["channel_age_days"] = (now - datetime.fromisoformat(c["created"][:10] + "T00:00:00+00:00")).days
             if c["subs"]:
                 v["sub_ratio"] = round(v["views"] / c["subs"], 1)
     (d / "metrics.json").write_text(json.dumps(vids, ensure_ascii=False, indent=1))

@@ -4,6 +4,7 @@
 продолжает производство. Конфигурация: `config/studio.json`. Роли и QC-рубрика: `agents/AGENTS.md`.
 
 ## Жёсткие правила
+- **Все видео — на английском языке** (озвучка, субтитры, заголовки, описания, хэштеги). С владельцем общаться по-русски.
 - Не выдумывать статистику. Метрики, недоступные через публичный API (удержание, CTR, показы,
   репосты), помечать «нет данных».
 - Не копировать чужие сценарии/персонажей; только оригинальные истории.
@@ -31,9 +32,10 @@ python3 -c "import numpy" && ffmpeg -version | head -1 && node -e "require('play
    (чтобы не повторять темы и учитывать результаты).
 2. **Trend Research + YouTube Analytics.** Через Zapier `youtube_make_api_get_request`:
    - 5–7 запросов `search.list` (part=snippet, type=video, videoDuration=short, order=viewCount,
-     publishedAfter = сегодня − 7…14 дней, regionCode=RU, relevanceLanguage=ru, maxResults=20–50).
-     Темы ротировать: «что если», «история с неожиданной концовкой», «анимация», «мотивация»,
-     «факты о мозге», «загадка детектив», «жизненная история» + темы из learnings.
+     publishedAfter = сегодня − 7…14 дней, regionCode=US, relevanceLanguage=en, maxResults=20–50).
+     Запросы на английском, ротировать: "in this world everyone", "what if animation", "animated story plot twist",
+     "emotional story animation", "optical illusion brain test", "mystery riddle can you solve it" + темы из learnings.
+     Не-англоязычные видео из выборки исключать.
    - `videos.list` (part=snippet,statistics,contentDetails; до 50 id за вызов) и `channels.list`
      (part=snippet,statistics).
    - Квота: search.list = 100 ед., остальные = 1 ед.; бюджет на день ≤ 1 500 ед.
@@ -42,7 +44,7 @@ python3 -c "import numpy" && ffmpeg -version | head -1 && node -e "require('play
    - Цель: 50–100 уникальных видео.
 3. **Scriptwriter + Creative Director.** Написать ровно 10 новых оригинальных сценариев в
    `scripts_db/<date>.json` (поля: rank, id `S-YYYYMMDD-NN`, category, title, hook, voiceover, synopsis,
-   twist, visual_style, duration_s, viral_score 1–100 (прогноз), why, est_cost_usd). Русский язык.
+   twist, visual_style, duration_s, viral_score 1–100 (прогноз), why, est_cost_usd). Язык сценариев — английский (американский разговорный); в сообщении владельцу можно дать краткий перевод названия на русский.
    Отсортировать по viral_score. Хук ≤ 3 с, финал с твистом и вопросом зрителю (для комментариев).
 4. Создать 10 страниц в Notion (data source из `config/studio.json`), статус «Предложен».
 5. Отправить владельцу сводку: Telegram (если `telegram_chat_id` известен) + ответ сессии.
