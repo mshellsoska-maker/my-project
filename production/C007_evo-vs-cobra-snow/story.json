@@ -1,0 +1,385 @@
+{
+ "id": "C007",
+ "note": "",
+ "hero": "cobra",
+ "look": "real",
+ "hudAlways": true,
+ "cars": {
+  "cobra": {
+   "file": "mustang_cobra00.glb",
+   "len": 4.66,
+   "flip": true
+  },
+  "evo": {
+   "file": "evo9.glb",
+   "len": 4.49,
+   "flip": true
+  }
+ },
+ "traffic": [],
+ "accent": [
+  "cobra",
+  "evo",
+  "v8",
+  "awd",
+  "rwd",
+  "snow"
+ ],
+ "pre": {
+  "at": "But tonight",
+  "off": 0.3,
+  "hook": true,
+  "pad": 0.45,
+  "accent": [
+   "385",
+   "radio",
+   "seat",
+   "snowing"
+  ],
+  "shot": {
+   "shot": "profile",
+   "mph": 28,
+   "kind": "snowpass",
+   "env": "snownight",
+   "snow": true,
+   "lz": 0.6
+  }
+ },
+ "props": [
+  {
+   "type": "chaser",
+   "car": "evo",
+   "t0At": "Imagine",
+   "end": 8.4,
+   "x": -1.9,
+   "gap0": -2.6,
+   "gap1": -2.2,
+   "t1": 8.4
+  },
+  {
+   "type": "chaser",
+   "car": "evo",
+   "t0At": "On a dry track",
+   "end": 42.7,
+   "x": -1.9,
+   "gap0": -2.5,
+   "gap1": 6.0,
+   "t1": 42.7
+  },
+  {
+   "type": "chaser",
+   "car": "evo",
+   "t0At": "But tonight",
+   "end": 47.6,
+   "x": -1.9,
+   "gap0": -2.4,
+   "gap1": -2.2,
+   "t1": 47.6
+  },
+  {
+   "type": "chaser",
+   "car": "evo",
+   "t0At": "So which key",
+   "end": 80,
+   "x": -1.9,
+   "gap0": -2.4,
+   "gap1": -2.0,
+   "t1": 80
+  }
+ ],
+ "sound": {
+  "bedFile": "audio/music.mp3",
+  "bedVol": 0.5,
+  "amb": true,
+  "whoosh": true,
+  "cues": [
+   {
+    "sfx": "pass_by",
+    "at": "On a dry track",
+    "vol": 0.6
+   },
+   {
+    "sfx": "hit",
+    "at": "But tonight",
+    "vol": 0.7
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "at": "Imagine",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 18,
+   "lz": -1.0,
+   "hud": {
+    "chip": "FIRST SNOW",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "2006",
+     "color": "w",
+     "sub": "FIRST SNOW. ONE SET OF KEYS.",
+     "y": 250,
+     "scale": 1.3
+    }
+   ]
+  },
+  {
+   "at": "Key 1",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 30,
+   "hud": {
+    "chip": "KEY ONE",
+    "year": "2000"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "COBRA R",
+     "color": "r",
+     "sub": "2000 MUSTANG SVT",
+     "y": 250,
+     "until": "R"
+    },
+    {
+     "type": "engine",
+     "text": "5.4 V8",
+     "color": "r",
+     "sub": "DOHC",
+     "y": 190,
+     "at": "5.4",
+     "until": "V8"
+    },
+    {
+     "type": "stat",
+     "value": 385,
+     "unit": "HP",
+     "label": "FORD RATING",
+     "color": "r",
+     "y": 270,
+     "at": "385"
+    }
+   ]
+  },
+  {
+   "at": "Only 300",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 22,
+   "hud": {
+    "chip": "RARE",
+    "year": "2000"
+   },
+   "info": [
+    {
+     "type": "stat",
+     "value": 300,
+     "unit": "BUILT",
+     "label": "THAT'S ALL",
+     "color": "w",
+     "y": 260,
+     "until": "built"
+    },
+    {
+     "type": "head",
+     "text": "STRIPPED",
+     "color": "r",
+     "sub": "NO A/C · NO RADIO · NO BACK SEAT",
+     "y": 250,
+     "at": "Ford stripped"
+    }
+   ]
+  },
+  {
+   "at": "And all that power",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 34,
+   "hud": {
+    "chip": "DRIVE",
+    "year": "2000"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "RWD",
+     "color": "r",
+     "sub": "ALL 385 HP TO THE REAR WHEELS",
+     "y": 250,
+     "rot": -3
+    }
+   ]
+  },
+  {
+   "at": "Key 2",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 30,
+   "car": "evo",
+   "hud": {
+    "chip": "KEY TWO",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "EVO IX",
+     "color": "y",
+     "sub": "MITSUBISHI LANCER EVOLUTION",
+     "y": 250,
+     "until": "IX"
+    },
+    {
+     "type": "engine",
+     "text": "2.0 TURBO",
+     "color": "y",
+     "sub": "I4",
+     "y": 190,
+     "at": "2.0",
+     "until": "turbo 4"
+    },
+    {
+     "type": "stat",
+     "value": 286,
+     "unit": "HP",
+     "label": "MITSUBISHI · 99 LESS",
+     "color": "y",
+     "y": 270,
+     "at": "286"
+    }
+   ]
+  },
+  {
+   "at": "But it drives",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 34,
+   "car": "evo",
+   "hud": {
+    "chip": "DRIVE",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "AWD",
+     "color": "y",
+     "sub": "ALL FOUR WHEELS",
+     "y": 250,
+     "until": "wheels"
+    },
+    {
+     "type": "stat",
+     "value": 300,
+     "pre": "≈",
+     "unit": "LB",
+     "label": "LIGHTER THAN THE COBRA",
+     "color": "w",
+     "y": 260,
+     "at": "about"
+    }
+   ]
+  },
+  {
+   "at": "On a dry track",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": 0.35,
+   "mph": 80,
+   "lz": 1.0,
+   "hud": {
+    "chip": "DRY TRACK",
+    "year": "?"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "DRY TRACK?",
+     "color": "r",
+     "sub": "COBRA IS THE MONSTER",
+     "y": 250,
+     "scale": 0.9
+    }
+   ]
+  },
+  {
+   "at": "But tonight",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 16,
+   "flash": 1,
+   "hud": {
+    "chip": "TONIGHT",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "BUT TONIGHT",
+     "color": "w",
+     "sub": "WHITE ROAD · STEEP HILL",
+     "y": 260,
+     "scale": 0.8
+    }
+   ]
+  },
+  {
+   "at": "So which key",
+   "shot": "profile",
+   "kind": "snowpass",
+   "env": "snownight",
+   "whip": 0.3,
+   "snow": true,
+   "mph": 18,
+   "lz": -1.2,
+   "hud": {
+    "chip": "YOUR PICK",
+    "year": "?"
+   },
+   "info": [
+    {
+     "type": "vs",
+     "top": "COMMENT BELOW",
+     "y": 150,
+     "a": {
+      "name": "COBRA R",
+      "sub": "385 HP · RWD · ~3,590 LB",
+      "color": "#ff4a4a"
+     },
+     "b": {
+      "name": "EVO IX",
+      "sub": "286 HP · AWD · ~3,274 LB",
+      "color": "#ffd23f"
+     }
+    }
+   ]
+  }
+ ]
+}

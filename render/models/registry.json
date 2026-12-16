@@ -56,5 +56,17 @@
   "verified": "2026-12-14",
   "credit": "\"( FREE ) Dodge Challenger SRT\" by 3Duae",
   "note": "checked on C006 qa_cars: long hood was trailing with flip=false -> nose points +z, flip=true"
+ },
+ "evo9.glb": {
+  "flip": true,
+  "verified": "2026-12-16",
+  "credit": "\"Mitsubishi Lancer Evolution IX\" by benitkibabu",
+  "note": "tools/orient: hood trails unflipped"
+ },
+ "mustang_cobra00.glb": {
+  "flip": true,
+  "verified": "2026-12-16",
+  "credit": "\"Ford Mustang SVT Cobra R '00\" by DanielZhabotinsky",
+  "note": "tools/orient: hood trails unflipped"
  }
 }

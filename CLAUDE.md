@@ -32,8 +32,8 @@
 - **Самопроверка (решение владельца 2026-12-13):** перед Buffer агент сам проходит
   `automation/qa_checklist.md` (ориентация каждой машины, камера, текст, звук, файл). Не прошло — не ставить в очередь.
 - Площадки: TikTok (Buffer, автопубликация) + **YouTube Shorts** «Rearview Tales» (Buffer, автопубликация, channelId `6b1f0119ce80d47a49a2d0e6`) — решение 2026-12-13.
-- Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel**; `env` += **tunnel | rainnight**;
-  поле сцены `"rain": true`. Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
+- Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel | snowpass** (зимний перевал, ели только на дальней стороне — для профиля); `env` += **tunnel | rainnight**;
+  поля сцены `"rain": true`, `"snow": true` (падающий снег). Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
 - Автопроверка: `node render/qa.mjs production/<dir>` (FAIL = не публиковать) + глазами `qa_cars.jpg`.
 - Тренды (решение 2026-12-13): агент каждый день сам смотрит тренды YouTube Shorts через Zapier YouTube API
   (`reports/<дата>_trends.md`), не только про машины, но и любые ИИ-ролики (мультяшные люди, 3D-тун, AI storytime,

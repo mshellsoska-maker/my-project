@@ -32,3 +32,10 @@ Added 2026-12-14 (CC BY 4.0, Sketchfab via Objaverse):
 |---|---|---|---|
 | camaro_ss16.glb | Chevrolet Camaro SS 2016 | David_Holiday | https://sketchfab.com/3d-models/52a8e833445142eebd6e0cae8b72cfc6 |
 | challenger_srt.glb | ( FREE ) Dodge Challenger SRT | 3Duae | https://sketchfab.com/3d-models/38a1fd572beb433fa2d26d8c1070c8fa |
+
+Added 2026-12-16 (CC BY 4.0, Sketchfab via Objaverse):
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| evo9.glb | Mitsubishi Lancer Evolution IX | benitkibabu | https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b |
+| mustang_cobra00.glb | Ford Mustang SVT Cobra R '00 | DanielZhabotinsky | https://sketchfab.com/3d-models/857f048c4bbb40b4be4fb0b765a52116 |

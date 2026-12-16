@@ -195,7 +195,7 @@ const ENV = {
   rainnight:{ top: '#05070f', mid: '#10172e', bot: '#1d2640', fog: '#141b30', fogN: 25, fogF: 200, hemi: ['#9aaad8', '#121522', 1.1], sun: ['#a8b8e8', .7], stars: 0, moon: false, sunDisc: false, road: '#151826', ground: '#121820', lamps: true },
   sunset:{ top: '#1d1f52', mid: '#e0566b', bot: '#ffc46b', fog: '#d77068', fogN: 60, fogF: 480, hemi: ['#ffb894', '#3a2440', 1.5], sun: ['#ff9d5c', 2.4], stars: 0, moon: false, sunDisc: true, road: '#332c45', ground: '#5a5a3a', lamps: true },
 };
-// world kind: 'suburb' | 'city' | 'alaska'
+// world kind: 'suburb' | 'city' | 'alaska' | 'snowpass' (alaska with pines only on the far side, for profile shots)
 const CH = 40;               // chunk length (m)
 let chunks = new Map(), curKind = null, curEnvName = null;
 const world = new THREE.Group(); scene.add(world);
@@ -225,7 +225,7 @@ function addLamps(g, sx) {
 }
 function buildChunk(i, kind, env) {
   const g = new THREE.Group(); g.position.z = -i * CH; const E = ENV[env];
-  const r = k => hash(i * 13.37 + k * 0.731 + (kind === 'city' || kind === 'street' ? 5 : kind === 'alaska' ? 9 : 1));
+  const r = k => hash(i * 13.37 + k * 0.731 + (kind === 'city' || kind === 'street' ? 5 : kind === 'alaska' || kind === 'snowpass' ? 9 : 1));
   const road = new THREE.Mesh(new THREE.PlaneGeometry(R * 2, CH), toon('#ffffff', { map: roadTex(E.road) })); road.rotation.x = -Math.PI / 2; road.position.z = -CH / 2; road.userData.outlineParameters = { visible: false }; g.add(road);
   for (const sx of [-1, 1]) {
     const gr = new THREE.Mesh(new THREE.PlaneGeometry(160, CH), toon(kind === 'desert' ? '#7a5640' : kind === 'bridge' ? '#0a1838' : E.ground)); gr.rotation.x = -Math.PI / 2; gr.position.set(sx * (R + 80), kind === 'bridge' ? -16 : -0.02, -CH / 2); gr.userData.outlineParameters = { visible: false }; g.add(gr);
@@ -305,9 +305,9 @@ function buildChunk(i, kind, env) {
         pool.rotation.x = -Math.PI / 2; pool.position.set(sx * (R - 2), .03, lz); g.add(pool); }
     }
     const roof = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + 4, .6, CH), toon('#4f4a42')); roof.position.set(0, 6.8, -CH / 2); g.add(roof);
-  } else if (kind === 'alaska') {
+  } else if (kind === 'alaska' || kind === 'snowpass') {
     for (const sx of [-1, 1]) {
-      for (let k = 0; k < 10; k++) { const tz = -r(k + sx * 11) * CH, tx = sx * (R + 3 + r(k * 3 + sx) * 40), s = 1.4 + r(k * 5) * 2.2;
+      for (let k = 0; k < 10; k++) { if (kind === 'snowpass' && sx > 0) break; const tz = -r(k + sx * 11) * CH, tx = sx * (R + 3 + r(k * 3 + sx) * 40), s = 1.4 + r(k * 5) * 2.2;
         const pine = new THREE.Mesh(new THREE.ConeGeometry(1.3 * s, 4.2 * s, 7), toon(['#1f4a3a', '#24553f', '#1a3f33'][k % 3])); pine.position.set(tx, 2.1 * s, tz); g.add(pine);
         const cap = new THREE.Mesh(new THREE.ConeGeometry(.7 * s, 1.4 * s, 7), toon('#f4f8ff')); cap.position.set(tx, 3.7 * s, tz); g.add(cap); }
       const bank = new THREE.Mesh(new THREE.BoxGeometry(2, .5, CH), toon('#ffffff')); bank.position.set(sx * (R + 1.2), .25, -CH / 2); g.add(bank);
@@ -319,7 +319,7 @@ function buildChunk(i, kind, env) {
 const far = new THREE.Group(); scene.add(far);
 function buildFar(kind) {
   far.clear();
-  if (kind === 'alaska') for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = 380 + hash(k) * 120, h = 90 + hash(k * 3) * 130;
+  if (kind === 'alaska' || kind === 'snowpass') for (let k = 0; k < 26; k++) { const a = k / 26 * Math.PI * 2, d = 380 + hash(k) * 120, h = 90 + hash(k * 3) * 130;
     const m = new THREE.Mesh(new THREE.ConeGeometry(70 + hash(k * 7) * 60, h, 5), toon(k % 2 ? '#6d86b0' : '#5b739c')); m.position.set(Math.sin(a) * d, h / 2 - 5, Math.cos(a) * d); far.add(m);
     const s = new THREE.Mesh(new THREE.ConeGeometry((70 + hash(k * 7) * 60) * .38, h * .38, 5), toon('#ffffff')); s.position.set(m.position.x, h - 5 - h * .19, m.position.z); far.add(s); }
   if (kind === 'city' || kind === 'street' || kind === 'bridge') for (let k = 0; k < 60; k++) { const a = k / 60 * Math.PI * 2, d = 330, h = 40 + hash(k) * 110, w = 20 + hash(k * 2) * 25;
@@ -574,6 +574,13 @@ function rainFX(t, amt) {
     fx.beginPath(); fx.moveTo(x, y); fx.lineTo(x - len * .18, y + len); fx.stroke(); }
   fx.restore();
 }
+function snowFX(t, amt) { // falling flakes (scene "snow": true | 0..1), drift sideways like the car's motion
+  fx.save();
+  for (let i = 0; i < 320 * amt; i++) { const sp = 120 + hash(i * 3.7) * 220, r = 1.6 + hash(i * 6.1) * 4.2, x0 = hash(i * 1.9) * (W + 400) - 200;
+    const y = ((hash(i * 5.3) * H + t * sp) % (H + 20)) - 10, x = ((x0 - t * (180 + r * 60) + Math.sin(t * 1.3 + i) * 18) % (W + 400) + W + 400) % (W + 400) - 200;
+    fx.fillStyle = `rgba(255,255,255,${.35 + hash(i * 2.9) * .5})`; fx.beginPath(); fx.arc(x, y, r, 0, Math.PI * 2); fx.fill(); }
+  fx.restore();
+}
 window.renderAt = (tt) => {
   const PRE = TL.pre; let t = tt; const inPre = !!(PRE && tt < PRE.dur);
   if (PRE) t = inPre ? PRE.from + tt : tt - PRE.dur;
@@ -603,7 +610,7 @@ window.renderAt = (tt) => {
   const pw = document.getElementById('police');
   if (pol || (CARS[S.car || TL.hero].userData.siren)) { pw.style.opacity = .55; pw.style.background = `linear-gradient(90deg, ${ph ? 'rgba(255,35,56,.55)' : 'rgba(0,0,0,0)'} 0%, rgba(0,0,0,0) 28%, rgba(0,0,0,0) 72%, ${ph ? 'rgba(0,0,0,0)' : 'rgba(47,107,255,.55)'} 100%)`; } else pw.style.opacity = 0;
   updateChunks(carZ);
-  const tOn = S.kind !== 'alaska' || true, dens = S.kind === 'alaska' ? 3 : 1;
+  const tOn = S.kind !== 'alaska' || true, dens = S.kind === 'alaska' || S.kind === 'snowpass' ? 3 : 1;
   TRAFFIC.forEach((c, j) => { const u = c.userData; const z = u.onc ? -(u.z0 - u.v * t) : -(u.z0 + u.v * t);
     c.position.set(u.lane, 0, z); c.visible = (S.traffic ?? true) && j % dens === 0 && Math.abs(z - carZ) < 260 && !(Math.abs(z - carZ) < 6 && Math.abs(u.lane - hero.position.x) < 2.5);
     u.ls.forEach(s => s.material.opacity = night || S.env === 'snownight' ? .9 : u.onc ? .25 : .45); });
@@ -682,6 +689,7 @@ window.renderAt = (tt) => {
   speedLines(t, clamp((mph - 45) / 70, 0, 1) * (S.lines ?? 1), S.shot === 'side' || S.shot === 'sideLow' ? W * .5 : vx, S.shot === 'side' || S.shot === 'sideLow' ? H * .45 : vy);
   for (const c of (TL.confetti || [])) confetti(t - c);
   if (S.rain) rainFX(t, S.rain === true ? 1 : S.rain);
+  if (S.snow) snowFX(t, S.snow === true ? 1 : S.snow);
   // flash on cut
   $('flash').style.opacity = inPre ? 0 : (S.flash || (PRE && Math.abs(tt - PRE.dur) < .2) ? .7 : .18) * (1 - eout(lt / .18));
 
