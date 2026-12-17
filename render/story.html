@@ -267,7 +267,7 @@ function buildChunk(i, kind, env) {
     for (const sx of [-1, 1]) {
       for (let pz = -5; pz > -CH; pz -= 20) { const post = new THREE.Mesh(new THREE.BoxGeometry(.14, 1.1, .14), toon('#e8e8e8')); post.position.set(sx * (R + 1.2), .55, pz); g.add(post);
         const rf = glow(sx > 0 ? '#ffb347' : '#ffffff', .45, .8); rf.position.set(sx * (R + 1.2), 1.0, pz + .08); g.add(rf); }
-      for (let k = 0; k < 4; k++) { const tz = -r(k + sx * 11) * CH, tx = sx * (R + 10 + r(k * 3 + sx) * 40), s = 1.5 + r(k * 5) * 2;
+      for (let k = 0; k < 4; k++) { if (sx > 0) break; /* no near-side trees: they black out profile shots (C008) */ const tz = -r(k + sx * 11) * CH, tx = sx * (R + 10 + r(k * 3 + sx) * 40), s = 1.5 + r(k * 5) * 2;
         const b = new THREE.Mesh(new THREE.ConeGeometry(1.2 * s, 4 * s, 6), toon('#16231f')); b.position.set(tx, 2 * s, tz); g.add(b); }
     }
   } else if (kind === 'desert') {

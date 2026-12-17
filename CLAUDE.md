@@ -33,7 +33,7 @@
   `automation/qa_checklist.md` (ориентация каждой машины, камера, текст, звук, файл). Не прошло — не ставить в очередь.
 - Площадки: TikTok (Buffer, автопубликация) + **YouTube Shorts** «Rearview Tales» (Buffer, автопубликация, channelId `6b1f0119ce80d47a49a2d0e6`) — решение 2026-12-13.
 - Движок: локации `kind` = suburb | city | highway | desert | alaska | **bridge | tunnel | snowpass** (зимний перевал, ели только на дальней стороне — для профиля); `env` += **tunnel | rainnight**;
-  поля сцены `"rain": true`, `"snow": true` (падающий снег). Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
+  поля сцены `"rain": true`, `"snow": true` (падающий снег). Для профильных кадров: `highway` (с 2026-12-17 без деревьев ближней стороны), `bridge`, `street`, `snowpass`; `city`/`tunnel` закрывают машину — не использовать. В окне хука (`pre`) не менять `car` у сцен. Модели и их ориентация — `render/models/registry.json` (новая модель → `tools/orient.mjs`).
 - Автопроверка: `node render/qa.mjs production/<dir>` (FAIL = не публиковать) + глазами `qa_cars.jpg`.
 - Тренды (решение 2026-12-13): агент каждый день сам смотрит тренды YouTube Shorts через Zapier YouTube API
   (`reports/<дата>_trends.md`), не только про машины, но и любые ИИ-ролики (мультяшные люди, 3D-тун, AI storytime,

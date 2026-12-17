@@ -1,0 +1,425 @@
+{
+ "id": "C008",
+ "note": "",
+ "hero": "civic",
+ "look": "real",
+ "hudAlways": true,
+ "cars": {
+  "civic": {
+   "file": "civic98.glb",
+   "len": 4.18,
+   "flip": true
+  },
+  "rx7": {
+   "file": "rx7fd.glb",
+   "len": 4.3,
+   "flip": true
+  }
+ },
+ "traffic": [],
+ "accent": [
+  "civic",
+  "rx-7",
+  "rotary",
+  "vtec",
+  "turbo",
+  "turbos",
+  "america",
+  "2017"
+ ],
+ "pre": {
+  "at": "But this road",
+  "off": 0.2,
+  "hook": true,
+  "pad": 0.45,
+  "accent": [
+   "america",
+   "three",
+   "never"
+  ],
+  "shot": {
+   "shot": "profile",
+   "mph": 60,
+   "kind": "highway",
+   "env": "night",
+   "lz": 0.6
+  }
+ },
+ "props": [
+  {
+   "type": "chaser",
+   "car": "rx7",
+   "t0At": "Then an RX-7",
+   "t1At": "Its engine",
+   "endAt": "Its engine",
+   "x": -1.9,
+   "gap0": 9.0,
+   "gap1": -0.4
+  },
+  {
+   "type": "chaser",
+   "car": "rx7",
+   "t0At": "On a long straight",
+   "t1At": "But this road",
+   "endAt": "But this road",
+   "x": -1.9,
+   "gap0": -0.6,
+   "gap1": -11.0
+  },
+  {
+   "type": "chaser",
+   "car": "rx7",
+   "t0At": "But this road",
+   "t1At": "The Civic Type R",
+   "endAt": "The Civic Type R",
+   "x": -1.9,
+   "gap0": -1.2,
+   "gap1": -0.4
+  },
+  {
+   "type": "chaser",
+   "car": "rx7",
+   "t0At": "So one road",
+   "end": 999,
+   "t1": 999,
+   "x": -1.9,
+   "gap0": -0.4,
+   "gap1": -0.2
+  }
+ ],
+ "sound": {
+  "bedFile": "audio/music.mp3",
+  "bedVol": 0.5,
+  "amb": true,
+  "whoosh": true,
+  "cues": [
+   {
+    "sfx": "pass_by",
+    "at": "Then an RX-7",
+    "vol": 0.6
+   },
+   {
+    "sfx": "pass_by",
+    "at": "On a long straight",
+    "vol": 0.6
+   },
+   {
+    "sfx": "hit",
+    "at": "But this road",
+    "vol": 0.7
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "at": "Imagine",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 18,
+   "hud": {
+    "chip": "2 A.M.",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "1997",
+     "color": "w",
+     "sub": "2 A.M. \u00b7 AN EMPTY HIGHWAY",
+     "y": 250,
+     "scale": 1.3
+    }
+   ],
+   "lz": -1.0
+  },
+  {
+   "at": "You're in",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 32,
+   "hud": {
+    "chip": "YOUR CAR",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "CIVIC TYPE R",
+     "color": "r",
+     "sub": "HONDA \u00b7 EK9",
+     "y": 250,
+     "until": "four",
+     "scale": 0.9
+    },
+    {
+     "type": "engine",
+     "text": "1.6 I4",
+     "color": "r",
+     "sub": "NO TURBO",
+     "y": 190,
+     "at": "1.6-liter",
+     "until": "Honda"
+    },
+    {
+     "type": "stat",
+     "value": 185,
+     "unit": "PS",
+     "label": "HONDA RATING",
+     "color": "r",
+     "y": 270,
+     "at": "185"
+    }
+   ]
+  },
+  {
+   "at": "and it's light",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 28,
+   "hud": {
+    "chip": "WEIGHT",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "stat",
+     "value": 2300,
+     "pre": "\u2248",
+     "unit": "LB",
+     "label": "~1,050 KG CURB",
+     "color": "w",
+     "y": 260,
+     "at": "about"
+    }
+   ]
+  },
+  {
+   "at": "Then an RX-7",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 34,
+   "hud": {
+    "chip": "RIVAL",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "RX-7",
+     "color": "y",
+     "sub": "MAZDA \u00b7 FD",
+     "y": 250
+    }
+   ],
+   "lz": -0.6
+  },
+  {
+   "at": "Its engine",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 36,
+   "hud": {
+    "chip": "RIVAL",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "engine",
+     "text": "1.3 ROTARY",
+     "color": "y",
+     "sub": "TWIN-TURBO",
+     "y": 190,
+     "at": "1.3"
+    },
+    {
+     "type": "head",
+     "text": "NO PISTONS",
+     "color": "y",
+     "sub": "WANKEL ROTARY",
+     "y": 250,
+     "at": "no pistons"
+    }
+   ],
+   "car": "rx7"
+  },
+  {
+   "at": "In America",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 40,
+   "hud": {
+    "chip": "POWER",
+    "year": "US"
+   },
+   "info": [
+    {
+     "type": "stat",
+     "value": 255,
+     "unit": "HP",
+     "label": "MAZDA \u00b7 US RATING",
+     "color": "y",
+     "y": 270,
+     "at": "255"
+    }
+   ],
+   "car": "rx7"
+  },
+  {
+   "at": "But it's also",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 36,
+   "hud": {
+    "chip": "WEIGHT",
+    "year": "US"
+   },
+   "info": [
+    {
+     "type": "stat",
+     "value": 500,
+     "pre": "\u2248",
+     "unit": "LB",
+     "label": "HEAVIER THAN THE CIVIC",
+     "color": "w",
+     "y": 260,
+     "at": "about"
+    }
+   ],
+   "car": "rx7"
+  },
+  {
+   "at": "On a long straight",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 85,
+   "hud": {
+    "chip": "STRAIGHT",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "LONG STRAIGHT",
+     "color": "y",
+     "sub": "THE MAZDA WALKS AWAY",
+     "y": 250,
+     "scale": 0.85
+    }
+   ],
+   "lz": 1.0
+  },
+  {
+   "at": "But this road",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 60,
+   "hud": {
+    "chip": "THE ROAD",
+    "year": "1997"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "THE ROAD BENDS",
+     "color": "w",
+     "sub": "LIGHT VS POWER",
+     "y": 260,
+     "scale": 0.8
+    }
+   ],
+   "flash": 1
+  },
+  {
+   "at": "Americans could",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 30,
+   "hud": {
+    "chip": "THE TWIST",
+    "year": "'93\u2013'95"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "RX-7 IN THE US",
+     "color": "y",
+     "sub": "NEW: 1993\u20131995 ONLY",
+     "y": 250,
+     "scale": 0.85
+    }
+   ]
+  },
+  {
+   "at": "The Civic Type R",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 30,
+   "hud": {
+    "chip": "THE TWIST",
+    "year": "2017"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "CIVIC TYPE R",
+     "color": "r",
+     "sub": "FIRST SOLD IN THE US: 2017 \u00b7 HONDA",
+     "y": 250,
+     "scale": 0.85
+    }
+   ]
+  },
+  {
+   "at": "So one road",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "night",
+   "whip": 0.3,
+   "mph": 18,
+   "hud": {
+    "chip": "YOUR PICK",
+    "year": "?"
+   },
+   "info": [
+    {
+     "type": "vs",
+     "top": "COMMENT BELOW",
+     "y": 150,
+     "a": {
+      "name": "CIVIC TYPE R",
+      "sub": "185 PS \u00b7 1.6 VTEC \u00b7 ~2,300 LB",
+      "color": "#ff4a4a"
+     },
+     "b": {
+      "name": "RX-7",
+      "sub": "255 HP \u00b7 1.3 ROTARY \u00b7 ~2,840 LB",
+      "color": "#ffd23a"
+     }
+    }
+   ],
+   "lz": -1.2
+  }
+ ]
+}

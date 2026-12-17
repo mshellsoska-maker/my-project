@@ -39,3 +39,10 @@ Added 2026-12-16 (CC BY 4.0, Sketchfab via Objaverse):
 |---|---|---|---|
 | evo9.glb | Mitsubishi Lancer Evolution IX | benitkibabu | https://sketchfab.com/3d-models/ee88ad9414884bdabaf0658943ac339b |
 | mustang_cobra00.glb | Ford Mustang SVT Cobra R '00 | DanielZhabotinsky | https://sketchfab.com/3d-models/857f048c4bbb40b4be4fb0b765a52116 |
+
+Added 2026-12-17 (CC BY 4.0, Sketchfab via Objaverse):
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| civic98.glb | Honda Civic Type R -98 (Free Asset) | tiedtke | https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a |
+| rx7fd.glb | Mazda RX-7 FD | Lexyc16 | https://sketchfab.com/3d-models/d35ff630df614771b82e7b2f59035b1e |

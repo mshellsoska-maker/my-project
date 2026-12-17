@@ -68,5 +68,17 @@
   "verified": "2026-12-16",
   "credit": "\"Ford Mustang SVT Cobra R '00\" by DanielZhabotinsky",
   "note": "tools/orient: hood trails unflipped"
+ },
+ "civic98.glb": {
+  "flip": true,
+  "verified": "2026-12-17",
+  "credit": "\"Honda Civic Type R -98 (Free Asset)\" by tiedtke",
+  "note": "tools/orient: hood trails unflipped"
+ },
+ "rx7fd.glb": {
+  "flip": true,
+  "verified": "2026-12-17",
+  "credit": "\"Mazda RX-7 FD\" by Lexyc16",
+  "note": "tools/orient: hood trails unflipped"
  }
 }
