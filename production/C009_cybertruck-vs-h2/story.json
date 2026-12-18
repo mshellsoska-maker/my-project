@@ -1,0 +1,484 @@
+{
+ "id": "C009",
+ "note": "",
+ "hero": "h2",
+ "look": "real",
+ "hudAlways": true,
+ "cars": {
+  "h2": {
+   "file": "hummerh2.glb",
+   "len": 4.82,
+   "flip": false
+  },
+  "cyber": {
+   "file": "cybertruck.glb",
+   "len": 5.68,
+   "flip": false
+  }
+ },
+ "traffic": [],
+ "accent": [
+  "hummer",
+  "h2",
+  "cybertruck",
+  "cyberbeast",
+  "heavier",
+  "lighter",
+  "twist",
+  "845",
+  "6,860",
+  "6,400"
+ ],
+ "pre": {
+  "at": "Here's the twist",
+  "off": 0.2,
+  "hook": true,
+  "pad": 0.45,
+  "accent": [
+   "heavy",
+   "heavier",
+   "electric"
+  ],
+  "shot": {
+   "shot": "profile",
+   "mph": 45,
+   "kind": "bridge",
+   "env": "sunset",
+   "lz": 0.6
+  }
+ },
+ "props": [
+  {
+   "type": "chaser",
+   "car": "cyber",
+   "t0At": "Next to you",
+   "t1At": "The Cyberbeast",
+   "end": 999,
+   "x": -2.1,
+   "gap0": 12.0,
+   "gap1": -7.0
+  }
+ ],
+ "sound": {
+  "bedFile": "audio/music.mp3",
+  "bedVol": 0.5,
+  "amb": true,
+  "whoosh": true,
+  "cues": [
+   {
+    "sfx": "pass_by",
+    "at": "Next to you",
+    "vol": 0.7
+   },
+   {
+    "sfx": "hit",
+    "at": "Here's the twist",
+    "vol": 0.7
+   }
+  ]
+ },
+ "scenes": [
+  {
+   "at": "Imagine",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 18,
+   "hud": {
+    "chip": "YOUR TRUCK",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "2006",
+     "color": "w",
+     "sub": "YOUR TRUCK · A HUMMER H2",
+     "y": 250,
+     "scale": 1.3
+    }
+   ],
+   "lz": -1.0
+  },
+  {
+   "at": "You're in",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 26,
+   "hud": {
+    "chip": "YOUR TRUCK",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "HUMMER H2",
+     "color": "y",
+     "sub": "GM · 2003–2009",
+     "y": 250,
+     "until": "6-liter",
+     "scale": 0.95
+    },
+    {
+     "type": "engine",
+     "text": "6.0 V8",
+     "color": "y",
+     "sub": "GASOLINE",
+     "y": 190,
+     "at": "6-liter",
+     "until": "about"
+    },
+    {
+     "type": "stat",
+     "value": 6400,
+     "pre": "≈",
+     "unit": "LB",
+     "label": "CURB WEIGHT · SPEC LISTINGS",
+     "color": "y",
+     "y": 270,
+     "at": "about"
+    }
+   ]
+  },
+  {
+   "at": "It was so heavy",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 24,
+   "hud": {
+    "chip": "MPG?",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "NO OFFICIAL MPG",
+     "color": "w",
+     "sub": "GVWR OVER 8,500 LB · EPA-EXEMPT",
+     "y": 250,
+     "scale": 0.8
+    }
+   ]
+  },
+  {
+   "at": "Now jump to today",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 30,
+   "hud": {
+    "chip": "TODAY",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "TODAY",
+     "color": "w",
+     "sub": "SAME ROAD",
+     "y": 250,
+     "scale": 1.2
+    }
+   ],
+   "flash": 1
+  },
+  {
+   "at": "Next to you",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 32,
+   "hud": {
+    "chip": "RIVAL",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "TODAY",
+     "color": "w",
+     "sub": "SOMETHING PULLS UP NEXT TO YOU",
+     "y": 250,
+     "scale": 1.0
+    }
+   ],
+   "lz": -0.6
+  },
+  {
+   "at": "The Cyberbeast",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 32,
+   "hud": {
+    "chip": "RIVAL",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "CYBERBEAST",
+     "color": "w",
+     "sub": "TESLA CYBERTRUCK · TRI-MOTOR",
+     "y": 250,
+     "scale": 0.9
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "Three electric motors",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 34,
+   "hud": {
+    "chip": "POWER",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "engine",
+     "text": "TRI-MOTOR",
+     "color": "w",
+     "sub": "ELECTRIC",
+     "y": 190,
+     "until": "horsepower"
+    },
+    {
+     "type": "stat",
+     "value": 845,
+     "unit": "HP",
+     "label": "TESLA RATING",
+     "color": "w",
+     "y": 345,
+     "at": "845"
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "060 in",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 70,
+   "hud": {
+    "chip": "LAUNCH",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "timer",
+     "label": "0–60 MPH · TESLA CLAIM",
+     "value": 2.6,
+     "speed": 1.2,
+     "y": 280,
+     "scale": 1.15
+    }
+   ],
+   "lz": 0.8,
+   "car": "cyber"
+  },
+  {
+   "at": "No gas",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 40,
+   "hud": {
+    "chip": "NO GAS",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "NO GAS. NO V8.",
+     "color": "w",
+     "sub": "BATTERY ELECTRIC",
+     "y": 250,
+     "scale": 0.85
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "So it's lighter",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 30,
+   "hud": {
+    "chip": "LIGHTER?",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "LIGHTER?",
+     "color": "w",
+     "y": 250,
+     "scale": 1.2
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "Here's the twist",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 36,
+   "hud": {
+    "chip": "THE TWIST",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "THE TWIST",
+     "color": "r",
+     "y": 250,
+     "scale": 1.1
+    }
+   ],
+   "flash": 1,
+   "car": "cyber"
+  },
+  {
+   "at": "Tesla's own manual",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 34,
+   "hud": {
+    "chip": "WEIGHT",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "stat",
+     "value": 6860,
+     "pre": "≈",
+     "unit": "LB",
+     "label": "TESLA OWNER'S MANUAL · CYBERBEAST",
+     "color": "w",
+     "y": 270
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "heavier than the Hummer",
+   "shot": "profile",
+   "kind": "bridge",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 34,
+   "hud": {
+    "chip": "WEIGHT",
+    "year": "TODAY"
+   },
+   "info": [
+    {
+     "type": "bars",
+     "title": "CURB WEIGHT, LB",
+     "y": 170,
+     "a": {
+      "name": "HUMMER H2",
+      "color": "#ffb11f"
+     },
+     "b": {
+      "name": "CYBERTRUCK",
+      "color": "#c9d3dc"
+     },
+     "rows": [
+      {
+       "label": "CURB",
+       "a": 6400,
+       "b": 6860,
+       "at": "heavier"
+      }
+     ],
+     "max": 7000
+    },
+    {
+     "type": "head",
+     "text": "+≈460 LB",
+     "color": "r",
+     "sub": "CYBERBEAST VS H2",
+     "y": 420,
+     "at": "almost",
+     "scale": 0.8
+    }
+   ],
+   "car": "cyber"
+  },
+  {
+   "at": "So the giant",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 28,
+   "hud": {
+    "chip": "THE GIANT",
+    "year": "2006"
+   },
+   "info": [
+    {
+     "type": "head",
+     "text": "THE GIANT",
+     "color": "y",
+     "sub": "IS NOW THE LIGHTER TRUCK",
+     "y": 250,
+     "scale": 1.0
+    }
+   ]
+  },
+  {
+   "at": "One road trip",
+   "shot": "profile",
+   "kind": "highway",
+   "env": "sunset",
+   "whip": 0.3,
+   "mph": 20,
+   "hud": {
+    "chip": "YOUR PICK",
+    "year": "?"
+   },
+   "info": [
+    {
+     "type": "vs",
+     "top": "COMMENT BELOW",
+     "y": 150,
+     "a": {
+      "name": "HUMMER H2",
+      "sub": "6.0 V8 · GAS · ~6,400 LB",
+      "color": "#ffb11f"
+     },
+     "b": {
+      "name": "CYBERTRUCK",
+      "sub": "845 HP · ELECTRIC · ~6,860 LB",
+      "color": "#c9d3dc"
+     }
+    }
+   ],
+   "lz": -1.2
+  }
+ ]
+}

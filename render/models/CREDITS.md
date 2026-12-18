@@ -46,3 +46,10 @@ Added 2026-12-17 (CC BY 4.0, Sketchfab via Objaverse):
 |---|---|---|---|
 | civic98.glb | Honda Civic Type R -98 (Free Asset) | tiedtke | https://sketchfab.com/3d-models/b9604dd71c6546ec842702682019492a |
 | rx7fd.glb | Mazda RX-7 FD | Lexyc16 | https://sketchfab.com/3d-models/d35ff630df614771b82e7b2f59035b1e |
+
+Added 2026-12-18 (CC BY 4.0, Sketchfab via Objaverse):
+
+| File | Title | Author | Source |
+|---|---|---|---|
+| hummerh2.glb | HUMMER H2 | better_peter | https://sketchfab.com/3d-models/5cd3ea8eb94c4f5597cc086b2df40e58 |
+| cybertruck.glb | Tesla Cybertruck | salphytheunemployed | https://sketchfab.com/3d-models/1ab0c3f248fa47019c4311abce9731a0 |

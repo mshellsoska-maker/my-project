@@ -80,5 +80,19 @@
   "verified": "2026-12-17",
   "credit": "\"Mazda RX-7 FD\" by Lexyc16",
   "note": "tools/orient: hood trails unflipped"
+ },
+ "hummerh2.glb": {
+  "flip": false,
+  "verified": "2026-12-18",
+  "credit": "\"HUMMER H2\" by better_peter",
+  "note": "tools/orient: hood leads unflipped",
+  "src": "https://sketchfab.com/3d-models/5cd3ea8eb94c4f5597cc086b2df40e58"
+ },
+ "cybertruck.glb": {
+  "flip": false,
+  "verified": "2026-12-18",
+  "credit": "\"Tesla Cybertruck\" by salphytheunemployed",
+  "note": "tools/orient: nose leads unflipped",
+  "src": "https://sketchfab.com/3d-models/1ab0c3f248fa47019c4311abce9731a0"
  }
 }
